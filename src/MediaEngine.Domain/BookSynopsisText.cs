@@ -9,10 +9,16 @@ public static partial class BookSynopsisText
     {
         var paragraphs = new List<string>();
         var changed = false;
-        foreach (var raw in value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        // Retail feeds also deliver paragraph and line breaks as HTML. Only use this
+        // view when we actually remove a promotion. The original claim stays intact.
+        var lines = Breaks().Replace(value, "\n");
+        foreach (var raw in lines.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
-            var line = raw.Trim();
+            var line = Emphasis().Replace(raw, "").Replace('\u00a0', ' ').Trim();
             var remaining = Ranking().Replace(line, string.Empty, 1).Trim();
+            remaining = ScreenPromotion().Replace(remaining, string.Empty, 1).Trim();
+            remaining = SalesPitch().Replace(remaining, string.Empty, 1).Trim();
+            remaining = PurchaseTail().Replace(remaining, "$1", 1).Trim();
             if (remaining.Length <= 300 && RetailLine().IsMatch(remaining))
             {
                 changed = true;
@@ -28,6 +34,25 @@ public static partial class BookSynopsisText
 
         return paragraphs.Count == 0 ? null : changed ? string.Join("\n\n", paragraphs) : value;
     }
+
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+
+    [GeneratedRegex(@"</?(?:p|div|br|blockquote|h[1-3])\b[^>]*>", Options)]
+    private static partial Regex Breaks();
+
+    [GeneratedRegex(@"</?(?:b|strong|em|i|span)\b[^>]*>", Options)]
+    private static partial Regex Emphasis();
+
+    // A film advertisement must begin at the start of a paragraph. Never cut a
+    // sentence at an actor's initial or a title containing an abbreviation.
+    [GeneratedRegex(@"^now (?:also )?(?:a |an )?(?:major motion picture|netflix (?:original )?series|hit tv series)(?:[!:—–-]+\s*|(?: (?:directed by|starring|on|from) [^.!?]+)?[.]?$)", Options)]
+    private static partial Regex ScreenPromotion();
+
+    [GeneratedRegex(@"^(?:from the (?:#\d+ )?(?:new york times )?best[ -]?selling author of [^.!?]+|[^.!?]+(?:classic masterpiece|landmark novel)[^.!?]+one of the best[ -]?selling [^.!?]+ of all time)[.!](?:\s+|$)", Options)]
+    private static partial Regex SalesPitch();
+
+    [GeneratedRegex(@"([.!?])\s+(?:pre-?order|buy|order) (?:now|today|your copy(?: now| today)?)[!.]*$", Options)]
+    private static partial Regex PurchaseTail();
 
     // Keep unranked narrative mentions (e.g. “A bestseller vanishes from a bookshop.”).
     [GeneratedRegex(@"^(?:the +|a +|an +)?(?:instant +)?(?:#\s*\d{1,3} +(?:new york times +|sunday times +|international +|national +)?|(?:new york times|sunday times|international|national) +)best[ -]?seller(?:[!.:—–-]+\s*|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]

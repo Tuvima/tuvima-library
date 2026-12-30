@@ -446,6 +446,21 @@ public sealed class PriorityCascadeRestrictionTests
         Assert.Equal(original, source.ClaimValue);
     }
 
+    [Theory]
+    [InlineData("<p><b>#1 New York Times bestseller!</b></p><p>A witness returns.</p>")]
+    [InlineData("NOW A MAJOR MOTION PICTURE directed by Jane Doe, starring Sam Jones\nA witness returns.")]
+    [InlineData("Now a Netflix series! A witness returns. Order your copy today!")]
+    [InlineData("From the bestselling author of Missing! A witness returns.")]
+    [InlineData("A classic masterpiece and one of the bestselling thrillers of all time. A witness returns.")]
+    public async Task PromotionalWrappersLeaveTheStoryAndItsSource(string original)
+    {
+        var source = MakeClaim("synopsis", original, ProviderA, 1);
+        var score = await ScoreSynopsis(MediaType.Books, source);
+        Assert.Equal("A witness returns.", score.WinningValue);
+        Assert.Equal(ProviderA, score.WinningProviderId);
+        Assert.Equal(original, source.ClaimValue);
+    }
+
     [Fact]
     public async Task PraiseAloneFallsThroughToAnExistingSource()
     {
@@ -472,6 +487,8 @@ public sealed class PriorityCascadeRestrictionTests
 
     [Theory]
     [InlineData("The town debates whether to buy now or wait.")]
+    [InlineData("The town decides to buy now.")]
+    [InlineData("Now a major motion picture threatens the town's only theater.")]
     [InlineData("Praise for a young detective draws the attention of a thief.")]
     [InlineData("Praise for a young detective draws the attention of a thief")]
     [InlineData("A #1 bestseller disappears from the library.")]

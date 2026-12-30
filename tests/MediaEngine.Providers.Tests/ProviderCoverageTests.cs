@@ -8,11 +8,109 @@ using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Workers.Retail;
 using MediaEngine.Providers.Workers.WikidataBridge;
+using Tuvima.Wikidata;
 
 namespace MediaEngine.Providers.Tests;
 
 public sealed class ProviderCoverageTests
 {
+    [Fact]
+    public void OnlyACompleteUniqueEditionListCanIdentifyThePrinting()
+    {
+        const string isbn = "9780441013593";
+        var record = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+        {
+            ["P212"] = [new WikidataClaim
+            {
+                PropertyId = "P212", Rank = "normal",
+                Value = new WikidataValue { Kind = WikidataValueKind.String, RawValue = isbn },
+            }],
+        };
+        var data = new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>> { ["Q2"] = record };
+        Assert.Null(ReconciliationAdapter.VerifiedBookEdition("Q1", ["Q2"], data, isbn));
+        record["P31"] = [new WikidataClaim
+        {
+            PropertyId = "P31", Rank = "normal",
+            Value = new WikidataValue { Kind = WikidataValueKind.EntityId, EntityId = "Q3331189", RawValue = "edition" },
+        }];
+        Assert.Equal("Q2", ReconciliationAdapter.VerifiedBookEdition("Q1", ["Q2"], data, isbn));
+        Assert.Null(ReconciliationAdapter.VerifiedBookEdition("Q2", ["Q2"], data, isbn));
+        Assert.Null(ReconciliationAdapter.VerifiedBookEdition("Q1", ["Q2", "Q3"], data, isbn));
+        data["Q3"] = record;
+        Assert.Null(ReconciliationAdapter.VerifiedBookEdition("Q1", ["Q2", "Q3"], data, isbn));
+        Assert.Null(ReconciliationAdapter.VerifiedBookEdition("Q1", ["Q2"], data, "9780441172719"));
+    }
+
+    [Fact]
+    public void EditionNeedsConsistentLiveIdentifiers()
+    {
+        static WikidataClaim Number(string property, string number, string rank = "normal") => new()
+        {
+            PropertyId = property,
+            Rank = rank,
+            Value = new WikidataValue { Kind = WikidataValueKind.String, RawValue = number },
+        };
+        const string isbn = "9780441013593";
+        var claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+        {
+            ["P212"] = [Number("P212", isbn), Number("P212", "9780441172719", "deprecated")],
+            ["P957"] = [Number("P957", "0-441-01359-7")],
+        };
+        Assert.True(ReconciliationAdapter.MatchesEditionNumbers(claims, isbn));
+        claims["P957"] = [Number("P957", "1423101480")];
+        Assert.False(ReconciliationAdapter.MatchesEditionNumbers(claims, isbn));
+        claims["P957"] = [Number("P957", isbn)];
+        Assert.False(ReconciliationAdapter.MatchesEditionNumbers(claims, isbn));
+        claims.Remove("P957");
+        claims["P212"] = [Number("P212", isbn, "deprecated")];
+        Assert.False(ReconciliationAdapter.MatchesEditionNumbers(claims, isbn));
+    }
+
+    [Theory]
+    [InlineData(MediaType.Books)]
+    [InlineData(MediaType.Audiobooks)]
+    public void DropAmbiguousEditionHintsAndRetainIndependentIds(MediaType type)
+    {
+        var id = Guid.NewGuid();
+        var values = new CanonicalValue[]
+        {
+            new() { EntityId = id, Key = "isbn_13", Value = "9780441013593" },
+            new() { EntityId = id, Key = "isbn_10", Value = "1423101480" },
+        };
+        Assert.Null(BridgeResolutionRules.LocalIsbn(values, id));
+        var other = new BridgeIdEntry { EntityId = id, IdType = "apple_books_id", IdValue = "12345" };
+        var result = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, type, null, [other], values);
+        Assert.Same(other, Assert.Single(result));
+        Assert.Equal("9780441013593", BridgeResolutionRules.LocalIsbn([values[0]], id));
+        values[0].IsConflicted = true;
+        Assert.Null(BridgeResolutionRules.LocalIsbn([values[0]], id));
+        Assert.Empty(BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, type, null, [], [values[0]]));
+    }
+
+    [Fact]
+    public void TypedFileIsbnOutranksRetailGenericButTwoLocalPrintingsNeedReview()
+    {
+        var id = Guid.NewGuid();
+        var file = new CanonicalValue { EntityId = id, Key = "isbn_13", Value = "9780441013593", WinningProviderId = WellKnownProviders.LocalProcessor };
+        var other = new CanonicalValue { EntityId = id, Key = "isbn", Value = "9780441172719", WinningProviderId = Guid.NewGuid() };
+        var entries = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, MediaType.Books, null, [], [other, file]);
+        Assert.Equal(file.Value, Assert.Single(entries).IdValue);
+        other.WinningProviderId = WellKnownProviders.LibraryScanner;
+        Assert.Null(BridgeResolutionRules.LocalIsbn([file, other], id));
+        Assert.Empty(BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, MediaType.Books, null, [], [file, other]));
+    }
+
+    [Fact]
+    public void PrefixedFileIsbnHasTypedHintAndSuppressesStaleGenericId()
+    {
+        var id = Guid.NewGuid();
+        var result = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, MediaType.Books, null,
+            [new BridgeIdEntry { EntityId = id, IdType = "isbn", IdValue = "9780441172719" }],
+            [new CanonicalValue { EntityId = id, Key = "isbn", Value = "urn:isbn:978-0-441-01359-3" }]);
+        Assert.Equal("9780441013593", Assert.Single(result, r => r.IdType == "isbn_13").IdValue);
+        Assert.DoesNotContain(result, r => r.IdValue == "9780441172719");
+    }
+
     [Theory]
     [InlineData("978-0-441-01359-3", "isbn_13", "9780441013593")]
     [InlineData("1-4231-0148-0", "isbn_10", "1423101480")]

@@ -23,11 +23,11 @@ function source(label) {
   return sources.has(label) ? label : 'unattributed';
 }
 
-function fields(item, id) {
+function fields(item, id, shared) {
   const { asset, work } = item.values;
   const field = name => asset.scalars[name] ?? work.scalars[name];
   const art = item.artwork['asset/Primary'] ?? item.artwork['work/Primary'];
-  const text = field('description') ?? field('short_description');
+  const text = field('description') ?? field('short_description') ?? field('synopsis');
   const genres = asset.arrays.genre ?? work.arrays.genre ?? [field('genre')?.value].filter(Boolean);
   const length = field(['Audiobooks', 'Movies'].includes(item.media_type) ? 'duration' : 'page_count');
   const hasImage = Boolean(art?.content_hash);
@@ -37,6 +37,11 @@ function fields(item, id) {
       claimSource: source(field('cover')?.provider), storedSource: source(art.provider),
       width: Number.isInteger(art.width) ? art.width : null,
       height: Number.isInteger(art.height) ? art.height : null,
+      // A duplicate can be intentional. Only compare the reviewed fixture's distinct works.
+      sharedAcrossTitles: shared,
+      tile: !Number.isInteger(art.width) || !Number.isInteger(art.height) ? 'unknown' :
+        Math.min(art.width, art.height) < 8 || Math.max(art.width, art.height) > 4*Math.min(art.width, art.height)
+          ? 'check-shape' : art.width < 175 ? 'upscaled' : 'native-width',
     } : null,
     genre: genres.length ? {
       terms: genres.length,
@@ -47,7 +52,7 @@ function fields(item, id) {
       source: source(text.provider),
       characters: text.value.length,
       // Flags request human review. A mention in narrative is not proof of advertising.
-      review: /best[ -]?sell|buy now|order today|praise for/i.test(text.value),
+      review: /best[ -]?sell|buy now|order today|praise for|major motion picture|now a netflix series/i.test(text.value),
     } : null,
   };
 }
@@ -55,10 +60,17 @@ function fields(item, id) {
 export function fieldReport(record, settled) {
   const summary = score(record, settled);
   const byPath = new Map(record.items.map(item => [item.path, item]));
+  const hash = item => (item.artwork['asset/Primary'] ?? item.artwork['work/Primary'])?.content_hash;
+  const use = new Map();
+  for (const item of record.items) {
+    const key = hash(item);
+    if (key) use.set(key, (use.get(key) ?? 0) + 1);
+  }
   const rows = cases.map(({ path, id }, index) => {
     const row = summary.rows[index];
+    const item = byPath.get(path);
     return { id, format: row.format, work: row.fields.work, edition: row.fields.edition,
-      ...fields(byPath.get(path), id) };
+      ...fields(item, id, use.get(hash(item)) > 1) };
   });
   return { rows, blocked: summary.blocked };
 }
@@ -78,9 +90,9 @@ export function reviewChanges(before, after) {
         cover: [art?.content_hash, art?.width, art?.height, art?.provider, field('cover')?.provider],
         genre: asset.arrays.genre ?? work.arrays.genre ?? field('genre'),
         length: [field('duration'), field('page_count')],
-        synopsis: field('description') ?? field('short_description'),
+        synopsis: [field('description'),field('short_description'),field('synopsis')],
         work: row.work.qid ?? row.identity.wikidata_qid ?? row.identity.resolved_qid,
-        edition: row.edition.qid,
+        edition: [row.edition.qid,field('edition_qid'),field('audiobook_edition_qid')],
       };
     }
     const original = signature(old);

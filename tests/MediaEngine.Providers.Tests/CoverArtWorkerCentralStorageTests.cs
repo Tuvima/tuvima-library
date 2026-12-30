@@ -126,6 +126,56 @@ public sealed class CoverArtWorkerCentralStorageTests : IDisposable
         Assert.True(File.Exists(secondCover.LocalImagePath));
     }
 
+    [Theory]
+    [InlineData(MediaType.Books)]
+    [InlineData(MediaType.Comics)]
+    [InlineData(MediaType.Audiobooks)]
+    public async Task MissingJacketNeverUsesItsSeriesPoster(MediaType type)
+    {
+        var series = await _workRepo.InsertParentAsync(type, "series:test", grandparentWorkId: null, ordinal: null);
+        var book = await _workRepo.InsertChildAsync(type, series, ordinal: 2);
+        var id = await SeedAssetForExistingWorkAsync(book, Path.Combine("Books", "Second.epub"));
+        await SeedCanonicalsAsync(series, ("cover", "https://images.test/series.jpg"));
+        var calls = 0;
+        var worker = new CoverArtWorker(_assetRepo, _canonicalRepo, _workRepo, new NoOpImageCacheRepository(),
+            new RoutingHttpClientFactory(_ =>
+            {
+                calls++;
+                return ImageResponse(CreateTestImageBytes());
+            }), _assetPaths, NullLogger<CoverArtWorker>.Instance, assetExportService: null, coverArtHash: null,
+            entityAssetRepo: _entityAssetRepo);
+        await worker.DownloadAndPersistAsync(id, null, CancellationToken.None);
+        Assert.Equal(0, calls);
+        Assert.Empty(await _entityAssetRepo.GetByEntityAsync(book.ToString(), "CoverArt"));
+    }
+
+    [Fact]
+    public void PreferMorePixelsOnlyForTheSameJacketAndCrop()
+    {
+        const string stem = "https://is1-ssl.mzstatic.com/image/thumb/Books/edition-one/";
+        var current = new EntityAsset { ImageUrl = stem + "1200x1200bb.jpg", WidthPx = 800, HeightPx = 1200 };
+        var next = new EntityAsset { ImageUrl = stem + "100x100bb.jpg", WidthPx = 67, HeightPx = 100 };
+        Assert.True(CoverArtWorker.IsSharperJacket(current, next));
+        Assert.False(CoverArtWorker.IsSharperJacket(next, current));
+        next.ImageUrl = stem + "100x100cc.jpg";
+        Assert.False(CoverArtWorker.IsSharperJacket(current, next));
+        next.ImageUrl = stem.Replace("one", "two", StringComparison.Ordinal) + "100x100bb.jpg";
+        Assert.False(CoverArtWorker.IsSharperJacket(current, next));
+    }
+
+    [Fact]
+    public void JacketNeedsCompletePixelsAndCanBeSquareOrLandscape()
+    {
+        Assert.False(CoverArtWorker.IsUsableCover([1, 2, 3], true));
+        Assert.False(CoverArtWorker.IsUsableCover(CreateTestImageBytes(1), true));
+        Assert.False(CoverArtWorker.IsUsableCover(CreateTestImageBytes(200, 20), true));
+        Assert.True(CoverArtWorker.IsUsableCover(CreateTestImageBytes(200), true));
+        Assert.True(CoverArtWorker.IsUsableCover(CreateTestImageBytes(300, 200), true));
+        var jacket = CreateTestImageBytes(200, 300);
+        Assert.True(CoverArtWorker.IsUsableCover(jacket, true));
+        Assert.False(CoverArtWorker.IsUsableCover(jacket[..(jacket.Length / 2)], true));
+    }
+
     [Fact]
     public async Task DownloadAndPersistAsync_ComicIssueReadsCoverFromSelfScopedWork()
     {
@@ -454,9 +504,9 @@ public sealed class CoverArtWorkerCentralStorageTests : IDisposable
             Content = new ByteArrayContent(bytes),
         };
 
-    private static byte[] CreateTestImageBytes(int size = 16)
+    private static byte[] CreateTestImageBytes(int size = 16, int? height = null)
     {
-        using var bitmap = new SKBitmap(size, size);
+        using var bitmap = new SKBitmap(size, height ?? size);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.DarkOrange);
 

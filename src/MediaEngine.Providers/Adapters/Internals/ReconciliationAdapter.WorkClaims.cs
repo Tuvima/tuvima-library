@@ -254,15 +254,13 @@ public sealed partial class ReconciliationAdapter
                     var matches = editions.Where(e =>
                     {
                         var narrator = GetEditionNarrator(e, labels);
-                        var offered = IsbnValidation.EditionNumbers(GetEditionClaimValue(e, "P212"))
-                            ?? IsbnValidation.EditionNumbers(GetEditionClaimValue(e, "P957"));
                         var hasCredit = !string.IsNullOrWhiteSpace(narratorHint) && !string.IsNullOrWhiteSpace(narrator);
                         if (hasCredit && !string.Equals(narratorHint!.Trim(), narrator!.Trim(), StringComparison.OrdinalIgnoreCase))
                         {
                             return false;
                         }
 
-                        return isbn.HasValue ? isbn == offered : hasCredit;
+                        return isbn.HasValue ? MatchesEditionNumbers(e.Claims, isbn.Value.Isbn13) : hasCredit;
                     }).Take(2).ToArray();
                     if (matches.Length == 1)
                     {
@@ -606,7 +604,7 @@ public sealed partial class ReconciliationAdapter
                 if (missingProps.Count > 0)
                 {
                     var editionQids = editionRefs
-                        .Where(c => c.Value?.EntityId is not null)
+                        .Where(c => c.Rank != "deprecated" && c.Value?.EntityId is not null)
                         .Select(c => c.Value!.EntityId!)
                         .Distinct()
                         .Take(10)
@@ -633,12 +631,18 @@ public sealed partial class ReconciliationAdapter
                             // editions only, books get non-audiobook editions.
                             var filteredEditions = FilterEditionsByMediaType(editionDataMap, request.MediaType);
 
-                            if (bookLike)
+                            if (bookLike && fileNumbers is { } numbers)
                             {
-                                var matching = filteredEditions.Where(pair => pair.Value
-                                    .Where(p => p.Key is "P212" or "P957").SelectMany(p => p.Value)
-                                    .Any(c => IsbnValidation.EditionNumbers(c.Value?.RawValue) == fileNumbers)).ToArray();
+                                var matching = filteredEditions.Where(pair => editionQids.Contains(pair.Key)
+                                    && MatchesEditionNumbers(pair.Value, numbers.Isbn13)).ToArray();
                                 filteredEditions = matching.Where(_ => matching.Length == 1).ToDictionary();
+                                if (matching.Length == 1 && editionRefs.Count <= 10 && request.MediaType == MediaType.Books
+                                    && !emittedKeys.Contains("edition_qid") && editionRefs.All(c => c.Value?.EntityId is not null)
+                                    && VerifiedBookEdition(masterWorkQid, editionQids, editionDataMap, numbers.Isbn13)
+                                    is { } edition && matching[0].Key == edition)
+                                {
+                                    claims.Add(new ProviderClaim("edition_qid", edition, ClaimConfidence.WikidataProperty));
+                                }
                             }
 
                             foreach (var propCode in missingProps)
@@ -653,7 +657,7 @@ public sealed partial class ReconciliationAdapter
                                         continue;
                                     }
 
-                                    var firstVal = vals.FirstOrDefault();
+                                    var firstVal = vals.FirstOrDefault(c => c.Rank != "deprecated");
                                     if (firstVal is null)
                                     {
                                         continue;

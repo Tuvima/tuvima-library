@@ -56,6 +56,22 @@ test('a changed source for identical stored artwork still requires review', () =
   assert.deepEqual(reviewChanges(before, after), ['clean/cover']);
 });
 
+test('repeated jackets, small covers and secondary description changes surface without disclosing content', () => {
+  const before = sample();
+  const after = structuredClone(before);
+  for (const item of after.items.slice(1, 3)) {
+    item.artwork['work/Primary'] = { content_hash: 'private', width: 100, height: 150 };
+  }
+  after.items[1].values.asset.scalars.synopsis = {value:'Now a major motion picture! private'};
+  after.items[1].values.asset.scalars.edition_qid = {value:'Q12345'};
+  const result = fieldReport(after, true);
+  assert.equal(result.rows[1].cover.tile, 'upscaled');
+  assert.ok(result.rows[1].cover.sharedAcrossTitles && result.rows[2].cover.sharedAcrossTitles);
+  assert.equal(result.rows[1].synopsis.review, true);
+  assert.doesNotMatch(JSON.stringify(result), /private|Q12345/);
+  assert.deepEqual(reviewChanges(before, after), ['volume-1/cover','volume-1/edition','volume-1/synopsis','volume-2/cover']);
+});
+
 test('an unavailable source leaves missing values visible and cannot pass an incomplete comparison', () => {
   const baseline = sample();
   baseline.metadata.provider_answers_not_recorded.push('private');

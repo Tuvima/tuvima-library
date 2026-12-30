@@ -84,15 +84,13 @@ internal static class BridgeResolutionRules
             foreach (var file in canonicals.Where(c => c.Key == BridgeIdKeys.Isbn && c.EntityId == jobEntityId
                 && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
             {
-                var id = BookEvidence.TypedIsbn(file.Value);
-                if (id is null)
+                var id = BookEvidence.TypedIsbn(IsbnValidation.NormalizeValid(file.Value) ?? "");
+                if (id is null || IsbnValidation.EditionNumbers(id.Value.Number) != localEdition)
                 {
                     continue;
                 }
 
-                entries.RemoveAll(e => e.IdType is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
-                    && IsbnValidation.EditionNumbers(e.IdValue) != localEdition);
-                if (entries.Any(e => e.IdType == id.Value.Type))
+                if (entries.Any(e => e.IdType == id.Value.Type && e.IdValue == id.Value.Number && !IsWikidataEvidence(e.ProviderId)))
                 {
                     continue;
                 }
@@ -113,12 +111,10 @@ internal static class BridgeResolutionRules
 
         foreach (var canonical in canonicals)
         {
-            if (localEdition.HasValue && canonical.Key is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
-                && IsbnValidation.EditionNumbers(canonical.Value) != localEdition)
+            if (mediaType is MediaType.Books or MediaType.Audiobooks && canonical.IsConflicted && IsBookNumber(canonical.Key))
             {
                 continue;
             }
-
             if (canonical.WinningProviderId == WellKnownProviders.Wikidata
                 || string.IsNullOrWhiteSpace(canonical.Key)
                 || string.IsNullOrWhiteSpace(canonical.Value)
@@ -144,12 +140,43 @@ internal static class BridgeResolutionRules
             });
         }
 
+        if (mediaType is MediaType.Books or MediaType.Audiobooks)
+        {
+            // A retained bridge can predate a replacement. Apply the same checks to all aliases.
+            var conflicted = canonicals.Any(c => c.EntityId == jobEntityId && IsBookNumber(c.Key) &&
+                c.IsConflicted && c.WinningProviderId != WellKnownProviders.Wikidata);
+            entries.RemoveAll(e => IsBookNumber(e.IdType) &&
+                (IsWikidataEvidence(e.ProviderId) || !ValidBookNumber(e.IdType, e.IdValue) ||
+                (localEdition.HasValue ? IsbnValidation.EditionNumbers(e.IdValue) != localEdition : conflicted)));
+            if (entries.Where(e => IsBookNumber(e.IdType)).Select(e => IsbnValidation.EditionNumbers(e.IdValue))
+                .Distinct().Take(2).Count() > 1)
+            {
+                entries.RemoveAll(e => IsBookNumber(e.IdType));
+            }
+        }
         return entries;
     }
 
-    internal static string? LocalIsbn(IReadOnlyList<CanonicalValue> canonicals, Guid entityId) =>
-        canonicals.FirstOrDefault(c => c.EntityId == entityId && c.Key == BridgeIdKeys.Isbn
-            && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted)?.Value;
+    private static bool IsBookNumber(string key) =>
+        key is BridgeIdKeys.Isbn or BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13;
+
+    private static bool ValidBookNumber(string key, string value) =>
+        IsbnValidation.NormalizeValid(value) is { } number &&
+        (key == BridgeIdKeys.Isbn || BookEvidence.TypedIsbn(number)?.Type == key);
+
+    internal static string? LocalIsbn(IReadOnlyList<CanonicalValue> canonicals, Guid entityId)
+    {
+        var values = canonicals.Where(c => c.EntityId == entityId && IsBookNumber(c.Key)
+            && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted && ValidBookNumber(c.Key, c.Value))
+            .ToArray();
+        // An edition number actually found in the file wins over a retailer's alias.
+        // Two disagreeing local numbers are not enough to select either printing.
+        var local = values.Where(c => c.WinningProviderId is { } provider &&
+            (WellKnownProviders.IsFileSource(provider) || WellKnownProviders.IsUserSource(provider))).ToArray();
+        var evidence = local.Length > 0 ? local : values;
+        return evidence.Length > 0 && evidence.Select(c => IsbnValidation.EditionNumbers(c.Value)).Distinct().Count() == 1
+            ? IsbnValidation.NormalizeValid(evidence[0].Value) : null;
+    }
 
     // A previous reconciliation output cannot independently corroborate a new one.
     private static bool IsWikidataEvidence(string? provider) =>
