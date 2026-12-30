@@ -1,0 +1,138 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Details
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Memory is { } memory)
+{
+    var encounters = memory.Encounters.Where(Visible).ToArray();
+    var timeline = memory.Timeline.Where(Visible).ToArray();
+    <section class="memory" data-lens-memory>
+        @if (Recap)
+        {
+            <h3>@L["Lens_Recap"]</h3>
+            @if (memory.PlayCount is int count)
+            {
+                <p>@L["Lens_Listens", count, memory.LastPlayed ?? ""]</p>
+            }
+            @if (timeline.Length == 0 && memory.PlayCount is null) { <p>@L["Lens_NoTimeline"]</p> }
+            @foreach (var item in timeline.Take(_limit))
+            {
+                @Row(item)
+            }
+            @if (timeline.Length > _limit) { @More }
+        }
+        else
+        {
+            <h3>@L["Lens_Remind"]</h3>
+            @if (!string.IsNullOrWhiteSpace(Caption))
+            {
+                <blockquote>@Caption</blockquote>
+                <div>
+                    @foreach (var word in Caption.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(part => part.Trim(',', '.', ':', '!', '?', '"')).Where(part => part.Length is > 1 and <= 80)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).Take(12))
+                    {
+                        <AppButton Label="@word" ButtonStyle="AppButtonStyle.Text" Disabled="Busy" OnClick="@(() => Find.InvokeAsync(word))" />
+                    }
+                </div>
+            }
+            <AppTextField Label="@L["Lens_Lookup"].Value" @bind-Value="_query" MaxLength="160" />
+            <AppButton Label="@L["Lens_FindName"].Value" OnClick="@(() => Find.InvokeAsync(_query))"
+                       Disabled="@(string.IsNullOrWhiteSpace(_query) || Busy)" data-lens-find />
+            @if (memory.Subjects.Length > 0)
+            {
+                <AppSelect Label="@L["Lens_Reached"].Value" Value="@Term" ValueChanged="Find"
+                           Options="Options(memory)" Disabled="Busy" />
+            }
+            @if (!string.IsNullOrWhiteSpace(Term))
+            {
+                @if (encounters.Length > 0)
+                {
+                    <strong>@L["Lens_First"]</strong>
+                    @Row(encounters[0])
+                    @if (encounters.Length > 1)
+                    {
+                        <strong>@L["Lens_Latest"]</strong>
+                        @Row(encounters[^1])
+                    }
+                    <details>
+                        <summary>@L["Lens_History", encounters.Length]</summary>
+                        @foreach (var item in encounters.Take(_limit))
+                        {
+                            @Row(item)
+                        }
+                        @if (encounters.Length > _limit) { @More }
+                    </details>
+                }
+                else { <p>@L["Lens_NoMatch"]</p> }
+            }
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public LensMemory? Memory { get; set; }
+    [Parameter] public string? Term { get; set; }
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public bool Recap { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter, EditorRequired] public HashSet<string> Hidden { get; set; } = [];
+    [Parameter] public EventCallback<string?> Find { get; set; }
+    [Parameter] public EventCallback<PortableWorldPlacement> Jump { get; set; }
+    [Parameter] public string? JumpKind { get; set; }
+
+    private string? _query, _last;
+    private int _limit = 30;
+    protected override void OnParametersSet()
+    {
+        if (_last != Term)
+        {
+            _query = _last = Term;
+            _limit = 30;
+        }
+    }
+
+    private bool Visible(LensMoment item) => !Hidden.Contains(item.Source);
+    private IReadOnlyList<AppSelectOption> Options(LensMemory memory) =>
+        memory.Subjects.Select(name => new AppSelectOption(name, name)).ToList();
+    private string Position(PortableWorldPlacement p) => p.Kind switch
+    {
+        "page" => L["ProgressChoices_Page", p.Position],
+        "time" => L["ProgressChoices_Seconds", p.Position],
+        _ => L["ProgressChoices_Chapter", (ReaderLocation.TryParse(p.Locator?.Split(',')[0].TrimEnd(')') + ")")?.Chapter ?? 0) + 1],
+    };
+
+    private string EvidenceLabel(string kind) => kind switch
+    {
+        "Event" => L["Lens_Evidence_Event"],
+        "Speaker" => L["Lens_Evidence_Speaker"],
+        "Appearance" => L["Lens_Evidence_Appearance"],
+        "Mention" => L["Lens_Evidence_Mention"],
+        "Bookmark" => L["Lens_Evidence_Bookmark"],
+        "Passage" => L["Lens_Evidence_Passage"],
+        _ => kind,
+    };
+
+    private string SourceLabel(string source) => source switch
+    {
+        "World" => L["Lens_WorldMarks"],
+        "Personal" => L["Lens_Personal"],
+        "Shared" => L["Lens_Shared"],
+        "Library" => L["Lens_Library"],
+        "Subtitle" => L["Lens_Subtitle"],
+        _ => source,
+    };
+
+    private RenderFragment More => @<AppButton Label="@L["Notebook_More"].Value" OnClick="@(() => _limit += 30)" />;
+    private RenderFragment Row(LensMoment entry) => @<article>
+        <strong>@entry.Label</strong>
+        <small>@EvidenceLabel(entry.Kind) · @SourceLabel(entry.Source)</small>
+        @if (entry.Reference is not null) { <span>@entry.Reference</span> }
+        @if (entry.Position.Kind == JumpKind && Jump.HasDelegate)
+        {
+            <AppButton Label="@Position(entry.Position)" ButtonStyle="AppButtonStyle.Text" Disabled="Busy"
+                       OnClick="@(() => Jump.InvokeAsync(entry.Position))" data-lens-jump />
+        }
+        else { <small>@Position(entry.Position)</small> }
+    </article>;
+}

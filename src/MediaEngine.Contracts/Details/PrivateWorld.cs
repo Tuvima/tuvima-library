@@ -29,10 +29,16 @@ public sealed record WorldTransfer(string Version, Guid? Recipient = null, Guid[
     string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null, WorldArticleEdit? Article = null);
 public sealed record WorldArticleEdit(Guid Entry, string Introduction, string Aliases, string Reference, bool SafeFromStart, int? Reveal, Guid? Replace = null);
 public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
-public sealed record BeaconRequest(Guid Profile, string Device, Guid? Reveal = null);
-public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null, string? FollowDevice = null);
+public sealed record LensSource(string Kind, int? Number = null, bool ByWork = false);
+public sealed record LensPosition(string Kind, int? Number = null, string? Device = null, DateTimeOffset? Recorded = null,
+    double? Seconds = null, double? Percent = null);
+public sealed record BeaconRequest(Guid Profile, string Device, Guid? Reveal = null, bool Recall = false, string? Selection = null,
+    LensSource? Source = null);
+public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null, string? FollowDevice = null,
+    bool Recall = false, string? Selection = null, bool IncludePassages = false, LensSource? Source = null);
 public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default, string[]? Cast = null,
-    PersonalGuide[]? Guides = null, Guid? InitialGuide = null);
+    PersonalGuide[]? Guides = null, Guid? InitialGuide = null, LensMemory? Memory = null, bool OfferRecap = false,
+    LensPosition? Position = null, string? Media = null);
 
 public sealed record PersonalGuide(Guid Collection, string Name, Guid Source, Guid Target, string Title, string Note);
 public sealed record GuideChoice(Guid Source, Guid Target, string Note, bool Current = true);

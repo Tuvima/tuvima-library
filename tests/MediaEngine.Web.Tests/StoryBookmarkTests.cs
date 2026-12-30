@@ -10,6 +10,34 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class StoryBookmarkTests : AsyncBunitContext
 {
+    [Fact]
+    public void ComparingDoesNotOfferHandoffAndRewindDropsThePassage()
+    {
+        Services.AddLocalization();
+        Services.AddScoped<ReadingSyncTransfer>();
+        var profile = Guid.NewGuid();
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new ReadingSyncAnchorDto(1, 6, 15, 10000, 16000, 10, 42) { IsSentence = true });
+        StoryMomentRequest? sent = null;
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), args =>
+            {
+                Assert.Equal(match.AudioId, args![0]);
+                sent = Assert.IsType<StoryMomentRequest>(args[1]);
+                return Task.FromResult(new StoryMoments([], [], null, [], Comparison: new(
+                    new("recording", "Narration", AtMs: 10000), new("text", "Book", 2, Text: "The verified line"), match)));
+            })));
+        var view = Render<LensVersions>(p => p.Add(x => x.Profile, profile).Add(x => x.Work, match.AudioWorkId)
+            .Add(x => x.Asset, match.AudioId).Add(x => x.Seconds, 12d));
+        Assert.Null(sent);
+        view.Find("button").Click();
+        Assert.Equal(new StoryMomentRequest(profile, match.AudioWorkId, 12, CompareVersions: true), sent);
+        Assert.Contains("The verified line", view.Markup);
+        Assert.Null(Services.GetRequiredService<ReadingSyncTransfer>().Take(profile, match.BookId));
+        view.Render(p => p.Add(x => x.Seconds, 9d));
+        Assert.DoesNotContain("The verified line", view.Markup);
+    }
+
     [Theory]
     [InlineData(CompanionKinds.Film)]
     [InlineData(CompanionKinds.Episode)]

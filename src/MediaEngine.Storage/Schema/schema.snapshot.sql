@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0142 reader_shelves).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0146 manual_copies_and_review).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -419,7 +419,7 @@ CREATE TABLE audiobook_bookmarks (
     label                  TEXT,
     note                   TEXT,
     created_at             TEXT NOT NULL
-, description TEXT, is_global INTEGER NOT NULL DEFAULT 0 CHECK (is_global IN (0, 1)), end_seconds REAL CHECK (end_seconds IS NULL OR end_seconds > position_seconds), position_kind TEXT NOT NULL DEFAULT 'time' CHECK (position_kind IN ('time', 'text', 'page')), locator TEXT, story_audio_id BLOB);
+, description TEXT, is_global INTEGER NOT NULL DEFAULT 0 CHECK (is_global IN (0, 1)), end_seconds REAL CHECK (end_seconds IS NULL OR end_seconds > position_seconds), position_kind TEXT NOT NULL DEFAULT 'time' CHECK (position_kind IN ('time', 'text', 'page')), locator TEXT, story_audio_id BLOB, notebook TEXT, notebook_hash TEXT);
 
 CREATE TABLE audiobook_chapter_title_overrides (
     work_id                BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
@@ -1748,6 +1748,28 @@ CREATE TABLE local_items (
     UNIQUE (personal_space_id, id)
 );
 
+CREATE TABLE manual_activity_days (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    work_id BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    finished INTEGER NOT NULL CHECK(finished IN (0,1)),
+    PRIMARY KEY(profile_id,work_id,day)
+);
+
+CREATE TABLE manual_copy_progress (
+    id BLOB PRIMARY KEY,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    work_id BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    unit TEXT NOT NULL CHECK(unit IN ('Page','Chapter','Episode','Track','Minutes','Percent')),
+    position INTEGER NOT NULL CHECK(position>=0),
+    total INTEGER CHECK(total>0 AND total>=position),
+    finished INTEGER NOT NULL CHECK(finished IN (0,1)),
+    revision INTEGER NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(profile_id,work_id,label)
+);
+
 CREATE TABLE media_artwork_writeback (
     media_asset_id BLOB NOT NULL PRIMARY KEY REFERENCES media_assets(id) ON DELETE CASCADE,
     desired_artwork_asset_id BLOB NOT NULL,
@@ -2085,6 +2107,18 @@ CREATE TABLE narrative_roots (
                     CHECK (level IN ('Universe', 'Franchise', 'Series', 'Standalone')),
     parent_qid  TEXT,
     created_at  TEXT NOT NULL
+);
+
+CREATE TABLE notebook_annotations (
+    id BLOB NOT NULL PRIMARY KEY,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    original_hash TEXT NOT NULL,
+    source_json TEXT NOT NULL,
+    notebook TEXT,
+    import_key TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(profile_id,asset_id,import_key)
 );
 
 CREATE TABLE notification_channel_state (
@@ -2758,6 +2792,33 @@ CREATE TABLE "profile_reactions" (
     PRIMARY KEY (profile_id, entity_kind, entity_id)
 );
 
+CREATE TABLE profile_release_choices (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK(category IN ('topic','wish','cadence')),
+    subject TEXT NOT NULL,
+    choice TEXT NOT NULL,
+    PRIMARY KEY(profile_id,category,subject)
+);
+
+CREATE TABLE profile_release_status (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    item_key TEXT NOT NULL,
+    release_date TEXT,
+    previous_date TEXT,
+    available INTEGER NOT NULL,
+    released INTEGER NOT NULL,
+    alert TEXT,
+    changed_at TEXT,
+    PRIMARY KEY(profile_id,item_key)
+);
+
+CREATE TABLE profile_review_options (
+    profile_id BLOB PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+    day_goal INTEGER NOT NULL CHECK(day_goal BETWEEN 0 AND 366),
+    title_goal INTEGER NOT NULL CHECK(title_goal BETWEEN 0 AND 100000)
+);
+
 CREATE TABLE profile_saved_items (
     profile_id   BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     entity_kind  TEXT NOT NULL CHECK(entity_kind IN ('Movie','TvShow','Book','Comic','Audiobook','Album','Song','Collection','Playlist')),
@@ -2939,7 +3000,7 @@ CREATE TABLE reader_highlights (
     color          TEXT NOT NULL DEFAULT '#EAB308',
     note_text      TEXT,
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
-);
+, notebook TEXT, notebook_hash TEXT);
 
 CREATE TABLE reader_shelf_assets (
     device_id BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
@@ -3173,7 +3234,7 @@ CREATE TABLE subtitle_index_tracks (
     next_retry_at     TEXT,
     indexed_at        TEXT NOT NULL,
     tagged_at         TEXT
-);
+, lens_source_hash TEXT);
 
 CREATE TABLE subtitle_lines (
     track_id    BLOB NOT NULL REFERENCES subtitle_index_tracks(id) ON DELETE CASCADE,
@@ -3342,7 +3403,7 @@ CREATE TABLE user_states (
     content_hash        TEXT,
     progress_pct        REAL NOT NULL DEFAULT 0.0,
     last_accessed       TEXT NOT NULL DEFAULT (datetime('now')),
-    extended_properties TEXT,
+    extended_properties TEXT, lens_previous_at TEXT, lens_returned_at TEXT,
     PRIMARY KEY (user_id, asset_id)
 );
 
@@ -4571,6 +4632,8 @@ CREATE INDEX ix_approval_records_item ON approval_records(item_kind, item_id, ap
 
 CREATE INDEX ix_backup_copies_destination ON backup_copies (destination_id, created_at DESC);
 
+CREATE INDEX ix_bookmarks_notebook ON audiobook_bookmarks(profile_id, created_at) WHERE is_global=0;
+
 CREATE INDEX ix_collection_view_sources_collection
     ON collection_view_sources(collection_id, position, id);
 
@@ -4599,6 +4662,8 @@ CREATE INDEX ix_folder_first_checks_held ON folder_first_checks (state, library_
 CREATE INDEX ix_folder_first_checks_library ON folder_first_checks (library_id);
 
 CREATE INDEX ix_health_batch ON library_health_changes(repair_id);
+
+CREATE INDEX ix_highlights_notebook ON reader_highlights(user_id, created_at);
 
 CREATE INDEX ix_item_extra_groups_folder ON item_extra_groups (item_folder);
 
@@ -4875,6 +4940,52 @@ END;
 CREATE TRIGGER adaptation_track_deleted AFTER DELETE ON subtitle_index_tracks
 BEGIN
     DELETE FROM adaptation_alignments WHERE screen_id = OLD.asset_id;
+END;
+
+CREATE TRIGGER lens_return AFTER UPDATE OF last_accessed,content_hash ON user_states
+WHEN NEW.content_hash IS NOT OLD.content_hash OR
+     julianday(NEW.last_accessed) - julianday(OLD.last_accessed) >= 1
+BEGIN
+    UPDATE user_states SET
+        lens_previous_at = CASE WHEN NEW.content_hash=OLD.content_hash AND OLD.progress_pct>0
+                                AND OLD.progress_pct<100 THEN OLD.last_accessed END,
+        lens_returned_at = CASE WHEN NEW.content_hash=OLD.content_hash THEN NEW.last_accessed END
+    WHERE user_id=NEW.user_id AND asset_id=NEW.asset_id;
+END;
+
+CREATE TRIGGER lens_track_insert AFTER INSERT ON subtitle_index_tracks WHEN NEW.state='Indexed'
+BEGIN
+    UPDATE subtitle_index_tracks SET lens_source_hash=(SELECT content_hash FROM media_assets WHERE id=NEW.asset_id)
+    WHERE id=NEW.id;
+END;
+
+CREATE TRIGGER lens_track_update AFTER UPDATE OF indexed_at ON subtitle_index_tracks WHEN NEW.state='Indexed'
+BEGIN
+    UPDATE subtitle_index_tracks SET lens_source_hash=(SELECT content_hash FROM media_assets WHERE id=NEW.asset_id)
+    WHERE id=NEW.id;
+END;
+
+CREATE TRIGGER notebook_bookmark_origin AFTER INSERT ON audiobook_bookmarks
+WHEN NEW.notebook_hash IS NULL
+BEGIN
+    UPDATE audiobook_bookmarks SET notebook_hash=(SELECT content_hash FROM media_assets WHERE id=NEW.asset_id)
+    WHERE id=NEW.id;
+END;
+
+CREATE TRIGGER notebook_highlight_origin AFTER INSERT ON reader_highlights
+WHEN NEW.notebook_hash IS NULL
+BEGIN
+    UPDATE reader_highlights SET notebook_hash=(SELECT content_hash FROM media_assets WHERE id=NEW.asset_id)
+    WHERE id=NEW.id;
+END;
+
+CREATE TRIGGER notebook_preserve_version BEFORE UPDATE OF content_hash ON media_assets
+WHEN OLD.content_hash <> NEW.content_hash
+BEGIN
+    UPDATE reader_highlights SET notebook_hash=OLD.content_hash
+    WHERE asset_id=OLD.id AND notebook_hash IS NULL;
+    UPDATE audiobook_bookmarks SET notebook_hash=OLD.content_hash
+    WHERE asset_id=OLD.id AND notebook_hash IS NULL;
 END;
 
 CREATE TRIGGER offline_asset_replaced AFTER UPDATE OF content_hash ON media_assets

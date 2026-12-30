@@ -1,0 +1,328 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Reading
+@implements IDisposable
+@inject DashboardSessionAccessor Session
+@inject DashboardIdentityClient Identity
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedStrings> L
+
+<AppDialogShell Framed="true" Title="@L["Notebook_Title"].Value" Subtitle="@L["Notebook_Private"].Value" OnClose="Close">
+    <ChildContent>
+        <div class="app-dialog-shell__pad app-dialog-shell__pad--flow notebook">
+            @if (Current)
+            {
+                @if (_error)
+                {
+                    <AppAlert Tone="AppUiTone.Warning">@L["Notebook_Error"]</AppAlert>
+                }
+                @if (_added is int saved)
+                {
+                    <p role="status">@L["Notebook_Saved", saved]</p>
+                }
+                @if (_view is { } view)
+                {
+                    @if (_editor is { } edition)
+                    {
+                        <NotebookEditor Edition="edition" Editions="view.Editions" Item="_editing" Save="SubmitAsync" Busy="_busy"
+                                        Here="@(edition.AssetId == Asset ? Here : null)" FromLens="@(FromLens && _editing is null)"
+                                        Music="Music" Cancel="Reset" />
+                    }
+                    else
+                    {
+                        var matches = Matches(view);
+                        var selected = matches.Where(item => _chosen.Contains(item.Id)).ToArray();
+                        <AppTextField Label="@L["Notebook_Search"].Value" Value="@_query" ValueChanged="Search" />
+                        <AppSelect Label="@L["Notebook_Source"].Value" Options="Sources(view)" Value="@_filter" ValueChanged="Filter" Disabled="_busy" />
+                        @if (view.Editions.FirstOrDefault(e => e.AssetId.ToString() == _filter) is { } source)
+                        {
+                            <div class="notebook-controls">
+                                <AppButton Label="@L["Notebook_Add"].Value" OnClick="@(() => _editor = source)" Disabled="_busy" data-notebook-add />
+                                <AppButton Label="@L["Notebook_Import"].Value" OnClick="@(() => _import = !_import)" Disabled="_busy" />
+                            </div>
+                            @if (_import)
+                            {
+                                <p>@L["Notebook_ImportHelp"]</p>
+                                <AppFileUpload T="IBrowserFile" Accept=".json" FilesChanged="ReadFileAsync" Disabled="_busy" />
+                                @if (_pending is { } pending)
+                                {
+                                    <p>@pending[0].Label · @pending[0].Source</p>
+                                    <AppButton Label="@L["Notebook_Confirm", pending.Length, source.Title].Value"
+                                               OnClick="@(() => AddAsync(source, pending))" Disabled="_busy" />
+                                }
+                            }
+                        }
+                        @if (matches.Length == 0)
+                        {
+                            <p>@L["Notebook_Empty"]</p>
+                        }
+                        else
+                        {
+                            <details>
+                                <summary>@L["Notebook_Export"]</summary>
+                                <AppSelect Label="@L["Notebook_Format"].Value" Options="Formats" @bind-Value="_format" />
+                                <AppCheckbox Label="@L["Notebook_Excerpts"].Value" @bind-Value="_excerpts" />
+                                <AppButton Label="@(selected.Length == 0 ? L["Notebook_AllResults", matches.Length].Value : L["Notebook_Selected", selected.Length].Value)"
+                                           OnClick="@(() => ExportAsync(selected.Length == 0 ? matches : selected))" Disabled="_busy" data-notebook-export />
+                            </details>
+                            @foreach (var item in matches.Take(_limit))
+                            {
+                                <article @key="item" class="notebook-entry">
+                                    <AppCheckbox Value="_chosen.Contains(item.Id)" ValueChanged="@((bool value) => Select(item, value))" Label="@item.Title" />
+                                    <small>@item.Original.Source · @item.SavedAt · @item.Original.Kind</small>
+                                    @if (item.Original.Label is { } label) { <strong>@label</strong> }
+                                    @if (item.Original.Excerpt is { } quote) { <blockquote>@quote</blockquote> }
+                                    @if (item.Details.Note is { } note) { <p>@note</p> }
+                                    <small>@Labels(item.Details)</small>
+                                    <details>
+                                        <summary>@L["Notebook_Reference"]</summary>
+                                        <p>@item.AssetId · @item.OriginalHash</p>
+                                        <p>@Describe(item.Original.Position) @item.Original.Reference</p>
+                                    </details>
+                                    <div class="notebook-controls">
+                                        @if (item.Placement is { } placement)
+                                        {
+                                            <span>@Describe(placement.Position)</span>
+                                            @if (CanJump(placement))
+                                            {
+                                                <AppButton Label="@L["Notebook_Jump"].Value" OnClick="@(() => JumpAsync(placement))" Disabled="_busy" />
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <strong>@L["Notebook_Unplaced"]</strong>
+                                        }
+                                        <AppButton Label="@L["Notebook_Edit"].Value" OnClick="@(() => Edit(item))" Disabled="_busy" data-notebook-edit />
+                                    </div>
+                                </article>
+                            }
+                            @if (matches.Length > _limit)
+                            {
+                                <AppButton Label="@L["Notebook_More"].Value" OnClick="@(() => _limit += 30)" />
+                            }
+                        }
+                    }
+                }
+            }
+        </div>
+    </ChildContent>
+</AppDialogShell>
+
+@code {
+    [Parameter] public Guid? Asset { get; set; }
+    [Parameter] public NotebookPosition? Here { get; set; }
+    [Parameter] public bool FromLens { get; set; }
+    [Parameter] public bool Music { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback<int> GoPage { get; set; }
+    [Parameter] public EventCallback<string> GoCfi { get; set; }
+    [Parameter] public EventCallback<double> Seek { get; set; }
+
+    private DashboardSessionSnapshot? _owner;
+    private NotebookView? _view;
+    private NotebookEdition? _editor;
+    private NotebookItem? _editing;
+    private NotebookSave[]? _pending;
+    private bool _busy, _error, _import, _excerpts;
+    private int _limit = 30;
+    private int? _added;
+    private string? _query, _filter, _format = "md";
+    private readonly HashSet<Guid> _chosen = [];
+    private static readonly AppSelectOption[] Formats = [new("md", "Markdown"), new("csv", "CSV"), new("json", "JSON")];
+
+    private bool Current => _owner is { ActiveProfileId: not null } owner && Session.CurrentSnapshot() is { } current &&
+        current.AccountId == owner.AccountId && current.ActiveProfileId == owner.ActiveProfileId &&
+        current.SessionId == owner.SessionId && current.SessionToken == owner.SessionToken;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _owner = Session.CurrentSnapshot();
+        Session.OnAuthorityChanged += AuthorityChanged;
+        _filter = Asset?.ToString() ?? "";
+        await LoadAsync();
+        if (FromLens && Current)
+        {
+            _editor = _view?.Editions.FirstOrDefault(e => e.AssetId == Asset);
+        }
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!Current)
+        {
+            _owner = null;
+            _view = null;
+            Reset();
+            StateHasChanged();
+            await Close.InvokeAsync();
+        }
+    });
+
+    private async Task LoadAsync()
+    {
+        if (!Current) return;
+        var latest = await Identity.GetNotebookAsync();
+        if (!Current) return;
+        _view = latest;
+        _error = latest is null;
+    }
+
+    internal static string Caption(NotebookEdition e) =>
+        $"{e.Title} · {e.MediaType} · {e.AssetId.ToString()[..8]}";
+
+    private IReadOnlyList<AppSelectOption> Sources(NotebookView view) =>
+        [new("", L["Notebook_All"]), ..view.Editions.Select(e => new AppSelectOption(e.AssetId.ToString(), Caption(e)))];
+
+    private string Describe(NotebookPosition? p)
+    {
+        if (p?.Page is int page)
+        {
+            var region = p.Region is { } r ? $" · {r.Left:P1}, {r.Top:P1}, {r.Width:P1}, {r.Height:P1}" : "";
+            return L["ProgressChoices_Page", page].Value + region;
+        }
+        if (p?.Seconds is double start)
+        {
+            return L["ProgressChoices_Seconds", start].Value +
+                (p.EndSeconds is double end ? " – " + L["ProgressChoices_Seconds", end].Value : "");
+        }
+        if (p?.Chapter is int chapter)
+        {
+            return L["ProgressChoices_Chapter", chapter + 1].Value +
+                (p.StartOffset is int offset ? $" · {offset}–{p.EndOffset}" : "");
+        }
+        return p?.Cfi ?? "";
+    }
+
+    private static string Labels(NotebookDetails details) =>
+        string.Join(" · ", (details.Tags ?? []).Concat(details.Collections ?? []).Append(details.Color ?? "")).TrimEnd(' ', '·');
+
+    private NotebookItem[] Matches(NotebookView view)
+    {
+        var query = _query?.Trim();
+        return view.Items.Where(i => (string.IsNullOrEmpty(_filter) || i.AssetId.ToString() == _filter ||
+            i.Placement?.AssetId.ToString() == _filter) && (string.IsNullOrEmpty(query) ||
+            new[] { i.Title, i.Original.Label, i.Original.Excerpt, i.Details.Note, Labels(i.Details), i.Original.Source }
+                .Concat(i.PeopleAndTopics).Any(value => value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true))).ToArray();
+    }
+
+    private void Select(NotebookItem item, bool value)
+    {
+        if (value) _chosen.Add(item.Id);
+        else _chosen.Remove(item.Id);
+    }
+
+    private void Search(string? query)
+    {
+        _query = query;
+        _chosen.Clear();
+        _limit = 30;
+    }
+
+    private void Filter(string? filter)
+    {
+        _filter = filter;
+        Reset();
+        Search(_query);
+    }
+
+    private void Edit(NotebookItem item)
+    {
+        _editing = item;
+        _editor = _view?.Editions.FirstOrDefault(e => e.AssetId == item.AssetId);
+        _added = null;
+    }
+
+    private void Reset()
+    {
+        _editor = null;
+        _editing = null;
+        _error = false;
+        _import = false;
+        _pending = null;
+        _added = null;
+    }
+
+    private bool CanJump(NotebookPlacement placement) => placement.AssetId == Asset &&
+        (GoPage.HasDelegate && placement.Position.Page.HasValue || GoCfi.HasDelegate && placement.Position.Cfi is not null ||
+            Seek.HasDelegate && placement.Position.Seconds.HasValue);
+
+    private async Task JumpAsync(NotebookPlacement placement)
+    {
+        if (!Current || !CanJump(placement)) return;
+        if (placement.Position.Page is int page) await GoPage.InvokeAsync(page);
+        else if (placement.Position.Cfi is string cfi) await GoCfi.InvokeAsync(cfi);
+        else if (placement.Position.Seconds is double seconds) await Seek.InvokeAsync(seconds);
+        await Close.InvokeAsync();
+    }
+
+    private async Task ReadFileAsync(IBrowserFile? file)
+    {
+        if (file is null || _busy || !Current) return;
+        _busy = true;
+        _pending = null;
+        _error = false;
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(2 * 1024 * 1024));
+            var json = await reader.ReadToEndAsync();
+            if (Current) _pending = NotebookImport.Parse(json);
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or JSException)
+        {
+            _error = true;
+        }
+        finally { _busy = false; }
+    }
+
+    private Task SubmitAsync(NotebookSave save) => _editing is { } item
+        ? MutateAsync(() => Identity.EditNotebookAsync(item, save.Details!))
+        : AddAsync(_editor!, [save]);
+
+    private Task AddAsync(NotebookEdition edition, NotebookSave[] saves) =>
+        MutateAsync(() => Identity.AddNotebookAsync(edition.AssetId, new(edition.ContentHash, saves)));
+
+    private async Task MutateAsync(Func<Task<DashboardAccessMutationResult<NotebookResult>>> send)
+    {
+        if (_busy || !Current) return;
+        _busy = true;
+        try
+        {
+            var result = await send();
+            if (!Current) return;
+            if (result.Value is not { } value)
+            {
+                _error = true;
+                return;
+            }
+            Reset();
+            _added = value.Saved;
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ExportAsync(NotebookItem[] items)
+    {
+        if (_busy || !Current) return;
+        _busy = true;
+        try
+        {
+            var response = await Identity.ExportNotebookAsync(new(_format ?? "md", items.Select(i => i.Id).ToArray(), _excerpts));
+            if (!Current) return;
+            if (response.Value is not { } file)
+            {
+                _error = true;
+                return;
+            }
+            using var reference = new DotNetStreamReference(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(file.Text)));
+            await JS.InvokeVoidAsync("tuvimaDownloads.fromStream", file.FileName, reference, file.ContentType);
+        }
+        catch (JSException) { _error = true; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _owner = null;
+        Session.OnAuthorityChanged -= AuthorityChanged;
+    }
+}

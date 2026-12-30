@@ -47,6 +47,7 @@ import com.tuvima.library.core.DownloadRecord
 import com.tuvima.library.core.DownloadState
 import com.tuvima.library.core.DownloadsPageLogic
 import com.tuvima.library.core.OfflineLogic
+import com.tuvima.library.core.OfflineKind
 import com.tuvima.library.core.OfflineStorageLogic
 import com.tuvima.library.core.StorageCap
 import com.tuvima.library.core.TuvimaClient
@@ -76,6 +77,12 @@ internal fun DownloadsScreen(
     val offline = application.offline
     val store = offline.store()
     val records by store.records.collectAsState()
+    var reading by remember(store) { mutableStateOf<String?>(null) }
+    val book = records.firstOrNull { it.assetId == reading && it.kind == OfflineKind.Book && it.isComplete }
+    if (book != null && book.readerDevice != null && book.readerDevice == client.currentDeviceId()) {
+        OfflineReaderScreen(book, client, offline, store) { reading = null }
+        return
+    }
     val limitNotice by offline.limitNotice.collectAsState()
     val online by rememberIsOnline()
     var confirmDelete by remember { mutableStateOf<DownloadRecord?>(null) }
@@ -204,7 +211,10 @@ internal fun DownloadsScreen(
                     record = record,
                     nowMs = now,
                     wifiOnly = wifiOnly,
-                    onPlay = { play(PlayRequest(record.assetId, record.entityType, record.title, record.subtitle, showId = record.showId, workId = record.workId)) },
+                    onPlay = {
+                        if (record.kind == OfflineKind.Book) reading = record.assetId
+                        else play(PlayRequest(record.assetId, record.entityType, record.title, record.subtitle, showId = record.showId, workId = record.workId))
+                    },
                     onView = {
                         val kept = keptPhotoItems(records)
                         openPhotos(kept, kept.indexOfFirst { it.id == record.assetId }.coerceAtLeast(0))
@@ -384,7 +394,7 @@ private fun DownloadRow(
                         record.state == DownloadState.Complete && record.isPhoto ->
                             Button(onClick = onView, modifier = buttonHeight) { Text("View") }
                         record.state == DownloadState.Complete && !OfflineLogic.isExpired(record, nowMs) ->
-                            Button(onClick = onPlay, modifier = buttonHeight) { Text("Play") }
+                            Button(onClick = onPlay, modifier = buttonHeight) { Text(if (record.kind == OfflineKind.Book) "Read" else "Play") }
                         DownloadsPageLogic.canPause(record) ->
                             OutlinedButton(onClick = onPause, modifier = buttonHeight) { Text("Pause") }
                         record.state == DownloadState.Paused ->

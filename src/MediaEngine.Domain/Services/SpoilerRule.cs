@@ -25,6 +25,24 @@ namespace MediaEngine.Domain.Services;
 /// </remarks>
 public static class SpoilerRule
 {
+    /// <summary>Only verified positions in this edition belong to a history. Another title's progress
+    /// or a one-detail reveal cannot establish that a viewer encountered this event.</summary>
+    public static bool ReachedHere(SpoilerLevel level, double? currentPercent, int? reveal, bool atOrBefore)
+    {
+        if (!atOrBefore)
+        {
+            return false;
+        }
+        // Unrestricted can see future facts in the graph. A recap still stops at the chosen moment.
+        if (reveal is null)
+        {
+            return true;
+        }
+
+        return currentPercent is >= 0 and <= 100 ? currentPercent >= reveal :
+            level == SpoilerLevel.Everything;
+    }
+
     /// <param name="level">The profile's spoiler level.</param>
     /// <param name="firstSeen">One position per title the character appears in; empty when none is known.</param>
     /// <param name="spoilerFor">The works the character's appearances are marked as a spoiler for; empty when it is not spoiler-marked.</param>

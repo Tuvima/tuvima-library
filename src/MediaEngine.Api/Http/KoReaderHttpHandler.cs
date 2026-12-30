@@ -55,7 +55,8 @@ internal static class KoReaderHttpHandler
         file.Position = 0;
         var delivery = new ReaderDelivery(device, profile, document, assetId, contentHash, hash);
         var repo = services.GetRequiredService<ReaderDeliveryRepository>();
-        return new Acquisition(Results.File(file, contentType, lastModified: modified, entityTag: tag,
+        var guarded = new PairedReaderStream(file, repo, device, profile);
+        return new Acquisition(Results.File(guarded, contentType, lastModified: modified, entityTag: tag,
             enableRangeProcessing: true), repo, delivery);
     }
 

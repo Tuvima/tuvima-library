@@ -1,0 +1,60 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Details
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Position is { } point)
+{
+    <p role="status">
+        @if (point.Device is { } device && point.Recorded is { } recorded)
+        {
+            @L["Lens_ConfirmedAt", device, Age(recorded)]
+        }
+        else
+        {
+            @L["Lens_Manual"]
+        }
+        · @(point.Kind == "time" ? L["ProgressChoices_Seconds", point.Seconds ?? 0] : L[Key(point.Kind), point.Number ?? 0])
+    </p>
+}
+<details>
+    <summary>@L["Lens_ChooseSource"]</summary>
+    <p>@L["Lens_Temporary"]</p>
+    @if (Value != null)
+    {
+        <AppButton Label="@L["Lens_UseCurrent"].Value" Disabled="Busy" OnClick="@(() => Changed.InvokeAsync(null))" />
+    }
+    <AppButton Label="@L["Lens_UseConfirmed"].Value" Disabled="Busy" OnClick="@(() => Changed.InvokeAsync(new LensSource("confirmed")))" />
+    @if (Media is "Books" or "Audiobooks" or "Comics" or "TV")
+    {
+        <AppTextField Label="@L["Lens_PositionNumber"].Value" @bind-Value="_number" MaxLength="6" />
+        @foreach (var kind in Kinds(Media))
+        {
+            <AppButton Label="@L[Key(kind), _number ?? ""].Value" ButtonStyle="AppButtonStyle.Outlined"
+                       Disabled="@(Busy || Number == null)" OnClick="@(() => Changed.InvokeAsync(new LensSource(kind, Number)))" />
+        }
+    }
+</details>
+
+@code {
+    [Parameter] public LensSource? Value { get; set; }
+    [Parameter] public LensPosition? Position { get; set; }
+    [Parameter] public string? Media { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<LensSource?> Changed { get; set; }
+    private string? _number;
+    private int? Number => int.TryParse(_number, out var number) && number is > 0 and <= 100000 ? number : null;
+    private static string Key(string kind) => kind switch
+    {
+        "chapter" => "ProgressChoices_Chapter", "page" => "ProgressChoices_Page", _ => "Lens_Episode"
+    };
+    private static string[] Kinds(string media) => media switch
+    {
+        "Books" => ["chapter", "page"], "Audiobooks" => ["chapter"], "Comics" => ["page"], "TV" => ["episode"], _ => []
+    };
+    private string Age(DateTimeOffset at)
+    {
+        var minutes = Math.Max(0, (int)(DateTimeOffset.UtcNow - at).TotalMinutes);
+        return minutes >= 1440 ? L["Lens_DaysAgo", minutes / 1440].Value :
+            minutes >= 60 ? L["Lens_HoursAgo", minutes / 60].Value : L["Lens_MinutesAgo", minutes].Value;
+    }
+}

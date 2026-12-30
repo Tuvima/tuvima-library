@@ -18,6 +18,7 @@ import com.tuvima.library.core.LocalBookFiles
 import com.tuvima.library.core.OfflineBatchLogic
 import com.tuvima.library.core.OfflineBookmarkLogic
 import com.tuvima.library.core.OfflineKind
+import com.tuvima.library.core.OfflineReading
 import com.tuvima.library.core.OfflineLogic
 import com.tuvima.library.core.OfflineStorageLogic
 import com.tuvima.library.core.PendingBookmark
@@ -82,7 +83,7 @@ internal data class NextEpisodesResult(
  * pause, resume with HTTP ranges and survive the app closing), the storage cap, and the reports back to the Engine's
  * device download list. Each person has their own folder, so switching profile never shows or plays another
  * person's downloads. Photos kept on the phone share the same queue list, storage cap and reports (see [keepPhoto] and
- * [keepGallery]); books are not offered here yet ([bookFiles] is the unwired hook for them).
+ * [keepGallery]). Books use the same queue and cap, with access checked through the reading manifest.
  */
 internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
     private val stores = mutableMapOf<String, OfflineStore>()
@@ -112,7 +113,10 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
         val selectedProfile = if (request.profileKey == OfflineLogic.QUALITY_AUDIO) app.audioDownloadProfile else request.profileKey
         val profileId = activeProfileId() ?: return EnqueueResult.NotPaired
         if (expectedProfileId != null && expectedProfileId != profileId) return EnqueueResult.NotPaired
-        if (OfflineLogic.downloadKindFor(request.entityType) == DownloadKind.Excluded) return EnqueueResult.NotOffered
+        val book = selectedProfile == OfflineReading.PROFILE && OfflineReading.supported(request.entityType)
+        if (!book && (OfflineLogic.downloadKindFor(request.entityType) == DownloadKind.Excluded ||
+                OfflineReading.supported(request.entityType))) return EnqueueResult.NotOffered
+        val device = if (book) app.client?.currentDeviceId() ?: return EnqueueResult.NotPaired else null
         val store = storeFor(profileId)
         val now = System.currentTimeMillis()
         synchronized(this) {
@@ -151,6 +155,8 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                     error = null,
                     queuedAtMs = now,
                     workId = request.workId,
+                    kind = if (book) OfflineKind.Book else OfflineKind.Variant,
+                    readerDevice = device,
                 ),
             )
         }
@@ -317,10 +323,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
         }
     }
 
-    /**
-     * The extension point for books kept on the phone: a reader asks it for a local file before the network. Not wired
-     * yet. Books are not offered in the native apps, nothing creates a book record and no reader calls this.
-     */
+    /** The active profile's downloaded publications. */
     fun bookFiles(): LocalBookFiles = OfflineBookFiles(store())
 
     /** Queues the next owned episodes after [afterAssetId] (the Engine decides which, up to three). */
@@ -482,6 +485,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
         workManager.cancelUniqueWork(workName(profileId, assetId))
         val record = store.remove(assetId) ?: return
         store.deleteFiles(record)
+        forgetSyncedReading(store, record)
         store.removeProgress(assetId)
         record.workId?.let { work ->
             // The bookmark list of a title is kept only while a copy of it is on the phone.
@@ -518,6 +522,15 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
     fun purge(store: OfflineStore, record: DownloadRecord) {
         store.remove(record.assetId)
         store.deleteFiles(record)
+        forgetSyncedReading(store, record)
+    }
+
+    private fun forgetSyncedReading(store: OfflineStore, record: DownloadRecord) {
+        if (record.kind != OfflineKind.Book) return
+        val key = ReadingKey(record.readerDevice ?: return, record.assetId, record.sourceHash ?: return, record.readerSha256.orEmpty())
+        store.reading.update(key) { row ->
+            row?.copy(notes = row.notes.filter { it.pending })?.takeIf { it.pending != null || it.notes.isNotEmpty() }
+        }
     }
 
     fun purgeLocallyExpired() {
@@ -630,7 +643,7 @@ internal fun enqueueMessage(result: EnqueueResult): String = when (result) {
     is EnqueueResult.OverCap ->
         "Storage limit reached (${OfflineLogic.formatBytes(result.committedBytes)} of " +
             "${OfflineLogic.formatBytes(result.capBytes)}). Delete a download or raise the limit in Settings."
-    is EnqueueResult.NotOffered -> "Books and comics are not downloaded by this app yet."
+    is EnqueueResult.NotOffered -> "This file cannot be downloaded."
     is EnqueueResult.NotPaired -> "Connect this phone to a server first."
     is EnqueueResult.ListFull -> "This phone already lists as many downloads as the server keeps track of. Delete one first."
 }

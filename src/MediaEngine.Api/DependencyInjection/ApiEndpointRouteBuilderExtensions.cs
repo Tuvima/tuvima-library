@@ -50,8 +50,10 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapWatchTogetherChatEndpoints();
         app.MapWatchTogetherAnnouncementEndpoints();
         app.MapOpdsEndpoints();
+        app.MapOfflineReading();
         app.MapReadEndpoints();
         app.MapReaderEndpoints();
+        app.MapNotebookEndpoints();
         app.MapIngestionEndpoints();
         app.MapImportUploadEndpoints();
         app.MapEnrichmentRefreshEndpoints();
@@ -81,6 +83,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapPlayingNow();
         app.MapActivityRuns();
         app.MapPersonalActivityEndpoints();
+        app.MapPersonalReviewEndpoints();
         app.MapPersonalTasteEndpoints();
         app.MapLogEndpoints();
         app.MapDisplayEndpoints();
@@ -105,6 +108,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapPluginEndpoints();
         app.MapPluginSourceEndpoints();
         app.MapNotificationEndpoints();
+        app.MapReleaseEndpoints();
         app.MapSmallExtrasEndpoints();
         app.MapTuvimaIdEndpoints();
         app.MapTuvimaIdSignInEndpoints();

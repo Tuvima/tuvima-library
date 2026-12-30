@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Dapper;
+using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage.Backup;
@@ -26,6 +27,28 @@ public sealed class BackupRestoreTests : IDisposable
     // ---------------------------------------------------------------------------------------------------------
     // Restoring
     // ---------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Notebook_WaitsForItsFileAndKeepsOriginalPositionsAndPrivateNotes()
+    {
+        var source = NewStore();
+        var target = NewStore();
+        var profile = GuidSql.FromDb(source.AddProfile("Reader"));
+        var movie = source.AddMovie("Solo", "2000", null, null, "ab123456", 900);
+        var saved = new NotebookSave("time", new NotebookPosition(Seconds: 23, EndSeconds: 38),
+            Details: new NotebookDetails("Only mine", Tags: ["example"]));
+        Assert.Equal(1, await new NotebookRepository(source.Database).AddAsync(profile, GuidSql.FromDb(movie.Asset),
+            new NotebookBatch("ab123456", [saved]), default));
+        Import(source, target);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM notebook_annotations"));
+        var returned = target.AddMovie("Solo", "2000", null, null, "ab123456", 900);
+        var pass = new WaitingPersonalStateRepository(target.Database).RunPass(RestoredAt.AddMinutes(1), 100, 90);
+        Assert.Equal(1, pass.Attached);
+        var restored = Assert.Single(new NotebookRepository(target.Database).List(profile, default));
+        Assert.Equal(GuidSql.FromDb(returned.Asset), restored.AssetId);
+        Assert.Equal("Only mine", restored.Details.Note);
+        Assert.Equal(saved.Position, restored.Placement!.Position);
+    }
 
     [Fact]
     public async Task PrivateWorld_WaitsForItsFileAndRetainsTheOriginalReceipt()

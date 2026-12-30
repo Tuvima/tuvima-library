@@ -36,6 +36,15 @@ public static class PlayerEndpoints
                 return ApiErrors.BadRequest("Choose a valid position and a short search term.");
             }
             response.Headers.CacheControl = "private, no-store";
+            if (request.CompareVersions)
+            {
+                var services = response.HttpContext.RequestServices;
+                var comparison = await reader.CompareAsync(assetId, request, await scope.AssetsAsync(ct),
+                    await scope.IsServerAdministratorAsync(ct), services.GetRequiredService<ReadingSyncService>(),
+                    services.GetRequiredService<AdaptationAlignmentService>(), services.GetRequiredService<IUserStateStore>(),
+                    services.GetRequiredService<IUserPlaybackSettingsService>(), ct);
+                return Results.Ok(new StoryMoments([], [], null, [], Comparison: comparison));
+            }
             if (request.RevealKeptScene && (request.ProfileId == Guid.Empty || !await scope.IsServerAdministratorAsync(ct)))
             {
                 return ApiErrors.NotFound("No accessible scene comparison.");

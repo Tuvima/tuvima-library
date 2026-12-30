@@ -275,7 +275,8 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IReaderBookmarkRepository, ReaderBookmarkRepository>();
         services.AddSingleton<IPageBookmarkRepository, PageBookmarkRepository>();
         services.AddSingleton<IReaderHighlightRepository, ReaderHighlightRepository>();
-        services.AddSingleton<IReaderStatisticsRepository, ReaderStatisticsRepository>();
+        services.AddSingleton<ReaderStatisticsRepository>();
+        services.AddSingleton<IReaderStatisticsRepository>(sp => sp.GetRequiredService<ReaderStatisticsRepository>());
         services.AddSingleton<SystemActivityRepository>();
         services.AddSingleton<ISystemActivityRepository>(sp => sp.GetRequiredService<SystemActivityRepository>());
         services.AddSingleton<ISystemActivityRetention>(sp => sp.GetRequiredService<SystemActivityRepository>());

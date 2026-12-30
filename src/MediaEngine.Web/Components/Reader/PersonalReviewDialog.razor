@@ -1,0 +1,219 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Activity
+@using System.Globalization
+@inject DashboardIdentityClient Identity
+@inject DashboardSessionAccessor Session
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<AppDialogShell Framed="true" Title="@L["PersonalReview_Title"].Value" Subtitle="@L["PersonalReview_Private"].Value" OnClose="Close">
+    <ChildContent>
+        <div class="app-dialog-shell__pad app-dialog-shell__pad--flow review">
+            @if (Current)
+            {
+                @if (_error) { <AppAlert Tone="AppUiTone.Warning">@L["PersonalReview_Error"]</AppAlert> }
+                <div class="controls">
+                    <AppButton Label="@L["PersonalReview_Copies"].Value" OnClick="@(() => _annual = false)" Disabled="_busy"
+                        ButtonStyle="@(_annual ? AppButtonStyle.Text : AppButtonStyle.Filled)" />
+                    <AppButton Label="@L["PersonalReview_Annual"].Value" OnClick="@(() => _annual = true)" Disabled="_busy"
+                        ButtonStyle="@(_annual ? AppButtonStyle.Filled : AppButtonStyle.Text)" data-personal-annual />
+                </div>
+                @if (_view is { } view)
+                {
+                    @if (!_annual)
+                    {
+                        <p>@L["PersonalReview_Manual"]</p>
+                        @if (_editing)
+                        {
+                            <AppSelect Label="@L["PersonalReview_Work"].Value" Options="Titles(view)" @bind-Value="_work" Disabled="@(_copy != null)" />
+                            <AppTextField Label="@L["PersonalReview_Label"].Value" @bind-Value="_label" MaxLength="100" Disabled="@(_copy != null)" />
+                            <AppSelect Label="@L["PersonalReview_Unit"].Value" Options="Units" @bind-Value="_unit" />
+                            <AppTextField Label="@L["PersonalReview_Position"].Value" @bind-Value="_position" />
+                            @if (_unit != "Percent")
+                            {
+                                <AppTextField Label="@L["PersonalReview_Total"].Value" @bind-Value="_total" />
+                            }
+                            <AppCheckbox Label="@L["PersonalReview_Finished"].Value" @bind-Value="_finished" />
+                            <div class="controls">
+                                <AppButton Label="@L["Notebook_Save"].Value" OnClick="SaveAsync" Disabled="_busy" data-personal-save />
+                                <AppButton Label="@L["Notebook_Cancel"].Value" OnClick="@(() => _editing = false)" Disabled="_busy" />
+                            </div>
+                        }
+                        else
+                        {
+                            <AppButton Label="@L["PersonalReview_Add"].Value" OnClick="@(() => Edit(null))" Disabled="@(_busy || view.Titles.Length == 0)" data-personal-add />
+                            @foreach (var copy in view.Copies)
+                            {
+                                <article @key="copy.Id">
+                                    <strong>@(view.Titles.First(t => t.WorkId == copy.WorkId).Name) · @copy.Label</strong>
+                                    <p>@L[UnitKey(copy.Unit)] @copy.Position
+                                        @if (copy.Total.HasValue) { <span> / @copy.Total</span> }
+                                        @if (copy.Finished) { <span> · @L["Releases_Finished"]</span> }
+                                    </p>
+                                    <AppButton Label="@L["PersonalReview_Update"].Value" OnClick="@(() => Edit(copy))" Disabled="_busy" data-personal-update />
+                                </article>
+                            }
+                        }
+                    }
+                    else
+                    {
+                        <AppCheckbox Label="@L["PersonalReview_Enable"].Value" @bind-Value="_enabled" />
+                        <small>@L["PersonalReview_History"]</small>
+                        @if (_enabled)
+                        {
+                            <AppTextField Label="@L["PersonalReview_DayGoal"].Value" @bind-Value="_days" />
+                            <AppTextField Label="@L["PersonalReview_TitleGoal"].Value" @bind-Value="_titles" />
+                        }
+                        <AppButton Label="@L["PersonalReview_Apply"].Value" OnClick="PreferencesAsync" Disabled="_busy" data-personal-apply />
+                        @if (view.Year is { } year && _enabled)
+                        {
+                            <div class="controls">
+                                <AppButton Label="@L["PersonalReview_Previous"].Value" OnClick="@(() => LoadAsync(new(year.Year - 1)))"
+                                    Disabled="@(_busy || year.Year <= 1)" />
+                                <h3>@year.Year</h3>
+                                <AppButton Label="@L["PersonalReview_Next"].Value" OnClick="@(() => LoadAsync(new(year.Year + 1)))"
+                                    Disabled="@(_busy || year.Year >= DateTime.Today.Year)" />
+                            </div>
+                            <p>@Totals(year.Titles, year.Finished, year.PlayedSeconds)</p>
+                            <p>@L["PersonalReview_Active", year.Days.Length]</p>
+                            @if (view.Options.DayGoal > 0) { <p>@L["PersonalReview_DaysReached", year.Days.Length, view.Options.DayGoal]</p> }
+                            @if (view.Options.TitleGoal > 0) { <p>@L["PersonalReview_TitlesReached", year.Finished, view.Options.TitleGoal]</p> }
+                            @foreach (var media in year.Formats)
+                            {
+                                <article>
+                                    <strong>@L[ReleasePanel.LabelKey(media.Format)]</strong>
+                                    <p>@Totals(media.Titles, media.Finished, media.PlayedSeconds)</p>
+                                </article>
+                            }
+                            <p>@L["PersonalReview_Lifetime", year.LifetimeWordsRead, Math.Round(year.LifetimeReadingSeconds / 3600d, 1)]</p>
+                            <ReviewCalendar Summary="year" />
+                        }
+                    }
+                }
+            }
+        </div>
+    </ChildContent>
+</AppDialogShell>
+
+@code {
+    private static string UnitKey(string value) => value switch
+    {
+        "Chapter" => "PersonalReview_Chapter",
+        "Episode" => "PersonalReview_Episode",
+        "Minutes" => "PersonalReview_Minutes",
+        "Page" => "PersonalReview_Page",
+        "Percent" => "PersonalReview_Percent",
+        "Track" => "PersonalReview_Track",
+        _ => "Releases_Unknown",
+    };
+
+    [Parameter] public EventCallback Close { get; set; }
+    private DashboardSessionSnapshot? _owner;
+    private PersonalReview? _view;
+    private ManualCopy? _copy;
+    private bool _annual, _busy, _editing, _error, _finished, _enabled;
+    private string? _label, _work, _position, _unit, _total, _days, _titles;
+    private int _year = DateTime.Today.Year;
+
+    private IReadOnlyList<AppSelectOption> Units => new[] { "Page", "Chapter", "Episode", "Minutes", "Track", "Percent" }
+        .Select(unit => new AppSelectOption(unit, L[UnitKey(unit)])).ToArray();
+    private IReadOnlyList<AppSelectOption> Titles(PersonalReview view) => view.Titles
+        .Select(t => new AppSelectOption(t.WorkId.ToString(), $"{t.Name} · {L[ReleasePanel.LabelKey(t.Format)]} · {t.WorkId.ToString()[..8]}")).ToArray();
+
+    private string Totals(int titles, int finished, long seconds) =>
+        L["PersonalReview_Totals", titles, finished, Math.Round(seconds / 3600d, 1)];
+
+    private bool Current => _owner is { ActiveProfileId: not null } owner && Session.CurrentSnapshot() is { } current &&
+        current.AccountId == owner.AccountId && current.ActiveProfileId == owner.ActiveProfileId &&
+        current.SessionId == owner.SessionId && current.SessionToken == owner.SessionToken;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _owner = Session.CurrentSnapshot();
+        Session.OnAuthorityChanged += Changed;
+        await LoadAsync(new(_year));
+    }
+
+    private void Changed() => _ = InvokeAsync(async () =>
+    {
+        if (!Current)
+        {
+            _owner = null;
+            _view = null;
+            _copy = null;
+            _label = null;
+            StateHasChanged();
+            await Close.InvokeAsync();
+        }
+    });
+
+    private void Edit(ManualCopy? copy)
+    {
+        _editing = true;
+        _copy = copy;
+        _work = copy?.WorkId.ToString() ?? _view?.Titles.FirstOrDefault()?.WorkId.ToString();
+        _label = copy?.Label;
+        _unit = copy?.Unit ?? "Page";
+        _position = copy?.Position.ToString(CultureInfo.CurrentCulture) ?? "0";
+        _total = copy?.Total?.ToString(CultureInfo.CurrentCulture);
+        _finished = copy?.Finished == true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Guid.TryParse(_work, out var work) || !int.TryParse(_position, out var position) ||
+            string.IsNullOrWhiteSpace(_label) || _unit is null ||
+            _unit != "Percent" && !string.IsNullOrWhiteSpace(_total) && !int.TryParse(_total, out _))
+        {
+            _error = true;
+            return;
+        }
+        int? total = _unit == "Percent" ? 100 : int.TryParse(_total, out var count) ? count : null;
+        await LoadAsync(new(_year, Save: new(_copy?.Id ?? Guid.NewGuid(), work, _label, _unit, position,
+            total, _finished, _copy?.Revision ?? 0)));
+    }
+
+    private async Task PreferencesAsync()
+    {
+        var validDays = int.TryParse(_days, out var days);
+        var validTitles = int.TryParse(_titles, out var titles);
+        if (_enabled && (!validDays || !validTitles))
+        {
+            _error = true;
+            return;
+        }
+        var options = _enabled ? new ReviewOptions(true, days, titles) :
+            (_view?.Options ?? new ReviewOptions()) with { Enabled = false };
+        await LoadAsync(new(_year, options));
+    }
+
+    private async Task LoadAsync(ReviewAction action)
+    {
+        if (_busy || !Current) return;
+        _busy = true;
+        _error = false;
+        try
+        {
+            var response = await Identity.PersonalReviewAsync(action);
+            if (!Current) return;
+            if (response.Value is not { } view)
+            {
+                _error = true;
+                return;
+            }
+            _view = view;
+            _year = action.Year;
+            _enabled = view.Options.Enabled;
+            _days = view.Options.DayGoal.ToString(CultureInfo.CurrentCulture);
+            _titles = view.Options.TitleGoal.ToString(CultureInfo.CurrentCulture);
+            if (action.Save != null) _editing = false;
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _owner = null;
+        Session.OnAuthorityChanged -= Changed;
+    }
+}

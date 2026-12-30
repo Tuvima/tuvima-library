@@ -29,7 +29,7 @@ struct BeaconView: View {
                     Button("Stop following") { choose(nil) }
                     if let lens { content(lens) }
                 } else {
-                    if devices.isEmpty, status == "Nothing playing", let binding {
+                    if let binding {
                         BeaconLookup(api: api, owner: binding, target: nil)
                     }
                     ForEach(devices) { device in
@@ -163,6 +163,91 @@ struct BeaconView: View {
     }
 }
 
+private struct BeaconPositionLookup: View {
+    let api: TuvimaAPIClient
+    let owner: ProfileBinding
+    let title: BeaconTitle
+    private struct Choice: Equatable { let kind: String; let number: Int? }
+    @State private var choice: Choice?
+    @State private var number = ""
+    @State private var lens: BeaconLens?
+    @State private var unavailable = false
+
+    private var kinds: [String] {
+        switch title.kind {
+        case "book": ["chapter", "page"]
+        case "comic": ["page"]
+        case "audiobook": ["chapter"]
+        case "episode": ["episode"]
+        default: []
+        }
+    }
+
+    private func use(_ next: Choice?) {
+        guard next != choice else { return }
+        lens = nil
+        unavailable = false
+        choice = next
+    }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Button("Use last confirmed device position") { use(Choice(kind: "confirmed", number: nil)) }
+            if !kinds.isEmpty {
+                TextField("Number in this copy", text: $number).keyboardType(.numberPad)
+                ForEach(kinds, id: \.self) { kind in
+                    Button("Look up \(kind)") { use(Choice(kind: kind, number: Int(number))) }
+                        .disabled(!(1...100000).contains(Int(number) ?? 0))
+                }
+            }
+            if choice == nil {
+                if !title.cast.isEmpty { Text(title.cast.joined(separator: ", ")) }
+                Text(title.whosHere.characters.map(\.name).joined(separator: ", "))
+            } else {
+                Button("Back to title") { use(nil) }
+                if unavailable { Text("No confirmed position for this copy.") }
+                if let lens, let point = lens.position {
+                    if let device = point.device, let recorded = point.recorded {
+                        Text(device)
+                        if let date = Self.date(recorded) { Text(date, style: .relative) }
+                    } else { Text("Manual lookup") }
+                    if let n = point.number { Text("\(point.kind) \(n)") }
+                    else if let seconds = point.seconds { Text("\(seconds.formatted()) s") }
+                    Text("Saved progress unchanged")
+                    let links = lens.links.filter(\.forward)
+                    if links.isEmpty { Text("No confirmed connections here.") }
+                    ForEach(links.prefix(8), id: \.id) { link in Text(link.text) }
+                    ForEach((lens.marks ?? []).indices, id: \.self) { index in
+                        if let marks = lens.marks { Text(marks[index].label) }
+                    }
+                }
+            }
+        }.task(id: choice) {
+            guard let selected = choice else { return }
+            while !Task.isCancelled && selected == choice {
+                do {
+                    let next = try await api.beaconLookup(title.workId, binding: owner,
+                        kind: selected.kind, number: selected.number)
+                    guard !Task.isCancelled, selected == choice else { return }
+                    lens = next
+                    unavailable = false
+                } catch {
+                    guard !Task.isCancelled, selected == choice else { return }
+                    lens = nil
+                    unavailable = true
+                }
+                try? await Task.sleep(for: .seconds(8))
+            }
+        }
+    }
+
+    private static func date(_ raw: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+    }
+}
+
 struct BeaconNowPlaying: View {
     let api: TuvimaAPIClient
     @Environment(\.scenePhase) private var phase
@@ -215,10 +300,9 @@ private struct BeaconLookup: View {
             }
             if work != nil { Button("Back") { work = nil } }
             if unavailable { Text("Title unavailable") }
-            if let context {
+            if let context, context.workId == work {
                 Text(context.title + " · No live timing")
-                if !context.cast.isEmpty { Text(context.cast.joined(separator: ", ")) }
-                Text(context.whosHere.characters.map(\.name).joined(separator: ", "))
+                BeaconPositionLookup(api: api, owner: owner, title: context).id(context.workId)
             }
         }
         .task(id: query) {

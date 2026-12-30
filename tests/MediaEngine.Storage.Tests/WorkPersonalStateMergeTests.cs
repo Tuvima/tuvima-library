@@ -221,6 +221,32 @@ public sealed class WorkPersonalStateMergeTests : IDisposable
         Assert.Equal("German", Scalar<string>("SELECT audio_language FROM profile_show_playback_choices WHERE show_id = @otherTarget;", new { otherTarget }));
     }
 
+    [Fact]
+    public void ManualCopiesKeepIndependentPositionsAndOverlappingDaysKeepCompletion()
+    {
+        var source = Work("Books");
+        var target = Work("Books");
+        var args = new { person = Person, source, target, copy = Guid.NewGuid() };
+        Execute(
+            """
+            INSERT INTO manual_copy_progress VALUES
+                (@copy,@person,@source,'Print','Page',4,100,0,1,'2026-11-01'),
+                (randomblob(16),@person,@source,'Print (2)','Page',5,100,0,1,'2026-11-01'),
+                (randomblob(16),@person,@target,'Print','Page',52,100,0,1,'2026-11-01');
+            INSERT INTO manual_activity_days VALUES
+                (@person,@source,'2026-11-01',1),(@person,@target,'2026-11-01',0),(@person,@source,'2026-11-02',0);
+            """, args);
+
+        Carry(source, target);
+
+        Assert.Equal(3, Scalar<long>("SELECT COUNT(*) FROM manual_copy_progress WHERE work_id=@target;", args));
+        Assert.Equal("Print (3)", Scalar<string>("SELECT label FROM manual_copy_progress WHERE id=@copy AND position=4;", args));
+        Assert.Equal(52, Scalar<long>("SELECT position FROM manual_copy_progress WHERE work_id=@target AND label='Print';", args));
+        Assert.Equal(2, Scalar<long>("SELECT COUNT(*) FROM manual_activity_days WHERE work_id=@target;", args));
+        Assert.Equal(1, Scalar<long>("SELECT finished FROM manual_activity_days WHERE work_id=@target AND day='2026-11-01';", args));
+        Assert.Equal(0, Scalar<long>("SELECT COUNT(*) FROM manual_activity_days WHERE work_id=@source;", args));
+    }
+
     private void Carry(Guid source, Guid target)
     {
         using var connection = _database.CreateConnection();

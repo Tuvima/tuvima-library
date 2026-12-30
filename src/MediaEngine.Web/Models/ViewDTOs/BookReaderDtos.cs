@@ -17,6 +17,7 @@ public sealed record BookReaderOpenResult
     public string? Layout { get; init; }
     public double Fraction { get; init; }
     public bool Restored { get; init; }
+    public bool LocalVoice { get; init; }
 }
 
 /// <summary>Options the page hands the reader script when opening a book. Property names are read by the script.</summary>

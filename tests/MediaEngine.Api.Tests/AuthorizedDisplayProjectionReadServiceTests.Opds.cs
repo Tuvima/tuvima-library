@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Xml.Linq;
@@ -12,6 +13,7 @@ using MediaEngine.Api.Services.Reading;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
@@ -31,6 +33,73 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
     private static readonly XNamespace Atom = "http://www.w3.org/2005/Atom";
     private const string Acquisition = "http://opds-spec.org/acquisition";
+
+    [Fact]
+    public async Task OfflineReading_RechecksAccessVersionAndNoteReplay()
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var started = await devices.BeginAsync(new DeviceAuthorizationRequest
+        {
+            ClientId = "tuvima-mobile",
+            ClientName = "Fixture reader",
+            ClientVersion = "1.0",
+            DeviceName = "Fixture",
+            DeviceClass = "mobile",
+            Scope = "library.read progress.write downloads.read",
+            Capabilities = new ClientCapabilitiesDto(),
+        }, "https://library.example");
+        Assert.True(await devices.DecideAsync(
+            new PairingDecisionRequest { UserCode = started.UserCode, Approved = true, Scopes = ["library.read", "progress.write", "downloads.read"] },
+            account, profile, profile));
+        var token = Assert.IsType<OAuthTokenResponse>((await devices.ExchangeAsync(new OAuthTokenRequest
+        {
+            GrantType = ClientAuthorizationService.DeviceGrantType,
+            ClientId = "tuvima-mobile",
+            DeviceCode = started.DeviceCode,
+        })).Success);
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        var library = Guid.NewGuid();
+        var asset = await AddPublicationAsync(host, library, "Offline");
+        var path = Path.Combine(host.Files.FullName, asset.ToString("N") + ".epub");
+        var bytes = await File.ReadAllBytesAsync(path);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        using (var db = _database.CreateConnection())
+        {
+            db.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { asset, hash });
+        }
+
+        var route = $"/api/v1/offline-reading/{asset:D}";
+        var info = Assert.IsType<OfflinePublication>(await client.GetFromJsonAsync<OfflinePublication>(route));
+        Assert.Equal("epub", info.Format);
+        Assert.Equal(hash, info.Sha256);
+        await File.WriteAllBytesAsync(path, new byte[bytes.Length]);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(route)).StatusCode);
+        File.Delete(path);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(route)).StatusCode);
+        await File.WriteAllBytesAsync(path, bytes);
+        var file = route + "/file?hash=" + Uri.EscapeDataString(info.Hash);
+        Assert.Equal(info.Bytes, (await client.GetByteArrayAsync(file)).LongLength);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(route + "/file?hash=old")).StatusCode);
+        var note = new OfflineReadingNote(Guid.NewGuid(), info.Hash, "Private", Cfi: "epubcfi(/6/2!/4/2)");
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(route + "/notes", note with { Hash = "old" })).StatusCode);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(route + "/notes", note)).StatusCode);
+        }
+
+        using var connection = _database.CreateConnection();
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM notebook_annotations WHERE asset_id=@asset", new { asset }));
+        await HideLibraryFromAsync(account, library);
+        Assert.False((await client.GetAsync(route)).IsSuccessStatusCode);
+        Assert.False((await client.GetAsync(file)).IsSuccessStatusCode);
+        Assert.False((await client.PostAsJsonAsync(route + "/notes", note with { Id = Guid.NewGuid() })).IsSuccessStatusCode);
+    }
 
     [Theory]
     [InlineData(PrincipalKind.ServiceApplication, true, HttpStatusCode.Forbidden)]
@@ -545,6 +614,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.GetDirectoryName(_databasePath)!));
         services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
         services.AddScoped<ReaderShelfAccess>();
+        services.AddSingleton<NotebookRepository>();
+        services.AddSingleton<NotebookService>();
+        services.AddSingleton<IConfigurationLoader>(new LibrariesOnlyBrowseLoader());
         services.AddSingleton<IUserStateStore, UserStateRepository>();
         // Other /read handlers are mapped but must not be called.
         services.AddSingleton<IEpubContentService>(_ => throw new InvalidOperationException());
@@ -556,6 +628,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         app.UseAuthorization();
         app.MapReadEndpoints();
         app.MapOpdsEndpoints();
+        app.MapOfflineReading();
         await app.StartAsync();
         return new OpdsHost(app, token);
     }

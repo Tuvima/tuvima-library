@@ -1,0 +1,4 @@
+.versions { display: grid; gap: .65rem; justify-items: start; }
+.versions__sides { display: grid; width: 100%; gap: .85rem; grid-template-columns: repeat(auto-fit,minmax(min(14rem,100%),1fr)); }
+.versions article { border-inline-start: 3px solid rgba(var(--tl-accent-primary-rgb),.7); padding-inline-start: .8rem; overflow-wrap: anywhere; }
+.versions p { margin-block: .4rem; }

@@ -1,0 +1,19 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Web.Services.Playback
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Remaining is { } estimate)
+{
+    <details>
+        <summary>@L["Remaining_Show"]</summary>
+        @if (estimate.ChapterSeconds is double chapter)
+        {
+            <p>@L["Remaining_Chapter", Math.Ceiling(chapter / 60)]</p>
+        }
+        <p>@L["Remaining_Title", Math.Ceiling(estimate.TitleSeconds / 60)]</p>
+    </details>
+}
+
+@code {
+    [Parameter] public TimeRemaining? Remaining { get; set; }
+}

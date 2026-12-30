@@ -307,10 +307,11 @@ public static class ReadEndpoints
     }
 
     internal static async Task<IResult> ServeFileAsync(
-        Guid assetId, HttpContext ctx, IMediaAssetRepository assetRepo, CancellationToken ct)
+        Guid assetId, HttpContext ctx, IMediaAssetRepository assetRepo, CancellationToken ct, string? expectedHash = null)
     {
         var asset = await assetRepo.FindByIdAsync(assetId, ct);
         if (asset is null
+            || (expectedHash is not null && asset.ContentHash != expectedHash)
             || !TryGetReadableContentType(asset.FilePathRoot, out var contentType)
             || !Path.IsPathRooted(asset.FilePathRoot)
             || (ctx.Request.RouteValues["format"] is string format
@@ -343,6 +344,17 @@ public static class ReadEndpoints
                 contentType, lastModified, entityTag, ct);
         }
 
+        if (ctx.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds"))
+        {
+            var authority = await ctx.RequestServices.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(ctx, ct);
+            if (authority.DeviceId is not { } device || authority.ActiveProfileId is not { } profile)
+            {
+                return ApiErrors.NotFound("Publication unavailable.");
+            }
+
+            var guarded = PairedReaderStream.Open(ctx, file, device, profile);
+            return Results.File(guarded, contentType, lastModified: lastModified, entityTag: entityTag, enableRangeProcessing: true);
+        }
         return Results.File(
             file.FullName,
             contentType,

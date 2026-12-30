@@ -238,6 +238,28 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             ? null : latest;
     }
 
+    // Different cuts can place the same passage at unrelated clocks. Only the same kept
+    // book span in both cuts is evidence. Never interpolate between scenes.
+    public (AdaptationSource Source, long Start)? SamePassage(Guid screen, Guid profile, Guid book, EditionPosition passage)
+    {
+        var matches = new List<(AdaptationSource Source, long Start)>();
+        foreach (var ai in new[] { false, true })
+        {
+            var source = Resolve(screen, book, null, false, ai);
+            if (source == null || Read(source, profile) is not { } list)
+            {
+                continue;
+            }
+
+            foreach (var candidate in list.Candidates.Where(c => c.Decision == AlignmentDecision.Keep &&
+                c.Book == passage && c.Screen.IsValid()))
+            {
+                matches.Add((source, candidate.Screen.Start));
+            }
+        }
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
     private sealed record Cached(string Positions, string? Decisions, long Version);
 
     public AdaptationResult? Read(AdaptationSource source, Guid profile)

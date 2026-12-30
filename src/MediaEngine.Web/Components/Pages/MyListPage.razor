@@ -71,6 +71,8 @@
             <nav class="my-list-header__links" aria-label="@L["Common_Profile"].Value">
                 <a class="my-list-link" href="@ActivityHref" data-my-list-link="activity">@L["Common_Activity"]</a>
                 <a class="my-list-link" href="@LikedHref" data-my-list-link="liked">@L["MyList_Liked"]</a>
+                <MediaEngine.Web.Components.Reader.NotebookButton />
+                <MediaEngine.Web.Components.Reader.ReleasePanel @key="_profile" />
                 @if (ShowsSwitchProfile)
                 {
                     <a class="my-list-link" href="@ProfilePickerRoute.Path" data-my-list-link="switch-profile">@L["TopBar_SwitchProfile"]</a>

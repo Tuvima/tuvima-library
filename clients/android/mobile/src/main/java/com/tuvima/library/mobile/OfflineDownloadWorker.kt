@@ -8,6 +8,7 @@ import com.tuvima.library.core.ClientRoutes
 import com.tuvima.library.core.DownloadRecord
 import com.tuvima.library.core.DownloadState
 import com.tuvima.library.core.OfflineLogic
+import com.tuvima.library.core.OfflineKind
 import com.tuvima.library.core.OfflineProgressEntry
 import com.tuvima.library.core.OfflineStorageLogic
 import com.tuvima.library.core.OfflineSubtitles
@@ -86,6 +87,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
     ): Result {
         val assetId = start.assetId
         store.update(assetId) { it.copy(state = DownloadState.Preparing, error = null) }
+        if (start.kind == OfflineKind.Book) return downloadBook(app, client, store, start, guard)
 
         // Keep the artwork on the phone so the list still shows it without a connection.
         val artworkUrl = start.artworkUrl
@@ -272,6 +274,85 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         app.offline.cacheBookmarksOf(client, store, done)
         app.offline.scheduleSync()
         return Result.success()
+    }
+
+    private suspend fun downloadBook(
+        app: TuvimaMobileApplication, client: TuvimaClient, store: OfflineStore,
+        start: DownloadRecord, guard: SyncGuard,
+    ): Result {
+        val asset = start.assetId
+        val device = start.readerDevice ?: throw ProfileChangedException()
+        fun checkOwner() {
+            if (!guard.isBound() || device != client.currentDeviceId()) throw ProfileChangedException()
+        }
+        checkOwner()
+        val manifest = client.readingManifest(asset)
+        val resume = client.readingResume(asset, manifest.hash)
+        checkOwner()
+        val file = store.mediaFile("read-" + java.util.UUID.fromString(asset), manifest.format)
+        val others = store.snapshot().filterNot { it.assetId == asset }
+        if (!OfflineLogic.canQueue(OfflineLogic.committedBytes(others), app.storageCapBytes(), manifest.bytes)) {
+            return fail(store, asset, "This book would exceed your storage limit.")
+        }
+        // A partial transfer is resumable only for exactly the same file.
+        if (start.sourceHash != manifest.hash || start.readerSha256 != manifest.sha256 || file.length() > manifest.bytes) {
+            store.deleteFiles(start)
+            if (file.exists() && !file.delete()) throw IOException("Could not replace this download.")
+        }
+        file.parentFile?.mkdirs()
+        val started = app.offline.claimFreeSpace(store, asset, manifest.bytes - file.length()) {
+            store.update(asset) {
+                it.copy(state = DownloadState.Downloading, totalBytes = manifest.bytes, bytesDone = file.length(),
+                    sourceHash = manifest.hash, readerSha256 = manifest.sha256, deliveryFormat = manifest.format, filePath = file.absolutePath)
+            }
+        }
+        if (!started) return fail(store, asset, OfflineStorageLogic.NOT_ENOUGH_SPACE)
+        if (store.record(asset)?.state != DownloadState.Downloading) return Result.success()
+        try {
+            if (file.length() < manifest.bytes) {
+                var lastUpdate = 0L
+                client.downloadToFile(ClientRoutes.readingFile(asset, manifest.hash), file) { copied, _ ->
+                    checkOwner()
+                    if (copied > manifest.bytes) throw IOException("The book changed during download.")
+                    val now = System.currentTimeMillis()
+                    if (now - lastUpdate >= PROGRESS_INTERVAL_MS) {
+                        lastUpdate = now
+                        store.updateTransient(asset) { it.copy(bytesDone = copied) }
+                    }
+                }
+            }
+            if (file.length() != manifest.bytes) throw IOException("Incomplete book download.")
+            if (!manifest.verifies(file, ::checkOwner)) {
+                if (!file.delete()) return fail(store, asset, "Could not remove an incomplete book. Delete the download and retry.")
+                store.update(asset) { it.copy(bytesDone = 0) }
+                throw IOException("The downloaded book did not match its edition.")
+            }
+            try {
+                ReadingPublication.open(file)
+            } catch (_: Exception) {
+                file.delete()
+                return fail(store, asset, "This reader supports PDF, numbered CBZ and simple text EPUB files.")
+            }
+            checkOwner()
+            val confirmed = client.readingManifest(asset)
+            checkOwner()
+            if (confirmed.hash != manifest.hash || confirmed.sha256 != manifest.sha256 ||
+                confirmed.bytes != manifest.bytes || confirmed.format != manifest.format) {
+                file.delete()
+                return fail(store, asset, "This edition changed. Download it again.")
+            }
+            if (store.record(asset)?.state != DownloadState.Downloading) return Result.success()
+            store.reading.seed(ReadingKey(device, asset, manifest.hash, manifest.sha256), resume)
+            val now = System.currentTimeMillis()
+            store.update(asset) {
+                it.copy(title = confirmed.title, subtitle = confirmed.author, state = DownloadState.Complete,
+                    bytesDone = manifest.bytes, storedAtMs = now,
+                    expiresAtMs = now + java.util.concurrent.TimeUnit.DAYS.toMillis(manifest.days.toLong()))
+            }
+            return Result.success()
+        } finally {
+            if (store.record(asset) == null) file.delete()
+        }
     }
 
     private fun fail(store: OfflineStore, assetId: String, message: String): Result {

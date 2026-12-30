@@ -7,6 +7,7 @@ using MediaEngine.Application.Display;
 using MediaEngine.Application.Extras;
 using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.Metadata;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Contracts;
@@ -44,6 +45,8 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddScoped<IViewerAccessService, ViewerAccessService>();
         services.TryAddSingleton<IHeroPluginSlides, HeroPluginSlides>();
         services.AddScoped<RecentCatalogueReadService>();
+        services.AddScoped<PersonalReviewService>();
+        services.AddScoped<ReleaseFeedService>();
         services.AddScoped<DisplayRecentComposerService>();
         services.AddTuvimaDetailsArea();
         services.AddSingleton<MediaEngine.Storage.YourCopyReadRepository>();

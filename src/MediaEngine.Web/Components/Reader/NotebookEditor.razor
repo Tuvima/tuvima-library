@@ -1,0 +1,199 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Reading
+@using System.Globalization
+@inject IStringLocalizer<SharedStrings> L
+@inject DashboardIdentityClient Identity
+@inject DashboardSessionAccessor Session
+
+<h3>@Edition.Title</h3>
+@if (Item is null)
+{
+    <AppTextField Label="@L["Notebook_Label"].Value" @bind-Value="_label" MaxLength="500" />
+}
+else
+{
+    <p>@Item.Original.Label @Item.Original.Excerpt</p>
+}
+<AppTextField Label="@L["Notebook_Note"].Value" @bind-Value="_note" Lines="3" MaxLength="4000" />
+<AppTextField Label="@L["Notebook_Tags"].Value" @bind-Value="_tags" />
+<AppTextField Label="@L["Notebook_Collections"].Value" @bind-Value="_collections" />
+<AppTextField Label="@L["Notebook_Color"].Value" @bind-Value="_color" MaxLength="7" />
+@if (Item is not null)
+{
+    <AppCheckbox Label="@L["Notebook_Adjust"].Value" @bind-Value="_adjust" />
+    @if (_adjust)
+    {
+        <AppSelect Label="@L["Notebook_Target"].Value" Options="Targets" Value="@_target" ValueChanged="ChangeTarget" Disabled="_checking" />
+        @if (Item.Original.Position?.Cfi is not null && _target != Item.AssetId.ToString())
+        {
+            <AppButton Label="@L["Notebook_Verify"].Value" OnClick="VerifyAsync" Disabled="@(_checking || Busy)" />
+            @if (_checked is bool verified && (!verified || _kind == "text" && _cfi == Item.Original.Position?.Cfi))
+            {
+                <p role="status">@L[verified ? "Notebook_Verified" : "Notebook_Unverified"]</p>
+            }
+        }
+    }
+    else if (Item.Details.Correction is not null)
+    {
+        <AppCheckbox Label="@L["Notebook_Clear"].Value" @bind-Value="_clear" />
+    }
+}
+@if (Item is null || _adjust)
+{
+    <AppSelect Label="@L["Notebook_Location"].Value" Options="Kinds" @bind-Value="_kind" />
+    @if (_kind is "page" or "region" or "panel")
+    {
+        <AppTextField Label="@L["Notebook_Page"].Value" @bind-Value="_page" />
+        @if (_kind != "page")
+        {
+            <AppTextField Label="@L["Notebook_Box"].Value" @bind-Value="_box" />
+        }
+    }
+    else if (_kind is "time" or "music")
+    {
+        <AppTextField Label="@L["Notebook_Seconds"].Value" @bind-Value="_seconds" />
+        <AppTextField Label="@L["Notebook_End"].Value" @bind-Value="_end" />
+    }
+    else if (_kind == "text")
+    {
+        <AppTextField Label="@L["Notebook_Cfi"].Value" @bind-Value="_cfi" MaxLength="4096" />
+        <AppTextField Label="@L["Notebook_Chapter"].Value" @bind-Value="_chapter" />
+    }
+}
+@if (_invalid)
+{
+    <AppAlert Tone="AppUiTone.Warning">@L["Notebook_Invalid"]</AppAlert>
+}
+<AppButton Label="@L["Notebook_Save"].Value" OnClick="SubmitAsync" Disabled="@(Busy || _checking)" data-notebook-save />
+<AppButton Label="@L["Notebook_Cancel"].Value" OnClick="@(() => Cancel.InvokeAsync())" Disabled="Busy" />
+
+@code {
+    [Parameter, EditorRequired] public NotebookEdition Edition { get; set; } = null!;
+    [Parameter, EditorRequired] public NotebookEdition[] Editions { get; set; } = [];
+    [Parameter] public NotebookItem? Item { get; set; }
+    [Parameter] public NotebookPosition? Here { get; set; }
+    [Parameter] public bool FromLens { get; set; }
+    [Parameter] public bool Music { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback Cancel { get; set; }
+    [Parameter] public EventCallback<NotebookSave> Save { get; set; }
+
+    private string? _label, _note, _tags, _collections, _color, _target, _kind, _page, _seconds, _end, _box, _cfi, _chapter;
+    private bool _adjust, _clear, _invalid, _checking;
+    private bool? _checked;
+    private DashboardSessionSnapshot? _owner;
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private IReadOnlyList<AppSelectOption> Targets => Editions.Where(e => e.WorkId == Edition.WorkId)
+        .Select(e => new AppSelectOption(e.AssetId.ToString(), NotebookDialog.Caption(e))).ToList();
+    private IReadOnlyList<AppSelectOption> Kinds
+    {
+        get
+        {
+            var options = new List<AppSelectOption>();
+            if (Item is null)
+            {
+                options.Add(new("none", L["Notebook_Kind_none"]));
+            }
+            options.Add(new("text", L["Notebook_Kind_text"]));
+            options.Add(new("page", L["Notebook_Kind_page"]));
+            options.Add(new("region", L["Notebook_Kind_region"]));
+            options.Add(new("panel", L["Notebook_Kind_panel"]));
+            options.Add(new("time", L["Notebook_Kind_time"]));
+            options.Add(new("music", L["Notebook_Kind_music"]));
+            return options;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _owner = Session.CurrentSnapshot();
+        var details = Item?.Details;
+        _label = FromLens ? L["Lens_Title"].Value : null;
+        _note = details?.Note;
+        _tags = string.Join(", ", details?.Tags ?? Array.Empty<string>());
+        _collections = string.Join(", ", details?.Collections ?? Array.Empty<string>());
+        _color = details?.Color;
+        _target = Edition.AssetId.ToString();
+        _kind = Here?.Seconds is not null ? Music ? "music" : "time" :
+            Here?.Page is not null ? "page" : Here?.Cfi is not null || Item is not null ? "text" : "none";
+        _page = Here?.Page?.ToString(Invariant);
+        _seconds = Here?.Seconds?.ToString(Invariant);
+        _cfi = Here?.Cfi;
+    }
+
+    private void ChangeTarget(string? target)
+    {
+        _target = target;
+        _checked = null;
+        _cfi = _chapter = _seconds = _end = _page = _box = null;
+    }
+
+    private async Task VerifyAsync()
+    {
+        if (_checking || Item is null || !Guid.TryParse(_target, out var id) || !Current) return;
+        _checking = true;
+        try
+        {
+            var match = await Identity.GetEquivalentAsync(Item, id);
+            if (!Current || _target != id.ToString()) return;
+            _checked = match is not null && Editions.Any(e => e.AssetId == id && match.AssetId == id &&
+                match.ContentHash == e.ContentHash) && match.Position.Cfi == Item.Original.Position?.Cfi;
+            if (_checked == true)
+            {
+                _kind = "text";
+                _cfi = match!.Position.Cfi;
+            }
+        }
+        finally { _checking = false; }
+    }
+
+    private bool Current => _owner is { ActiveProfileId: not null } owner && Session.CurrentSnapshot() is { } current &&
+        current.AccountId == owner.AccountId && current.ActiveProfileId == owner.ActiveProfileId &&
+        current.SessionId == owner.SessionId && current.SessionToken == owner.SessionToken;
+
+    private NotebookPosition? Location()
+    {
+        switch (_kind)
+        {
+            case "text":
+                if (!string.IsNullOrWhiteSpace(_cfi)) return new(Cfi: _cfi.Trim());
+                return int.TryParse(_chapter, out var chapter) && chapter > 0 ? new(Chapter: chapter - 1) : null;
+            case "page":
+            case "region":
+            case "panel":
+                if (!int.TryParse(_page, out var page) || page <= 0) return null;
+                if (_kind == "page") return new(Page: page);
+                var parts = _box?.Split(',');
+                if (parts is not { Length: 4 } || parts.Any(x =>
+                    !double.TryParse(x, NumberStyles.Float, Invariant, out var value) || !double.IsFinite(value))) return null;
+                var box = parts.Select(x => double.Parse(x, NumberStyles.Float, Invariant) / 100).ToArray();
+                return new(Page: page, Region: new(box[0], box[1], box[2], box[3]));
+            case "music":
+            case "time":
+                if (!double.TryParse(_seconds, NumberStyles.Float, Invariant, out var start) || !double.IsFinite(start)) return null;
+                if (string.IsNullOrWhiteSpace(_end)) return new(Seconds: start);
+                return double.TryParse(_end, NumberStyles.Float, Invariant, out var end) && double.IsFinite(end)
+                    ? new(Seconds: start, EndSeconds: end) : null;
+            default:
+                return null;
+        }
+    }
+
+    private static string[]? Split(string? values) =>
+        values?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    private async Task SubmitAsync()
+    {
+        var position = Item is null || _adjust ? Location() : null;
+        var target = Editions.FirstOrDefault(e => e.WorkId == Edition.WorkId && e.AssetId.ToString() == _target);
+        _invalid = (_adjust || Item is null && _kind != "none") && position is null ||
+            _adjust && target is null || Item is null && position is null && string.IsNullOrWhiteSpace(_note) && string.IsNullOrWhiteSpace(_label);
+        if (_invalid) return;
+        var correction = _adjust ? new NotebookPlacement(target!.AssetId, target.ContentHash, position!)
+            : _clear ? null : Item?.Details.Correction;
+        var details = new NotebookDetails(_note, string.IsNullOrWhiteSpace(_color) ? null : _color,
+            Split(_tags), Split(_collections), correction);
+        await Save.InvokeAsync(new(FromLens ? "lens" : _kind is null or "none" ? "text" : _kind,
+            position, _label, Source: "Library", Details: details));
+    }
+}

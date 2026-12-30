@@ -20,8 +20,12 @@ internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
         @"^epubcfi\(/6/(\d+)(?:\[([a-zA-Z0-9_.-]+)\])?!/4((?:/\d+)+)/1:(\d+)\)\z",
         RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
 
-    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader)
+    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader) =>
+        Map(stream, input, fromReader, out _);
+
+    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader, out XElement? chapter)
     {
+        chapter = null;
         if (input.Length > 2048)
         {
             return null;
@@ -159,6 +163,7 @@ internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
         {
             return null;
         }
+        chapter = html;
         return new KoReaderEpubPoint(fromReader ? input : FormattableString.Invariant($"{xp}/text().{offset}"),
             fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
     }

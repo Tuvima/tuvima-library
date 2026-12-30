@@ -30,6 +30,7 @@ public static partial class BackupTableClassification
         Config("profile_hero_plugin_switches", "Which plugins' Home slides a profile switched off."),
         Config("profile_extras_settings", "A profile's switches for theme music and the weekly digest, and the parent profile that also sees a Kids digest."),
         Config("profile_radio_settings", "A profile's Familiar, Mixed or Adventurous choice for radio."),
+        Config("profile_release_choices", "A profile's explicit release follows, dismissed suggestions, wishes and alert frequency."),
         Config("internet_radio_settings", "Whether an administrator turned the optional internet radio directory on."),
         Config("profile_watch_together_settings", "Whether a profile allows Watch Together invites, and whether a parent lets a Kid's profile join."),
         Config("tuvima_id_link", "Which Tuvima ID server record this installation is linked to, with its random installation id and the last plan proof. The server's private key is not a column: it lives in the encrypted keys store and travels only in the sealed keys bundle (Include keys with a PIN), so a restore without it says the server needs to be linked again."),
@@ -106,7 +107,11 @@ public static partial class BackupTableClassification
         // Personal state: a person's own state tied to a title. Kept, re-attached by recognition data after a rescan.
         // ---------------------------------------------------------------------------------------------------------
         Personal("reader_highlights", "user_id", "Highlights and notes a person made in a book.", refs: [Asset("asset_id")]),
+        Personal("notebook_annotations", "profile_id", "Private Notebook saves and original file references.", refs: [Asset("asset_id")]),
         Personal("reader_statistics", "user_id", "A person's reading time and speed per book.", refs: [Asset("asset_id")]),
+        Personal("manual_copy_progress", "profile_id", "A person's explicit progress for a physical or unsupported copy.", refs: [Work("work_id")]),
+        Personal("profile_review_options", "profile_id", "Optional local activity summaries and annual goals.", refs: []),
+        Personal("manual_activity_days", "profile_id", "Days a person updated a copy while their activity summary was on.", refs: [Work("work_id")]),
         Personal("music_copy_reviews", "profile_id", "A person's decisions to keep, link or ignore two recordings.", refs: [Asset("first_asset_id"), Asset("second_asset_id")]),
         Personal("audiobook_bookmarks", "profile_id", "Bookmarks a person placed in a film, episode, audiobook or book (Global ones are shared).", refs: [Work("work_id"), Asset("asset_id")]),
         Personal("audiobook_listen_history", "profile_id", "What a person listened to in audiobooks.", refs: [Work("work_id"), Asset("asset_id")]),
@@ -231,6 +236,7 @@ public static partial class BackupTableClassification
         Transient("household_message_recipients", "Which profiles a household message was sent to."),
         Transient("household_message_dismissals", "Which profiles closed a household message."),
         Transient("weekly_digests", "Each profile's weekly digest (counts only), rebuilt from local data every week."),
+        Transient("profile_release_status", "Per-profile date and availability comparisons for private Library release alerts."),
         Transient("weekly_digest_dismissals", "Which profiles closed a weekly digest card."),
         Transient("client_tokens", "Device and application tokens."),
         Transient("reader_deliveries", "Delivered file checksums must be verified again after pairing."),

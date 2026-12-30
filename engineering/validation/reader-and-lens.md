@@ -1,0 +1,36 @@
+# Reader and Lens qualification
+
+**Reviewed 2026-12-30** · [Locked plan](../specs/reading-across-devices.md) · [OPDS and KOReader](../contracts/opds.md) · [Metadata comparison](book-provider-quality.md)
+
+## What can be demonstrated
+
+Use a disposable Library, two profiles and generated media. Pair directly. No Tuvima ID, Social account or paid relay is part of this path. Verify that searching, opening Lens, previewing another version and downloading a file all leave progress unchanged.
+
+| Client | Evidence available | Qualification still needed |
+|---|---|---|
+| OPDS | Loopback catalog, search, range and revocation checks. The ordinary grant cannot write progress. | Record a stock client version, authentication, pagination, interrupted download and revocation with that client. |
+| KOReader | Separate progress grant. Tests cover exact supported EPUB locations, PDF and CBZ pages, changed bytes, duplicate pushes and a divergent offline choice. | Physical firmware sign-in, both directions after restart, partial downloads, cover changes and network interruption. Only a verified full acquisition creates a new sync mapping. |
+| Kobo | A user can take a compatible original via USB. | Native collections, removals, positions and notes in both directions remain unqualified. Never infer a deletion from a missing item. |
+| Readest | Local import of a single supported JSON export. Unresolved positions can stay unplaced. | Verify a real catalog and export against a named client build. Import does not imply ongoing sync. |
+| Kindle and mail readers | Personal download for manual delivery. | No automatic email, Kindle progress return or third-party account integration. |
+| Android mobile | Native CI run [52704198892](https://github.com/Tuvima/tuvima-library/actions/runs/52704198892) on `3272fffb5` passed. Tests cover digest mismatch, journal isolation and retry handling. Offline reader scope is PDF, numbered CBZ and simple EPUB text. | Test airplane mode, process restart, credential revocation, profile switching, interrupted resumes and storage expiry on hardware before promoting support. |
+| Apple | Native build and Beacon lookup checks in the same run. | No offline book support claim. Verify manual and confirmed Lens lookups on a real client. |
+
+Revocation blocks future requests. The paired stream also rechecks the device on first read, after seeks and after each 256 KiB of source data. Bytes already buffered or saved on a reader cannot be recalled. Use a large generated file, revoke during transfer and confirm the client cannot resume or obtain a receipt. Repeat through the public edge. Record device model, version, format and visible outcome only.
+
+## Cross-media checks
+
+1. Repair one field, then undo a group after a concurrent edit. Confirm manual corrections survive. Keep unapproved provider images out of new delivery copies. Compare the original and generated EPUB, including spine order, and repeat the position round trip. No format conversion is qualified by this check.
+2. Import identical text at distinct locations twice. Replace the edition and verify that earlier saves retain their original references. Review exported notes as each profile. Avoid collecting excerpts in test logs.
+3. Seek backwards in a story with an earlier mention, speaker label and verified appearance. Check that later evidence disappears from counts and labels. Repeat after a single-detail reveal, a file replacement and a profile switch. Recaps use accessible local evidence. The default return prompt interval is seven days and is configurable.
+4. Preview a matched sentence and narration in each direction. A reviewed screen comparison requires review privileges and an accessible corresponding passage. Matching scenes may show different times. Missing evidence never establishes an omission. A temporary episode lookup requires the selected episode. Broader reverse adaptation links and confirmed omission display remain open.
+5. Follow a series with a missing volume and refresh My List after a date change. Check the wish and private alert against a second profile. Updates are evaluated on opening or refreshing the local view. Coverage depends on available series manifests and credits. No outside acquisition or background notification delivery is implied.
+6. Try pace estimates with too few page turns, recorded narration at a gap and language tools without installed voices or translation models. Record a separate paper copy and opt into the private calendar. Confirm the playback position is unchanged. Disabling review stops new manual activity days without deleting existing history.
+
+## Evidence boundaries
+
+The integrated Windows build used .NET 10.0.405 with warnings treated as errors. The selected regression run passed 1,170 tests across Storage, Contracts, Application, API, Web, Domain, Ingestion, Processors and Intelligence, with four skips. The full ingestion project separately passed 888 with two link-related skips on a single worker. Its first run encountered a Windows sharing violation in the FLAC tag replacement fixture. No ingestion test was removed or relaxed. The project and selected results overlap.
+
+The 35 JavaScript reader checks passed, including the installed-only language tools. A focused follow-up passed all eight reader-copy, KOReader and offline reading cases, including revocation partway through a stream, original file preservation and exclusion of retailer covers or artwork with a remote URL. These checks do not establish client firmware compatibility.
+
+The paired ingestion sample is small. Two final runs agreed on the same 13 items, including isolation of neighboring volumes. Provider licensing, regional completeness, descriptive quality and coverage of editions without reliable identifiers remain separate gates. The current implementation adds no provider credentials or paid source. Keep the existing defaults until a field-level comparison and permitted delivery rights support a change.

@@ -84,13 +84,17 @@ internal fun LocalImage(
 }
 
 /**
- * The unwired hook for books kept on the phone (see [LocalBookFiles]): the finished local file of a book record, or
- * null. Nothing creates a book record yet, so today it always answers null; a reader will ask it before the network.
+ * A local publication is readable only while it is complete and within its offline access window.
  */
 internal class OfflineBookFiles(private val store: OfflineStore) : LocalBookFiles {
     override fun localBookFile(assetId: String): String? {
         val record = store.record(assetId) ?: return null
         val path = record.filePath ?: return null
-        return if (record.kind == OfflineKind.Book && record.isComplete && File(path).isFile) path else null
+        val file = File(path)
+        return path.takeIf {
+            record.kind == OfflineKind.Book && record.isComplete &&
+                !com.tuvima.library.core.OfflineLogic.isExpired(record, System.currentTimeMillis()) &&
+                file.parentFile == File(store.root, "media") && file.isFile && file.length() == record.totalBytes
+        }
     }
 }

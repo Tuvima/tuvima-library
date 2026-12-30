@@ -1,0 +1,76 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MediaEngine.Contracts.Reading;
+
+namespace MediaEngine.Web.Components.Reader;
+
+/// <summary>Keep foreign positions as evidence. A file selected by a reader doesn't prove edition identity.</summary>
+public static class NotebookImport
+{
+    public static NotebookSave[] Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException();
+        }
+        if (root.TryGetProperty("documents", out var books))
+        {
+            if (books.ValueKind != JsonValueKind.Array || books.GetArrayLength() != 1 ||
+                books[0].ValueKind != JsonValueKind.Object)
+            {
+                throw new JsonException();
+            }
+            root = books[0];
+        }
+
+        var readest = root.TryGetProperty("booknotes", out var entries);
+        if ((!readest && !root.TryGetProperty("entries", out entries)) ||
+            entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > 500)
+        {
+            throw new JsonException();
+        }
+
+        var saves = new List<NotebookSave>();
+        var counts = new Dictionary<string, int>();
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object)
+            {
+                throw new JsonException();
+            }
+            if (Field(entry, "deletedAt") is not null || Field(entry, "type") is "ink" or "form")
+            {
+                continue;
+            }
+
+            var text = Field(entry, "text");
+            var note = Field(entry, "note");
+            var reference = string.Join(" · ", new[] { "chapter", "page", "cfi", "pos0", "pos1", "xpointer0", "xpointer1", "time" }
+                .Select(key => Field(entry, key) is { } value ? $"{key} {value}" : null).OfType<string>());
+            if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(note) && reference.Length == 0)
+            {
+                continue;
+            }
+
+            // Even identical rows without IDs can be independent highlights in one export.
+            var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entry.GetRawText())));
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+            var id = Field(entry, "id") ?? $"{key}.{counts[key]}";
+            saves.Add(new("text", Label: Field(root, "title"), Excerpt: text, Source: readest ? "Readest" : "KOReader",
+                ExternalId: id, Reference: reference, Details: new(Note: note)));
+        }
+
+        return saves.Count == 0 ? throw new JsonException() : saves.ToArray();
+    }
+
+    private static string? Field(JsonElement element, string key) =>
+        element.TryGetProperty(key, out var value) ? value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null,
+        } : null;
+}

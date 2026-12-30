@@ -216,6 +216,10 @@ object ClientRoutes {
 
     fun progress(assetId: String): String = "$API/progress/${encode(assetId)}"
 
+    fun readingManifest(assetId: String): String = "$API/offline-reading/${encode(assetId)}"
+    fun readingFile(assetId: String, hash: String): String = "${readingManifest(assetId)}/file?hash=${encode(hash)}"
+    fun readingNotes(assetId: String): String = "${readingManifest(assetId)}/notes"
+
     /**
      * GET lists a film's versions (Mobile, High) with state, size and what each holds. This Engine route is the Dashboard's own and sits
      * outside `/api/v1`; the paired app reads it with the same token (the `library.read` scope).

@@ -152,4 +152,6 @@
   <data name="ReaderFrame_TapHint" xml:space="preserve">
     <value>Tap the centre to show reading controls.</value>
   </data>
+  <data name="Notebook_Color" xml:space="preserve"><value>Colour, for example #EAB308</value></data>
+  <data name="Releases_Creators" xml:space="preserve"><value>Favourite creators</value></data>
 </root>

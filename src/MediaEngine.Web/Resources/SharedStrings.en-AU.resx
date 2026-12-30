@@ -250,4 +250,6 @@
   <data name="Shelf_Ko" xml:space="preserve"><value>Catalogue, downloads and experimental KOReader progress exchange</value></data>
   <data name="Shelf_Catalog" xml:space="preserve"><value>Catalogue and downloads only</value></data>
   <data name="Shelf_LastCatalog" xml:space="preserve"><value>Last catalogue request · {0}</value></data>
+  <data name="Notebook_Color" xml:space="preserve"><value>Colour, for example #EAB308</value></data>
+  <data name="Releases_Creators" xml:space="preserve"><value>Favourite creators</value></data>
 </root>

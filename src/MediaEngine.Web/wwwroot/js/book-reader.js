@@ -16,6 +16,7 @@
 // ============================================================================
 
 import { bindReaderChrome } from './reader-chrome.js';
+import { voiceFor, speakLocal, stopSpeech } from './reader-voice.js';
 import { configure, ZipReader, BlobReader, BlobWriter, TextWriter } from '../lib/foliate-js/vendor/zip.js';
 import { EPUB } from '../lib/foliate-js/epub.js';
 import '../lib/foliate-js/view.js'; // registers <foliate-view>
@@ -760,8 +761,13 @@ export async function open(host, url, options, dotNet) {
         if (!restored) await view.init({ lastLocation: null, showTextStart: false });
 
         stats.openMs = Math.round(performance.now() - started);
+        state.language = pickText(book.metadata?.language);
+        const voicesChanged = () => notify(state, 'OnReaderVoice', !!voiceFor(state.language), false);
+        globalThis.speechSynthesis?.addEventListener?.('voiceschanged', voicesChanged);
+        state.listeners.push(() => globalThis.speechSynthesis?.removeEventListener?.('voiceschanged', voicesChanged));
         return {
             ok: true,
+            localVoice: !!voiceFor(state.language),
             title: pickText(book.metadata?.title),
             author: pickPeople(book.metadata?.author),
             language: pickText(book.metadata?.language),
@@ -1049,13 +1055,20 @@ export function guardLinks(doc, openExternal) {
 
 function onRelocate(state, detail) {
     if (state.disposed) return;
+    if (state.latest?.cfi !== detail.cfi) {
+        stopSpeech(state);
+        state.clearNarration?.();
+    }
     state.latest = {
         cfi: detail.cfi ?? '',
         fraction: Number.isFinite(detail.fraction) ? detail.fraction : 0,
         label: detail.tocItem?.label ?? '',
     };
     clearTimeout(state.timer);
-    state.timer = setTimeout(() => notify(state, 'OnRelocated', state.latest.cfi, state.latest.fraction, state.latest.label), NOTIFY_DELAY_MS);
+    // Use Foliate's relative section sizes only. The reader measures its own pace.
+    const share = detail.time?.total > 0 ? detail.time.section / detail.time.total : null;
+    state.timer = setTimeout(() => notify(state, 'OnRelocated', state.latest.cfi, state.latest.fraction, state.latest.label,
+        Number.isFinite(share) && share > 0 && share <= 1 ? share : null), NOTIFY_DELAY_MS);
 }
 
 function notify(state, method, ...args) {
@@ -1137,26 +1150,43 @@ function sentenceRange(state, doc, anchor, shown) {
 }
 
 // A transient highlight in the book frame. Never change the text, selection or saved annotations.
-export async function flashSentence(anchor, cfi) {
+export function speakVisible(start) {
     const state = session;
-    if (!anchor.isSentence || !state?.view || state.view.lastLocation?.cfi !== cfi) return;
+    if (!state || state.disposed) return false;
+    if (!start) { stopSpeech(state); return false; }
+    return speakLocal(state, state.view.lastLocation?.range?.toString(), state.language,
+        () => notify(state, 'OnReaderVoice', !!voiceFor(state.language), false));
+}
+
+export function clearNarration() { session?.clearNarration?.(); }
+
+export async function flashSentence(anchor, cfi, duration = 3500) {
+    const state = session;
+    if (!anchor.isSentence || !state?.view || state.view.lastLocation?.cfi !== cfi ||
+        state.view.lastLocation?.section?.current !== anchor.spineIndex) return;
+    const expires = performance.now() + Math.min(duration, 3500);
+    state.clearNarration?.();
+    const ticket = state.narrationTicket = {};
+    state.clearNarration = () => { state.narrationTicket = null; };
     const doc = await state.book.sections[anchor.spineIndex]?.createDocument?.();
     if (!doc || state !== session || state.disposed || state.view.lastLocation?.cfi !== cfi) return;
     const shown = state.view.lastLocation.range.startContainer.ownerDocument;
     const win = shown.defaultView;
     if (!win?.CSS?.highlights || !win.Highlight) return;
     const range = sentenceRange(state, doc, anchor, shown);
-    if (!range || range.collapsed) return;
+    if (!range || range.collapsed || state.narrationTicket !== ticket || expires <= performance.now()) return;
     const style = shown.createElement('style');
     style.textContent = '::highlight(tuvima-sentence) { background-color: rgba(204, 158, 255, .48); }';
     shown.head.append(style);
     const mark = new win.Highlight(range);
     const registry = win.CSS.highlights;
     registry.set('tuvima-sentence', mark);
-    setTimeout(() => {
+    const clear = () => {
         if (registry.get('tuvima-sentence') === mark) registry.delete('tuvima-sentence');
         style.remove();
-    }, 3500);
+    };
+    state.clearNarration = clear;
+    setTimeout(clear, expires - performance.now());
 }
 
 export function next() { return session?.view?.next(); }
@@ -1359,6 +1389,8 @@ function teardown(state) {
 export function dispose() {
     if (!session) return;
     const state = session;
+    stopSpeech(state);
+    state.clearNarration?.();
     session = null;
     teardown(state);
 }

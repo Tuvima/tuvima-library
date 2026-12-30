@@ -12,6 +12,31 @@ namespace MediaEngine.Application.Tests;
 public sealed class StoryMomentTests
 {
     [Fact]
+    public void ComparisonRequiresExactSentenceAndIndependentProgressForItsEdition()
+    {
+        const string words = "Seven short words in this particular sentence";
+        var anchor = new ReadingSyncAnchorDto(0, 1, 7, 100, 900, 7,
+            ReadingSyncIndex.Check(ReadingSyncIndex.Words(words)))
+        { IsSentence = true };
+        Assert.Equal(words, ReadingSyncIndex.VerifiedText($"Title {words}. A later reveal.", anchor));
+        Assert.Null(ReadingSyncIndex.VerifiedText($"Title {words}!", anchor with { IsSentence = false }));
+        Assert.Null(ReadingSyncIndex.VerifiedText($"Title {words}!", anchor with { FirstWord = 2 }));
+        Assert.Null(ReadingSyncIndex.VerifiedText("Title a different line in another edition instead.", anchor));
+        var read = new MediaEngine.Domain.Entities.UserState
+        {
+            ContentHash = "A",
+            ProgressPct = 70,
+            ExtendedProperties = new() { ["cfi"] = "epubcfi(/6/4!/4/2/1:0)", ["position_seconds"] = "17.4" }
+        };
+        Assert.True(StoryMomentReader.Reached(read, "A", 0, null));
+        Assert.False(StoryMomentReader.Reached(read, "A", 1, null));
+        Assert.True(StoryMomentReader.Reached(read, "A", null, 17300));
+        Assert.False(StoryMomentReader.Reached(read, "A", null, 17500));
+        Assert.False(StoryMomentReader.Reached(read, "B", 0, null));
+        Assert.False(StoryMomentReader.Reached(null, "A", 0, null));
+    }
+
+    [Fact]
     public void OnlyCompleteVerifiedWholeWordMentionsThroughThePlayheadAreSuggested()
     {
         const string text = "A sailor saw the Canterbury leave the dock before the lights came on.";

@@ -26,6 +26,8 @@ internal static class WorkPersonalStateMerge
         "collection_items",
         "collection_list_entries",
         "companion_sessions",
+        "manual_activity_days",
+        "manual_copy_progress",
         "media_asset_coverage",
         "music_play_active_segments",
         "music_play_stats",
@@ -63,6 +65,43 @@ internal static class WorkPersonalStateMerge
     internal static void Carry(IDbConnection connection, IDbTransaction transaction, Guid source, Guid target)
     {
         var args = new { source, target };
+
+        connection.Execute(
+            """
+            INSERT INTO manual_activity_days(profile_id, work_id, day, finished)
+            SELECT profile_id, @target, day, finished FROM manual_activity_days WHERE work_id = @source
+            ON CONFLICT(profile_id, work_id, day) DO UPDATE SET finished = MAX(finished, excluded.finished);
+            DELETE FROM manual_activity_days WHERE work_id = @source;
+            UPDATE OR IGNORE manual_copy_progress SET work_id = @target WHERE work_id = @source;
+            """, args, transaction);
+
+        // A shared label does not mean the two copies (or their positions) are interchangeable.
+        var collisions = connection.Query<(Guid Id, Guid Profile, string Label)>(
+            "SELECT id, profile_id, label FROM manual_copy_progress WHERE work_id = @source ORDER BY id;", args, transaction);
+        foreach (var (id, profile, label) in collisions)
+        {
+            var taken = connection.Query<string>(
+                "SELECT label FROM manual_copy_progress WHERE work_id = @target AND profile_id = @profile;",
+                new { target, profile }, transaction).ToHashSet(StringComparer.Ordinal);
+            for (var index = 2; ; index++)
+            {
+                var suffix = FormattableString.Invariant($" ({index})");
+                var length = Math.Min(label.Length, 100 - suffix.Length);
+                if (length > 0 && char.IsHighSurrogate(label[length - 1]))
+                {
+                    length--;
+                }
+
+                var name = label[..length] + suffix;
+                if (!taken.Contains(name))
+                {
+                    connection.Execute(
+                        "UPDATE manual_copy_progress SET work_id = @target, label = @name WHERE id = @id AND work_id = @source;",
+                        new { target, source, id, name }, transaction);
+                    break;
+                }
+            }
+        }
 
         // Keep references bound to their own file. A move never merges guide or entry identities.
         // Allocate a disjoint revision range when both titles already had personal edits.

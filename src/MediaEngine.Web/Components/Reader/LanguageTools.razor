@@ -1,0 +1,238 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Reading
+@using MediaEngine.Web.Services.Playback
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+@implements IAsyncDisposable
+
+@if (!_open)
+{
+    <AppButton Label="@L["Words_Tools"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="OpenAsync" data-open-language />
+}
+else if (Current)
+{
+    <section class="language-tools" aria-label="@L["Words_Tools"]">
+        <h3>@L["Words_Tools"]</h3>
+        <AppSelect Label="@L["Words_Language"].Value" Value="@_language" ValueChanged="LanguageAsync" Options="Languages" Disabled="_busy" />
+        <AppSelect Label="@L["Words_Selection"].Value" Options="_options" Value="@_word" ValueChanged="Select" Disabled="_busy" />
+        @if (_voice)
+        {
+            <AppButton Label="@L["Words_Pronounce"].Value" OnClick="PronounceAsync" Disabled="_busy" />
+        }
+        @if (_targets.Length > 0)
+        {
+            <AppSelect Label="@L["Words_Target"].Value" Options="_targets" Value="@_target"
+                       ValueChanged="@(next => { _target = next; _translation = null; })" Disabled="_busy" />
+            <AppButton Label="@L["Words_Translate"].Value" OnClick="TranslateAsync" Disabled="_busy" />
+            @if (_translation != null) { <p>@_translation</p> }
+        }
+        @if (_word is { Length: > 0 and <= 100 })
+        {
+            <small>@L["Words_Lookup"]</small>
+            <details>
+                <summary>@L["Words_Dictionary"]</summary>
+                <p>@L["Words_DictionaryHelp"]</p>
+                <AppFileUpload T="IBrowserFile" Accept=".tsv,.txt" FilesChanged="DictionaryAsync" Disabled="_busy" />
+            </details>
+            <AppTextField Label="@L["Words_Definition"].Value" @bind-Value="_definition" Lines="3" MaxLength="4000" Disabled="_busy" />
+            @if (_edition != null)
+            {
+                <AppButton Label="@L["Words_Save"].Value" OnClick="SaveAsync" Disabled="@(_busy || _saved || string.IsNullOrWhiteSpace(_definition))" />
+            }
+        }
+        <p role="status">@_notice</p>
+        <AppButton Label="@L["Words_Close"].Value" OnClick="CloseAsync" Disabled="_busy" />
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid Profile { get; set; }
+    [Parameter, EditorRequired] public Guid Asset { get; set; }
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter, EditorRequired] public NotebookPosition Position { get; set; } = null!;
+    private readonly string _speaker = Guid.NewGuid().ToString("N");
+    private readonly CancellationTokenSource _life = new();
+    private static readonly AppSelectOption[] Languages =
+    [
+        new("en", "English"), new("es", "Español"), new("fr", "Français"), new("de", "Deutsch"),
+        new("it", "Italiano"), new("pt", "Português"), new("ja", "日本語"), new("zh", "中文"),
+        new("ko", "한국어"), new("hi", "हिन्दी"), new("ar", "العربية"), new("nl", "Nederlands")
+    ];
+    private AppSelectOption[] _options = [], _targets = [];
+    private DashboardSessionAccessor? _session;
+    private DashboardSessionSnapshot? _owner;
+    private IJSObjectReference? _module;
+    private NotebookEdition? _edition;
+    private NotebookItem[] _entries = [];
+    private Dictionary<string, string> _dictionary = new(StringComparer.OrdinalIgnoreCase);
+    private string _language = "en";
+    private string? _target, _definition, _word, _notice, _translation;
+    private bool _busy, _open, _voice, _saved;
+    private Guid _key;
+    private DashboardIdentityClient Identity => Services.GetRequiredService<DashboardIdentityClient>();
+    private bool Current => !_life.IsCancellationRequested && _owner is { } owner && owner.ActiveProfileId == Profile &&
+        _session?.CurrentSnapshot() is { } current && current.AccountId == owner.AccountId &&
+        current.ActiveProfileId == Profile && current.SessionId == owner.SessionId && current.SessionToken == owner.SessionToken;
+
+    private async Task OpenAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(Text)) return;
+        _session = Services.GetService<DashboardSessionAccessor>();
+        _owner = _session?.CurrentSnapshot();
+        if (!Current) return;
+        _open = _busy = true;
+        _session!.OnAuthorityChanged += AuthorityChanged;
+        var sample = Text.Trim();
+        var parts = System.Text.RegularExpressions.Regex.Matches(sample, @"[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*")
+            .Select(m => m.Value).Where(value => value.Length <= 100);
+        _options = (sample.Length <= 1000 ? parts.Prepend(sample) : parts)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(80).Select(value => new AppSelectOption(value, value)).ToArray();
+        try
+        {
+            var notebook = await Identity.GetNotebookAsync(_life.Token);
+            if (!Current) return;
+            _entries = notebook?.Items.Where(i => i.Original.Source == "Vocabulary").ToArray() ?? [];
+            _edition = notebook?.Editions.FirstOrDefault(e => e.AssetId == Asset);
+            var js = Services.GetRequiredService<IJSRuntime>();
+            _module ??= await js.InvokeAsync<IJSObjectReference>("import", _life.Token, "./js/reader-language.js");
+            await LanguageAsync(_language);
+        }
+        catch (Exception ex) when (ex is JSException or HttpRequestException or OperationCanceledException)
+        {
+            Select(_options.FirstOrDefault()?.Value);
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed record Capabilities(bool Voice, string[] Translations);
+
+    private async Task LanguageAsync(string? code)
+    {
+        if (code == null || !Current) return;
+        _busy = true;
+        _voice = false;
+        _targets = [];
+        _dictionary.Clear();
+        _language = code;
+        Select(_word ?? _options.FirstOrDefault()?.Value);
+        try
+        {
+            if (_module == null) return;
+            var supported = await _module.InvokeAsync<Capabilities>("capabilities", _life.Token, code,
+                Languages.Select(o => o.Value).ToArray());
+            if (!Current || supported == null) return;
+            _voice = supported.Voice;
+            _targets = Languages.Where(o => supported.Translations.Contains(o.Value)).ToArray();
+            _target = _targets.FirstOrDefault()?.Value;
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
+        finally { _busy = false; }
+    }
+
+    private void Select(string? word)
+    {
+        _word = word;
+        _saved = false;
+        _key = Guid.NewGuid();
+        _notice = _translation = null;
+        _definition = word == null ? null : _dictionary.GetValueOrDefault(word) ?? LocalVocabulary.Definition(word, _language, _entries);
+    }
+
+    private async Task DictionaryAsync(IBrowserFile? file)
+    {
+        if (file == null || !Current || _busy) return;
+        _busy = true;
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(2 * 1024 * 1024, _life.Token));
+            var local = await LocalVocabulary.LookupAsync(reader, _options.Select(x => x.Value), _life.Token);
+            if (!Current) return;
+            _dictionary = local;
+            Select(_word);
+            _notice = L["Words_Matches", local.Count];
+        }
+        catch (Exception ex) when (ex is IOException or JSException or OperationCanceledException)
+        {
+            _notice = L["Words_Unavailable"];
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task PronounceAsync()
+    {
+        if (!Current || _module == null || !_voice) return;
+        try
+        {
+            if (!await _module.InvokeAsync<bool>("pronounce", _life.Token, _speaker, _word, _language))
+                _notice = L["Words_Unavailable"];
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException) { _notice = L["Words_Unavailable"]; }
+    }
+
+    private async Task TranslateAsync()
+    {
+        if (_busy || !Current || _module == null || _target == null) return;
+        _busy = true;
+        _translation = _notice = null;
+        try
+        {
+            var answer = await _module.InvokeAsync<string?>("translate", _life.Token, _language, _target, _word);
+            if (Current) _translation = answer;
+            if (_translation == null) _notice = L["Words_Unavailable"];
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException) { _notice = L["Words_Unavailable"]; }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Current || _word == null || string.IsNullOrWhiteSpace(_definition) || _edition == null) return;
+        _busy = true;
+        try
+        {
+            var save = LocalVocabulary.Save(_word, _definition, _language, L["Words_Collection"].Value,
+                _edition.ContentHash, Position, _key);
+            var response = await Identity.AddNotebookAsync(Asset, new(_edition.ContentHash, [save]), _life.Token);
+            if (Current)
+            {
+                _saved = response.Value != null;
+                _notice = L[_saved ? "Words_Saved" : "Notebook_Error"];
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { _notice = L["Notebook_Error"]; }
+        finally { _busy = false; }
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!Current) { await CloseAsync(); StateHasChanged(); }
+    });
+
+    private async Task CloseAsync()
+    {
+        if (_session != null) _session.OnAuthorityChanged -= AuthorityChanged;
+        _open = false;
+        _owner = null;
+        _edition = null;
+        _entries = [];
+        _dictionary.Clear();
+        _word = _definition = _translation = _notice = null;
+        if (_module != null)
+        {
+            try { await _module.InvokeVoidAsync("close", _speaker); }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException or InvalidOperationException) { }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _life.Cancel();
+        await CloseAsync();
+        if (_module != null)
+        {
+            try { await _module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+        _life.Dispose();
+    }
+}

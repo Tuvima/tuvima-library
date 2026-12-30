@@ -11,6 +11,15 @@
         <h1 class="my-activity-page__title">@L["MyActivity_MyActivity"]</h1>
         <p class="my-activity-page__lead">@L["MyActivity_EverythingYouHaveWatchedListened"]</p>
         <a class="my-activity-page__back" href="@ShellDock.MyListPath">@L["Common_BackToMyList"]</a>
+        <AppButton Label="@L["PersonalReview_Title"].Value" OnClick="@(() => _showReview = true)" />
+        @if (_showReview)
+        {
+            <MediaEngine.Web.Components.Reader.PersonalReviewDialog Close="@(() => _showReview = false)" />
+        }
     </header>
     <ActivityPage Standalone="true" />
 </div>
+
+@code {
+    private bool _showReview;
+}

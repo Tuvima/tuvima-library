@@ -48,7 +48,7 @@ internal sealed partial class PrivateWorldService
     }
 
     internal async Task<LensView?> LensAsync(Guid asset, LensRequest request, Func<Task<bool>> access,
-        Func<Task<SpoilerLevel>> preference, CancellationToken ct)
+        Func<Task<SpoilerLevel>> preference, CancellationToken ct, int recapAfterDays = 7)
     {
         using var store = new PrivateWorldStore(database);
         store.Observe();
@@ -59,6 +59,17 @@ internal sealed partial class PrivateWorldService
             return null;
         }
 
+        LensPosition? position = null;
+        if (request.Source != null)
+        {
+            var resolved = ResolvePosition(store, file, request);
+            if (resolved is null)
+            {
+                return null;
+            }
+
+            (request, position) = resolved.Value;
+        }
         var level = await preference();
         var scope = new StoryAccount(request.Profile, library, file.Work, file.Work);
         var household = store.Household(request.Profile, file);
@@ -73,9 +84,15 @@ internal sealed partial class PrivateWorldService
             "text" => p.Locator != null && p.Locator == request.Locator,
             _ => false
         })).Select(x => new LensMark("World", x.Name, null));
+        var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct) : null;
+        var returning = recapAfterDays > 0 && store.Returning(file, request.Profile, recapAfterDays);
         return store.Unchanged ? result with
         {
             Work = file.Work,
+            Memory = memory,
+            OfferRecap = returning && position is null,
+            Position = position,
+            Media = file.Media,
             Marks = marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)).Concat(events).ToArray()
         } : null;
     }
@@ -120,6 +137,14 @@ internal sealed partial class PrivateWorldService
             {
                 links.Add(link with { From = from, To = to, Article = own.Links.FirstOrDefault(x => x.From == from)?.Article ?? link.Article });
             }
+        }
+
+        // A coarse percentage must not expose an anchored event beyond the actual page or timestamp.
+        if (level != SpoilerLevel.Everything && (request.Seconds != null || request.Page != null || request.Locator != null))
+        {
+            var later = links.Where(link => link.Forward && link.Placement is { } placement && !Reached(placement, request))
+                .Select(link => link.From).ToHashSet();
+            links.RemoveAll(link => later.Contains(link.From) || later.Contains(link.To));
         }
 
         // A one-off reveal never joins the graph or changes its paths, names, or pictures.

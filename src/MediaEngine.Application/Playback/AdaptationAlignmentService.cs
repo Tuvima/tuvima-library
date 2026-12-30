@@ -157,6 +157,30 @@ public sealed class AdaptationAlignmentService(
             store.OtherScreens(result.ScreenAssetId, result.BookAssetId, allowed, ct, localAi))
         };
 
+    // Reader comparisons use only a kept pairing. Editor previews may include surrounding lines,
+    // whereas a Lens preview must stop at the last complete caption in the verified scene.
+    internal async Task<string?> ReviewedCaptionAsync(AdaptationSource source, Guid profile, EditionPosition passage,
+        long start, long through, CancellationToken ct)
+    {
+        if (source.Track is not Guid track || start < 0 || through < start)
+        {
+            return null;
+        }
+
+        var candidates = store.Read(source, profile)?.Candidates.Where(c => c.Decision == AlignmentDecision.Keep &&
+            c.Screen.Start == start && c.Book == passage && c.Screen.IsValid()).Take(2).ToArray();
+        if (candidates is not { Length: 1 })
+        {
+            return null;
+        }
+
+        var stop = Math.Min(through, candidates[0].Screen.End ?? start);
+        var lines = await subtitles.GetLinesAsync(track, ct).ConfigureAwait(false);
+        var text = string.Join(" ", lines.Where(c => c.StartMs >= start && c.EndMs > c.StartMs && c.EndMs <= stop)
+            .OrderBy(c => c.StartMs).Take(5).Select(c => c.Text)).Trim();
+        return text.Length == 0 ? null : text[..Math.Min(600, text.Length)];
+    }
+
     public async Task<PassagePreview?> PreviewAsync(Guid screen, PassageRequest request, CancellationToken ct)
     {
         var pair = request.Pair;
