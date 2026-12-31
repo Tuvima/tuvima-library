@@ -8,6 +8,9 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Ingestion;
+using MediaEngine.Storage;
 using Microsoft.AspNetCore.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
@@ -203,8 +206,38 @@ internal static partial class PrivateWorldEndpoints
         {
             request = request with { IncludePassages = false };
         }
+        async Task<byte[]?> Book(WorldFile file)
+        {
+            if (await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(file.Work, ct))
+            {
+                return null;
+            }
+            var media = await services.GetRequiredService<IMediaAssetRepository>().FindByIdAsync(file.Asset, ct);
+            if (media is null || media.ContentHash != file.Hash || !Path.IsPathFullyQualified(media.FilePathRoot) ||
+                !string.Equals(Path.GetExtension(media.FilePathRoot), ".epub", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            try
+            {
+                await using var stream = new FileStream(media.FilePathRoot, FileMode.Open, FileAccess.Read,
+                    FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                if (stream.Length is <= 0 or > AssetHasher.FullReadLimitBytes)
+                {
+                    return null;
+                }
+                var bytes = new byte[stream.Length];
+                await stream.ReadExactlyAsync(bytes, ct);
+                return bytes;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
         var result = await service.LensAsync(asset, request, Access,
-            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct, RecapInterval(services));
+            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct),
+            ct, RecapInterval(services), Book);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result with
         {
             Guides = await service.GuidesAsync(request.Profile, result.Work, id => MembersAsync(services, request.Profile, id, ct), ct)

@@ -24,6 +24,14 @@ Run `LocalEditionsKeepNotebookLensAndPairedProgressWithoutAnEditionQid` in the D
 
 Repeat with a replaced file and a Kobo snapshot. The original fingerprint must survive import and export. A foreign location stays unplaced until corrected. Only reached passages from the current copy can appear in private Library recall, without the accompanying notes. Verify that changing a placement also removes the passage from its previous location. A work match alone cannot establish that two copies have equivalent locations.
 
+## Character and setting clues in book text
+
+In the Library EPUB reader, select a name or open Lens and choose the earlier-encounter lookup. Test with an exact location on the current copy, then repeat with a confirmed reader position. A coarse manual chapter cannot identify a paragraph. A different file fingerprint, inaccessible title, Vault title, Beacon request or followed session must not open the book for this lookup.
+
+Use `PrivateWorldBookTests` for original test paragraphs associated with the Beloved and Norwegian Wood identifiers. The published ingestion fixtures have no novel text. Check that the selected name appears as a mention with a jump to the paragraph, never as an appearance or recap event. Explicit English speech and location phrases can suggest a possible character or setting. Two different paragraphs must support the same role. In an unrestricted profile, a name in the matched copy's existing description can corroborate one cue. A description alone supplies no placement or role. Verify that changing the reached position removes later clues and that the lookup leaves shared Universe data and progress unchanged.
+
+The local reader accepts plain paragraphs in a linear, unencrypted XHTML spine with an exact supported text point. It checks the full file hash up to 8 MiB, reads through at most 128 spine entries within an 8 MiB chapter budget, and skips unsupported markup. It sends no text to providers and retains no derived index. Check a licensed copy separately for actual title coverage. Record counts and format limitations without storing excerpts.
+
 ## Cross-media checks
 
 1. Repair one field, then undo a group after a concurrent edit. Confirm manual corrections survive. Keep unapproved provider images out of new delivery copies. Compare the original and generated EPUB, including spine order, and repeat the position round trip. No format conversion is qualified by this check.
