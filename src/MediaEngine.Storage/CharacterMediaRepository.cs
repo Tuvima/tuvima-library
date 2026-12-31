@@ -23,7 +23,7 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
         using var connection = db.CreateConnection();
         return connection.Query<FileRow>(new CommandDefinition("""
             SELECT selected.id SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash,
-                   COALESCE(s.progress_pct,0) Progress,
+                   CAST(COALESCE(s.progress_pct,0) AS REAL) Progress,
                    CASE WHEN json_valid(s.extended_properties) THEN json_extract(s.extended_properties,'$.cfi') END Cfi,
                    CASE WHEN json_valid(s.extended_properties) THEN CAST(json_extract(s.extended_properties,'$.position_seconds') AS TEXT) END Seconds,
                    (SELECT t.id FROM subtitle_index_tracks t WHERE t.asset_id=a.id AND t.state='Indexed'

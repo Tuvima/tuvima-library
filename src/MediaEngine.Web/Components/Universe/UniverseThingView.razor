@@ -45,7 +45,7 @@
                         <p class="universe-thing__source" data-thing-source>@sourceLine</p>
                     }
                 }
-                else if (!Thing.Related.Any(group => group.Things.Count > 0))
+                else if (Thing.AppearsIn.Count == 0 && Thing.MentionedIn.Count == 0 && !Thing.Related.Any(group => group.Things.Count > 0))
                 {
                     <p class="universe-thing__source" data-thing-no-description>@L["UniverseThing_NoDescription"]</p>
                 }

@@ -23,9 +23,9 @@ public sealed class CharacterMediaTests
     [Fact]
     public void PublisherTeasersDoNotCountAsBookEvidence()
     {
-        Assert.True(CharacterMediaReader.Supplement().IsMatch("s006-Teaser-01"));
-        Assert.True(CharacterMediaReader.Preview().IsMatch("Read on for an excerpt from the sequel"));
-        Assert.False(CharacterMediaReader.Supplement().IsMatch("s003-Chapter-001"));
+        Assert.Matches(CharacterMediaReader.Supplement(), "s006-Teaser-01");
+        Assert.Matches(CharacterMediaReader.Preview(), "Read on for an excerpt from the sequel");
+        Assert.DoesNotMatch(CharacterMediaReader.Supplement(), "s003-Chapter-001");
     }
 
     [Fact]
