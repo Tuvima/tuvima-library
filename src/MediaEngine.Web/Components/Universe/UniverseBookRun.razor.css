@@ -1,6 +1,6 @@
 .book-run { min-width: 0; container-type: inline-size; }
 .book-run header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.book-run h2 { margin: 0; font: 650 var(--tl-type-heading-size, var(--tl-type-body-size))/1.25 var(--font-ui); }
+.book-run h2 { margin: 0; font: 600 var(--tl-type-heading-size, var(--tl-type-body-size))/1.25 var(--font-ui); }
 .book-run header span, .book-run__formats { color: var(--tl-text-secondary); font-size: var(--tl-type-secondary-size); }
 .book-run__entry {
     --tl-tile-poster-w: 100%;

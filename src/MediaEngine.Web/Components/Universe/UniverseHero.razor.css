@@ -180,6 +180,6 @@
 .universe-hero[data-compact] .universe-hero__art { display: none; }
 .universe-hero[data-books][data-compact] .universe-hero__title {
     font-size: var(--tl-type-body-size);
-    font-weight: 650;
+    font-weight: 600;
     padding-right: 4rem;
 }
