@@ -2,6 +2,32 @@ namespace MediaEngine.Domain.Services;
 
 public static class IsbnValidation
 {
+    /// <summary>Read all supplied ISBN fields as evidence for one edition. Missing fields are neutral.</summary>
+    public static (string Isbn13, string? Isbn10)? EditionEvidence(Func<string, string?> read, out bool conflict)
+    {
+        (string Isbn13, string? Isbn10)? edition = null;
+        conflict = false;
+        foreach (var key in new[] { "isbn", "isbn_13", "isbn_10", "isbn13", "isbn10" })
+        {
+            var raw = read(key);
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+            var number = NormalizeValid(raw);
+            var current = EditionNumbers(number);
+            if (!current.HasValue || (edition.HasValue && current != edition) ||
+                (key.EndsWith("13", StringComparison.Ordinal) && number?.Length != 13) ||
+                (key.EndsWith("10", StringComparison.Ordinal) && number?.Length != 10))
+            {
+                conflict = true;
+                return null;
+            }
+            edition = current;
+        }
+        return edition;
+    }
+
     /// <summary>Equivalent identifiers for one edition. A 979 prefix has no ISBN-10 equivalent.</summary>
     public static (string Isbn13, string? Isbn10)? EditionNumbers(string? raw)
     {

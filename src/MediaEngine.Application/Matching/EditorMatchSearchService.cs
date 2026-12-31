@@ -770,7 +770,7 @@ public sealed class EditorMatchSearchService(
             }
         }
 
-        foreach (var key in new[] { "isbn", "isrc", "youtube_id", "imdb_id", "tmdb_id" })
+        foreach (var key in new[] { "isbn", "isbn_13", "isbn_10", "isbn13", "isbn10", "isrc", "youtube_id", "imdb_id", "tmdb_id" })
         {
             if (Extra(candidate.ExtraFields, key) is { } value)
             {

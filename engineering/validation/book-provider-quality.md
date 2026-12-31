@@ -97,6 +97,24 @@ Both final offline replays settled with ten unchanged inputs, zero missed reques
 
 Both focused comparisons passed. The full Engine comparison correctly reported four changes. Project Hail Mary gained its edition ID in the winning value and external identifiers. Its description and the Children of Dune description lost sales statistics. Sales flags dropped from two to zero. No other comparable field changed. This sample cannot predict coverage for other languages, regional editions, narration or books without identifiers.
 
+## Ebook ISBNs and Wikidata editions
+
+In the 30 December check, all ten files supplied the expected ebook ISBN. All ten had an accepted retail match with ISBN and title evidence. Apple can answer an ISBN lookup without repeating the ISBN in the payload. That lookup does not establish a Wikidata edition identifier.
+
+Five books had an exact Wikidata edition link in the winning file metadata. The other five also matched their works. For those five, the union of the work's edition list (P747) and the reverse edition-of search (P629) gave the following results.
+
+| Work | Linked records | With an ISBN | Matching ebook number |
+| --- | ---: | ---: | ---: |
+| Dune Messiah | 11 | 9 | 0 |
+| Children of Dune | 5 | 5 | 0 |
+| Norwegian Wood | 7 | 7 | 0 |
+| Kafka on the Shore | 8 | 7 | 0 |
+| The Left Hand of Darkness | 4 | 3 | 0 |
+
+The reverse search added two records for Kafka on the Shore. Direct statement searches for ISBN-13 (P212) and ISBN-10 (P957) used individual queries with compact and hyphenated numbers. They recovered the five known edition IDs and no additional matches. Check a known positive with every search method. A combined search missed even the controls and was discarded. Future catalog updates or different identifier punctuation may change the result.
+
+The published sample's `editionCoverage` in `tools/edition-quality.mjs` distinguishes a correct work and ISBN, a verified Wikidata link, a lost known link, a fixture without a reference ID and a new candidate needing verification. Keep the raw edition counts for comparison. Review new candidates against the actual work, ISBN and format before updating labels. Preserve the local edition and its references when an external link is absent.
+
 ## Standalone titles and Lens
 
 The four books that finished without Universe enrichment all matched the intended work. The file started the job, but the character and setting lists lived on the individual work. The previous worker also required a parent narrative world. Check both the work's own lists and the links created for that work when repeating the published ebook comparison.

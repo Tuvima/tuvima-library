@@ -172,12 +172,13 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
             MediaType.Comics => new[] { "comicvine_id" },
             _ => Array.Empty<string>(),
         };
-        var localEdition = IsbnValidation.EditionNumbers(Local("isbn", "isbn_13", "isbn_10"));
-        var candidateEdition = IsbnValidation.EditionNumbers(Remote("isbn", "isbn_13", "isbn_10"));
-        var matchingEdition = candidate.MediaType is MediaType.Books or MediaType.Audiobooks
-            && localEdition.HasValue && localEdition == candidateEdition;
-        if (candidate.MediaType is MediaType.Books or MediaType.Audiobooks
-            && localEdition.HasValue && candidateEdition.HasValue && !matchingEdition)
+        var book = candidate.MediaType is MediaType.Books or MediaType.Audiobooks;
+        var localConflict = false;
+        var remoteConflict = false;
+        var localEdition = book ? IsbnValidation.EditionEvidence(key => hints.GetValueOrDefault(key), out localConflict) : null;
+        var candidateEdition = book ? IsbnValidation.EditionEvidence(key => ext.Signals.GetValueOrDefault(key), out remoteConflict) : null;
+        var matchingEdition = localEdition.HasValue && localEdition == candidateEdition;
+        if (localConflict || remoteConflict || (localEdition.HasValue && candidateEdition.HasValue && !matchingEdition))
         {
             blocks.Add("isbn_conflict");
         }

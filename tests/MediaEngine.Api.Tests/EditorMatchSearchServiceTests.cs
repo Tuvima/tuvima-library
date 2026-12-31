@@ -662,6 +662,8 @@ public sealed class EditorMatchSearchServiceTests : IDisposable
     [InlineData("978-0-441-17271")]
     [InlineData("not an isbn")]
     [InlineData("97804411727190")]
+    [InlineData("9780441172718")]
+    [InlineData("0441172718")]
     public async Task AnInvalidIsbnTypedAlone_IsToldItIsNotAnIsbn_ForEveryProvider_WithoutCallingTheProvider(string typed)
     {
         _catalog.Providers = [AppleBooks(), OpenLibraryWithNoIsbnLookup()];
@@ -675,6 +677,24 @@ public sealed class EditorMatchSearchServiceTests : IDisposable
         }
 
         Assert.Empty(_search.Requests);
+    }
+
+    [Fact]
+    public void EditionComparisonUsesOnlyConsistentIsbnEvidence()
+    {
+        var calculator = new EditorMatchVerdictCalculator(new MatchVerdictSettings());
+        EditorMatchIdentifierDto[] file = [new() { Kind = EditorMatchIdentifierKinds.Isbn, Value = "9780441172719" }];
+        var ids = new Dictionary<string, string> { ["apple_books_id"] = file[0].Value };
+        Assert.Equal(EditorMatchEvidenceStates.NotChecked, calculator.Identifier(file, ids).State);
+        ids["isbn_10"] = "0-441-17271-7";
+        var match = calculator.Identifier(file, ids);
+        Assert.Equal(EditorMatchEvidenceStates.Agrees, match.State);
+        Assert.Equal(file[0].Value, match.Yours);
+        Assert.Equal(ids["isbn_10"], match.Theirs);
+        ids["isbn"] = "9780441013593";
+        Assert.Equal(EditorMatchEvidenceStates.Differs, calculator.Identifier(file, ids).State);
+        ids.Remove("isbn_10");
+        Assert.Equal(EditorMatchEvidenceStates.Differs, calculator.Identifier(file, ids).State);
     }
 
     [Fact]
