@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using MediaEngine.Domain.Models;
@@ -8,6 +10,32 @@ namespace MediaEngine.Application.Reading;
 
 internal sealed partial record KoReaderEpubPoint
 {
+    private static readonly Regex BookPoint = new(
+        @"^epubcfi\(/6/(\d+)(?:\[([a-zA-Z0-9_.-]+)\])?!/4((?:/\d+)+)/(?<chunk>\d+):(\d+)\)\z",
+        RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
+
+    private static bool Inline(XElement element) => element.Name.LocalName is
+        "span" or "em" or "i" or "b" or "strong" or "small" or "u" or "mark";
+
+    private static XText? TextChunk(XElement node, int wanted)
+    {
+        var chunk = 1;
+        XText? found = null;
+        foreach (var part in node.Nodes())
+        {
+            if (part is XElement)
+            {
+                chunk += 2;
+            }
+            else if (chunk == wanted && part is XText text)
+            {
+                if (found != null) return null;
+                found = text;
+            }
+        }
+        return found;
+    }
+
     // Read only after Map has validated the exact spine, XHTML path and text offset.
     // Stay inside the same simple text subset as device sync. No percentage guesses.
     internal static IReadOnlyList<BookParagraph> Earlier(byte[] bytes, string hash, string locator, CancellationToken ct)
@@ -30,7 +58,7 @@ internal sealed partial record KoReaderEpubPoint
     }
 
     private static void ReadThrough(ZipArchive zip, string opf, XElement[] items, Dictionary<string, XElement> entries,
-        int current, XElement chapter, XElement cursor, int offset, List<BookParagraph> result, CancellationToken ct)
+        int current, XElement chapter, XText cursor, int offset, List<BookParagraph> result, CancellationToken ct)
     {
         XNamespace ns = "http://www.w3.org/1999/xhtml";
         var root = opf[..(opf.LastIndexOf('/') + 1)];
@@ -75,35 +103,70 @@ internal sealed partial record KoReaderEpubPoint
             {
                 throw new InvalidDataException();
             }
-            var here = parent == cursor;
-            var skip = parent.Attribute("hidden") != null || (string?)parent.Attribute("aria-hidden") == "true" ||
-                parent.Attribute("style") != null || parent.Name.Namespace != ns;
-            if (!skip && parent.Name.LocalName == "p" && parent.Nodes().Take(2).ToArray() is [XText text])
+            if (Excluded(parent) || parent.Name.LocalName is not ("body" or "section" or "article" or "div" or "blockquote" or "p"))
             {
-                var value = text.Value;
-                if (value.Length is > 0 and <= 4096 && value == value.Trim() &&
-                    !value.Contains("  ", StringComparison.Ordinal) &&
-                    !value.Any(c => char.IsSurrogate(c) || char.IsControl(c) || c == '\u00ad'))
+                return cursor.Ancestors().Contains(parent);
+            }
+            if (parent.Name.LocalName == "p")
+            {
+                var words = new StringBuilder();
+                string? first = null;
+                var stopped = false;
+                if (Append(parent, prefix, depth) && first != null && words.Length > 0)
                 {
-                    // A partial word at the boundary cannot prove a name.
-                    var length = here ? offset : value.Length;
-                    if (length < value.Length)
+                    result.Add(new(words.ToString(), first));
+                }
+                return stopped || cursor.Ancestors().Contains(parent);
+
+                bool Append(XElement element, string path, int level)
+                {
+                    if (level > 48) return false;
+                    var step = 1;
+                    var previousText = false;
+                    foreach (var part in element.Nodes())
                     {
-                        while (length > 0 && !char.IsWhiteSpace(value[length - 1]))
+                        if (++visited > 50000) throw new InvalidDataException();
+                        if (part is XElement child)
                         {
-                            --length;
+                            if (!Inline(child) || Excluded(child) ||
+                                !Append(child, path + FormattableString.Invariant($"/{step + 1}"), level + 1))
+                            {
+                                return false;
+                            }
+                            if (stopped) return true;
+                            step += 2;
+                            previousText = false;
+                            continue;
+                        }
+                        if (part is not XText text || previousText) return false;
+                        previousText = true;
+                        stopped = text == cursor;
+                        var length = stopped ? offset : text.Value.Length;
+                        if (length > 4096 - words.Length) return false;
+                        if (length > 0 && first == null && !string.IsNullOrWhiteSpace(text.Value))
+                        {
+                            first = path + FormattableString.Invariant($"/{step}:0)");
+                        }
+                        words.Append(text.Value, 0, length);
+                        if (stopped)
+                        {
+                            // A partial word can span more than one formatting element.
+                            if (offset < text.Value.Length || text.NextNode != null ||
+                                text.Ancestors().TakeWhile(x => x != parent).Any(x => x.NextNode != null))
+                            {
+                                while (words.Length > 0 && !char.IsWhiteSpace(words[^1])) --words.Length;
+                            }
+                            return true;
                         }
                     }
-                    if (length > 0)
-                    {
-                        result.Add(new(value[..length], prefix + "/1:0)"));
-                    }
+                    return true;
                 }
             }
-            if (here || skip || parent.Name.LocalName is not ("body" or "section" or "article" or "div" or "blockquote"))
-            {
-                return here || cursor.Ancestors().Contains(parent);
-            }
+            if (parent == cursor.Parent) return true;
+
+            bool Excluded(XElement element) => element.Name.Namespace != ns || element.Attribute("hidden") != null ||
+                string.Equals((string?)element.Attribute("aria-hidden"), "true", StringComparison.OrdinalIgnoreCase) ||
+                element.Attribute("style") != null;
 
             var step = 0;
             foreach (var child in parent.Elements())

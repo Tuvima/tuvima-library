@@ -33,7 +33,8 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             return null;
         }
 
-        var match = (fromReader ? Xp : CfiPoint).Match(input);
+        var lookup = reached != null && !fromReader;
+        var match = (fromReader ? Xp : lookup ? BookPoint : CfiPoint).Match(input);
         if (!match.Success || !int.TryParse(match.Groups[fromReader ? 3 : 4].Value, CultureInfo.InvariantCulture, out var offset))
         {
             return null;
@@ -145,7 +146,8 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
                 node = children[number / 2 - 1];
             }
             if (node.Name.Namespace != ns || node.Name.LocalName is not
-                ("section" or "article" or "div" or "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "blockquote"))
+                ("section" or "article" or "div" or "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "blockquote") &&
+                !(lookup && Inline(node)))
             {
                 return null;
             }
@@ -158,6 +160,19 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             cfi += FormattableString.Invariant($"/{(Array.IndexOf(children, node) + 1) * 2}");
         }
 
+        if (lookup)
+        {
+            // Foliate counts text chunks between elements. Never send these offsets to KOReader.
+            if (!int.TryParse(match.Groups["chunk"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var chunk) ||
+                chunk % 2 != 1 || TextChunk(node, chunk) is not { } cursor || offset > cursor.Value.Length ||
+                offset < cursor.Value.Length && char.IsLowSurrogate(cursor.Value[offset]))
+            {
+                return null;
+            }
+            ReadThrough(zip, opfPath, items, entries, index, html, cursor, offset, reached!, ct);
+            return new KoReaderEpubPoint("", input);
+        }
+
         // Whitespace folding and supplementary characters can change the unit of the offset.
         if (node.Nodes().SingleOrDefault() is not XText text || offset > text.Value.Length ||
             text.Value != text.Value.Trim() || text.Value.Contains("  ", StringComparison.Ordinal) ||
@@ -166,10 +181,6 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             return null;
         }
         chapter = html;
-        if (reached != null && !fromReader)
-        {
-            ReadThrough(zip, opfPath, items, entries, index, html, node, offset, reached, ct);
-        }
         return new KoReaderEpubPoint(fromReader ? input : FormattableString.Invariant($"{xp}/text().{offset}"),
             fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
     }
