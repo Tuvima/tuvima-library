@@ -21,7 +21,7 @@ public sealed partial class UniverseContentsReadService(
     IPluginLoreRepository pluginLore,
     IEntityRelationshipRepository relationships,
     CharacterSpoilerService spoilers,
-    CharacterMediaReader? media = null)
+    CharacterMediaReader media)
 {
     /// <summary>Tiles sent per rail; the section's count still tells the full number.</summary>
     public const int MaxTilesPerSection = 40;
@@ -187,7 +187,7 @@ public sealed partial class UniverseContentsReadService(
         var visibleLinks = links.Where(link => visibleWorkQids.Contains(link.WorkQid)).ToLookup(link => link.FictionalEntityId);
         var userLinks = await entities.GetUserLinksAsync(allIds, ct).ConfigureAwait(false);
         var view = await spoilers.LoadAsync(profile, ct).ConfigureAwait(false);
-        var local = (media is null || profile is null
+        var local = (profile is null
             ? new List<CharacterMediaReader.Evidence>()
             : await media.ReadAsync(universeQid, all, visibleWorkQids, view, profile.Id, ct).ConfigureAwait(false))
             .Where(hit => view.Level == SpoilerLevel.Everything ||
