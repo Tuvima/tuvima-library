@@ -29,7 +29,10 @@ internal sealed partial record KoReaderEpubPoint
             }
             else if (chunk == wanted && part is XText text)
             {
-                if (found != null) return null;
+                if (found != null)
+                {
+                    return null;
+                }
                 found = text;
             }
         }
@@ -120,12 +123,18 @@ internal sealed partial record KoReaderEpubPoint
 
                 bool Append(XElement element, string path, int level)
                 {
-                    if (level > 48) return false;
+                    if (level > 48)
+                    {
+                        return false;
+                    }
                     var step = 1;
                     var previousText = false;
                     foreach (var part in element.Nodes())
                     {
-                        if (++visited > 50000) throw new InvalidDataException();
+                        if (++visited > 50000)
+                        {
+                            throw new InvalidDataException();
+                        }
                         if (part is XElement child)
                         {
                             if (!Inline(child) || Excluded(child) ||
@@ -133,16 +142,25 @@ internal sealed partial record KoReaderEpubPoint
                             {
                                 return false;
                             }
-                            if (stopped) return true;
+                            if (stopped)
+                            {
+                                return true;
+                            }
                             step += 2;
                             previousText = false;
                             continue;
                         }
-                        if (part is not XText text || previousText) return false;
+                        if (part is not XText text || previousText)
+                        {
+                            return false;
+                        }
                         previousText = true;
                         stopped = text == cursor;
                         var length = stopped ? offset : text.Value.Length;
-                        if (length > 4096 - words.Length) return false;
+                        if (length > 4096 - words.Length)
+                        {
+                            return false;
+                        }
                         if (length > 0 && first == null && !string.IsNullOrWhiteSpace(text.Value))
                         {
                             first = path + FormattableString.Invariant($"/{step}:0)");
@@ -154,7 +172,10 @@ internal sealed partial record KoReaderEpubPoint
                             if (offset < text.Value.Length || text.NextNode != null ||
                                 text.Ancestors().TakeWhile(x => x != parent).Any(x => x.NextNode != null))
                             {
-                                while (words.Length > 0 && !char.IsWhiteSpace(words[^1])) --words.Length;
+                                while (words.Length > 0 && !char.IsWhiteSpace(words[^1]))
+                                {
+                                    --words.Length;
+                                }
                             }
                             return true;
                         }
@@ -162,7 +183,10 @@ internal sealed partial record KoReaderEpubPoint
                     return true;
                 }
             }
-            if (parent == cursor.Parent) return true;
+            if (parent == cursor.Parent)
+            {
+                return true;
+            }
 
             bool Excluded(XElement element) => element.Name.Namespace != ns || element.Attribute("hidden") != null ||
                 string.Equals((string?)element.Attribute("aria-hidden"), "true", StringComparison.OrdinalIgnoreCase) ||
