@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Application.Reading;
 
@@ -10,7 +11,7 @@ namespace MediaEngine.Application.Reading;
 /// Bidirectional mapping for text points in an unchanged, linear XHTML spine.
 /// Follow actual sibling indexes on each side. Never search by matching words or percentage.
 /// </summary>
-internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
+internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
 {
     private static readonly Regex Xp = new(
         @"^/body/DocFragment(?:\[(\d+)\])?/body((?:/[a-z][a-z0-9]*(?:\[\d+\])?)+)/text\(\)(?:\[1\])?\.(\d+)\z",
@@ -23,7 +24,8 @@ internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
     internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader) =>
         Map(stream, input, fromReader, out _);
 
-    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader, out XElement? chapter)
+    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader, out XElement? chapter,
+        List<BookParagraph>? reached = null, CancellationToken ct = default)
     {
         chapter = null;
         if (input.Length > 2048)
@@ -164,6 +166,10 @@ internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
             return null;
         }
         chapter = html;
+        if (reached != null && !fromReader)
+        {
+            ReadThrough(zip, opfPath, items, entries, index, html, node, offset, reached, ct);
+        }
         return new KoReaderEpubPoint(fromReader ? input : FormattableString.Invariant($"{xp}/text().{offset}"),
             fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
     }

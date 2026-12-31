@@ -109,7 +109,7 @@ internal sealed partial class PrivateWorldService
     }
 
     private static LensMemory Memory(PrivateWorldStore store, WorldFile file, LensRequest request,
-        SpoilerLevel level, WorldLink[] visible, CancellationToken ct)
+        SpoilerLevel level, WorldLink[] visible, CancellationToken ct, BookHints? book)
     {
         var term = request.Selection is { Length: <= 160 } selection ? selection.Trim() : "";
         var events = new List<LensMoment>();
@@ -168,6 +168,18 @@ internal sealed partial class PrivateWorldService
                 {
                     Record(new("Mention", term, point, "Personal"));
                 }
+            }
+        }
+
+        if (book != null)
+        {
+            foreach (var link in book.Links.Where(x => x.Forward))
+            {
+                subjects.Add(link.Target);
+            }
+            foreach (var mention in book.Mentions)
+            {
+                Record(mention);
             }
         }
 
