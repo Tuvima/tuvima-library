@@ -1255,6 +1255,10 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<IUniverseEnrichmentStatusRepository, UniverseEnrichmentStatusRepository>();
         builder.Services.AddSingleton<IConfigurationLoader>(_ => new LibraryPreferencesLoader(() => null));
         builder.Services.AddSingleton<IEntityAssetRepository, EntityAssetRepository>();
+        builder.Services.AddMemoryCache();
+        builder.Services.AddSingleton<ISubtitleIndexRepository, SubtitleIndexRepository>();
+        builder.Services.AddScoped<CharacterMediaRepository>();
+        builder.Services.AddScoped<CharacterMediaReader>();
         builder.Services.AddScoped<UniverseContentsReadService>();
         builder.Services.AddScoped<UniversePageReadService>();
         builder.Services.AddSingleton<UniverseLinkCache>();

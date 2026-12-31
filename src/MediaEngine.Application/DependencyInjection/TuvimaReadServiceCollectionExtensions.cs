@@ -47,6 +47,8 @@ public static class TuvimaReadServiceCollectionExtensions
         services.AddScoped<CharacterSpoilerService>();
         services.AddScoped<UniverseConnectionsReadService>();
         services.AddScoped<UniverseClientReadService>();
+        services.AddScoped<MediaEngine.Storage.CharacterMediaRepository>();
+        services.AddScoped<CharacterMediaReader>();
         services.AddScoped<UniverseContentsReadService>();
         services.AddScoped<UniversePageReadService>();
         services.AddScoped<CompanionContextReadService>();

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1438 registrations
+# 1440 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -564,6 +564,7 @@ Singleton MediaEngine.Application.ReadServices.ActivityRunReadService -> MediaEn
 Singleton MediaEngine.Application.ReadServices.AreaReadinessReadService -> MediaEngine.Application.ReadServices.AreaReadinessReadService
 Singleton MediaEngine.Application.ReadServices.ArtworkLibraryReadService -> MediaEngine.Application.ReadServices.ArtworkLibraryReadService
 Scoped    MediaEngine.Application.ReadServices.CharacterFirstSeenReader -> MediaEngine.Application.ReadServices.CharacterFirstSeenReader
+Scoped    MediaEngine.Application.ReadServices.CharacterMediaReader -> MediaEngine.Application.ReadServices.CharacterMediaReader
 Scoped    MediaEngine.Application.ReadServices.CharacterSpoilerService -> MediaEngine.Application.ReadServices.CharacterSpoilerService
 Singleton MediaEngine.Application.ReadServices.CollectionCatalogReadService -> MediaEngine.Application.ReadServices.CollectionCatalogReadService
 Singleton MediaEngine.Application.ReadServices.CollectionLaneReadService -> MediaEngine.Application.ReadServices.CollectionLaneReadService
@@ -1222,6 +1223,7 @@ Singleton MediaEngine.Storage.Backup.BackupRestoreRepository -> MediaEngine.Stor
 Singleton MediaEngine.Storage.Backup.IBackupPortableValueCodec -> MediaEngine.Api.Security.DataProtectionBackupPortableValueCodec
 Singleton MediaEngine.Storage.Backup.PersonalStateBackupRepository -> MediaEngine.Storage.Backup.PersonalStateBackupRepository
 Singleton MediaEngine.Storage.Backup.WaitingPersonalStateRepository -> MediaEngine.Storage.Backup.WaitingPersonalStateRepository
+Scoped    MediaEngine.Storage.CharacterMediaRepository -> MediaEngine.Storage.CharacterMediaRepository
 Singleton MediaEngine.Storage.CollectionDisplayOverrideRepository -> MediaEngine.Storage.CollectionDisplayOverrideRepository
 Singleton MediaEngine.Storage.CollectionPresentationRepository -> MediaEngine.Storage.CollectionPresentationRepository
 Singleton MediaEngine.Storage.Contracts.IAiUsageRecordRepository -> MediaEngine.Storage.AiUsageRecordRepository

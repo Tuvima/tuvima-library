@@ -30,11 +30,15 @@
         }
         @if (!Map && thing.AppearsIn.Count > 0)
         {
-            <small>@L["UniverseThing_AppearsIn"]</small>
+            <small>@L["UniverseThing_AppearsIn"] · @thing.AppearsIn.Count</small>
             @foreach (var work in thing.AppearsIn.OrderByDescending(w => !string.IsNullOrEmpty(w.Role)).Take(3))
             {
                 <div class="appearance"><strong>@work.Label</strong><span>@work.Role</span></div>
             }
+        }
+        @if (thing.MentionedIn.Count > 0)
+        {
+            <a class="fact" href="@Route(thing.Id)">@L["UniverseThing_MentionedIn"] · @thing.MentionedIn.Count</a>
         }
         @if (thing.Qid is { Length: > 1 } id && id[0] == 'Q' && id.Skip(1).All(char.IsAsciiDigit))
         {

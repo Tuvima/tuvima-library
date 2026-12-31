@@ -11,6 +11,26 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed partial class CollectionClientEndpointsTests
 {
+    [Fact]
+    public void CharacterEvidence_UsesOnlyMatchingProfileAndAssetProgress()
+    {
+        var show = SeedSpoilerShow();
+        using var connection = _database.CreateConnection();
+        var assets = connection.Query<Guid>("""
+            SELECT a.id FROM media_assets a JOIN editions e ON e.id=a.edition_id
+            WHERE e.work_id IN (@one, @two) ORDER BY a.id
+            """, new { one = show.Episode1, two = show.Episode2 }).ToArray();
+        Assert.Equal(2, assets.Length);
+        SetProgress(show.Episode2, 32.5);
+        var repository = new MediaEngine.Storage.CharacterMediaRepository(_database);
+        var profile = MediaEngine.Domain.Aggregates.Profile.SeedProfileId;
+        var rows = repository.Files(profile, assets, default);
+        Assert.Equal(new[] { 0d, 32.5 }, rows.Select(r => r.Progress).Order());
+        Assert.All(repository.Files(Guid.NewGuid(), assets, default), r => Assert.Equal(0, r.Progress));
+        connection.Execute("UPDATE user_states SET content_hash='changed' WHERE user_id=@profile", new { profile });
+        Assert.All(repository.Files(profile, assets, default), r => Assert.Equal(0, r.Progress));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

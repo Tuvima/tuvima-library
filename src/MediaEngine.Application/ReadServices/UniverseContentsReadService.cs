@@ -20,7 +20,8 @@ public sealed partial class UniverseContentsReadService(
     IEntityAssetRepository assets,
     IPluginLoreRepository pluginLore,
     IEntityRelationshipRepository relationships,
-    CharacterSpoilerService spoilers)
+    CharacterSpoilerService spoilers,
+    CharacterMediaReader media)
 {
     /// <summary>Tiles sent per rail; the section's count still tells the full number.</summary>
     public const int MaxTilesPerSection = 40;
@@ -64,10 +65,11 @@ public sealed partial class UniverseContentsReadService(
         var pictures = await LoadPicturesAsync(shown.Select(item => item.Entity.Id), ct).ConfigureAwait(false);
 
         var sections = new List<UniverseContentsSectionDto>();
-        foreach (var (key, label, kind) in SectionOrder)
+        var rails = SectionOrder.Append(("mentions", "Mentioned only", FictionalEntityType.Character));
+        foreach (var (key, label, kind) in rails)
         {
             var members = shown
-                .Where(item => item.Entity.EntitySubType == kind)
+                .Where(item => item.Entity.EntitySubType == kind && classified.ReferenceOnly.Contains(item.Entity.Id) == (key == "mentions"))
                 .OrderBy(item => item.NoPlotDetails)
                 .ThenBy(item => item.Entity.Label, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -165,7 +167,9 @@ public sealed partial class UniverseContentsReadService(
         int HiddenCount,
         ILookup<Guid, FictionalEntityWorkLink> VisibleLinks,
         IReadOnlyDictionary<Guid, FictionalEntityUserLinks> UserLinks,
-        CharacterSpoilerView View);
+        CharacterSpoilerView View,
+        ILookup<Guid, CharacterMediaReader.Evidence> Local,
+        HashSet<Guid> ReferenceOnly);
 
     /// <summary>
     /// Applies the one visibility rule to every thing of a Universe: hand-hidden things are skipped, Concepts need Fandom Lore
@@ -183,9 +187,16 @@ public sealed partial class UniverseContentsReadService(
         var visibleLinks = links.Where(link => visibleWorkQids.Contains(link.WorkQid)).ToLookup(link => link.FictionalEntityId);
         var userLinks = await entities.GetUserLinksAsync(allIds, ct).ConfigureAwait(false);
         var view = await spoilers.LoadAsync(profile, ct).ConfigureAwait(false);
+        var local = (profile is null
+            ? new List<CharacterMediaReader.Evidence>()
+            : await media.ReadAsync(universeQid, all, visibleWorkQids, view, profile.Id, ct).ConfigureAwait(false))
+            .Where(hit => view.Level == SpoilerLevel.Everything ||
+                !links.Any(l => l.FictionalEntityId == hit.Person && !string.IsNullOrEmpty(l.SpoilerForWorkQid)))
+            .ToLookup(hit => hit.Person);
         var showConcepts = (await pluginLore.GetApprovedSourcesAsync(universeQid, ct).ConfigureAwait(false)).Count > 0;
 
         var shown = new List<(FictionalEntity Entity, bool NoPlotDetails)>();
+        var referenceOnly = new HashSet<Guid>();
         var hiddenCount = 0;
         foreach (var entity in all)
         {
@@ -209,6 +220,16 @@ public sealed partial class UniverseContentsReadService(
             var own = view.VisibleAppearances(visibleLinks[entity.Id].ToList(), entity.EntitySubType == FictionalEntityType.Character).ToList();
             if (own.Count == 0)
             {
+                // A mention cannot unlock a character, a biography or a relationship.
+                if (local[entity.Id].Any(hit => hit.Appears))
+                {
+                    shown.Add((entity, view.Level != SpoilerLevel.Everything));
+                }
+                else if (view.Level == SpoilerLevel.Everything && local.Contains(entity.Id))
+                {
+                    referenceOnly.Add(entity.Id);
+                    shown.Add((entity, false));
+                }
                 continue;
             }
 
@@ -226,7 +247,7 @@ public sealed partial class UniverseContentsReadService(
             }
         }
 
-        return new Classified(shown, hiddenCount, visibleLinks, userLinks, view);
+        return new Classified(shown, hiddenCount, visibleLinks, userLinks, view, local, referenceOnly);
     }
 
     private static UniverseContentsTileDto ToTile(

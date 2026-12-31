@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 447 logger names
+# 448 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -244,6 +244,7 @@ Other	MediaEngine.Application.Plugins.PluginToolRuntime
 Other	MediaEngine.Application.Plugins.Service.PluginServiceHost
 Other	MediaEngine.Application.Plugins.Setup.PluginPageModelService
 Other	MediaEngine.Application.Plugins.Sources.PluginMetadataSourceFiles
+Other	MediaEngine.Application.ReadServices.CharacterMediaReader
 Other	MediaEngine.Application.ReadServices.CollectionBrowseReadService
 Other	MediaEngine.Application.ReadServices.CollectionCatalogReadService
 Other	MediaEngine.Application.ReadServices.CollectionLaneReadService

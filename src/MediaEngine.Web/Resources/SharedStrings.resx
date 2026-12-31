@@ -299,6 +299,9 @@
   <data name="UniverseThing_AlsoKnownAs" xml:space="preserve">
     <value>Also known as</value>
   </data>
+  <data name="UniverseThing_MentionedIn" xml:space="preserve">
+    <value>Mentioned in</value>
+  </data>
   <data name="UniverseThing_AppearsIn" xml:space="preserve">
     <value>Appears in</value>
   </data>

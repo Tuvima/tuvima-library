@@ -89,7 +89,7 @@ public sealed class EngineApiClientUniversePageTests
     {
         const string json = """
             { "id": "11111111-1111-1111-1111-111111111111", "universe_qid": "Q4242", "label": "House Test", "kind_key": "factions", "kind_label": "Faction",
-              "picture_url": "/stream/artwork/a?size=m", "appears_in": [], "related": [] }
+              "picture_url": "/stream/artwork/a?size=m", "appears_in": [], "mentioned_in": [{ "label": "A reference", "cover_url": "/cover/test" }], "related": [] }
             """;
         var found = ClientReplying(request =>
         {
@@ -101,6 +101,8 @@ public sealed class EngineApiClientUniversePageTests
 
         Assert.Equal(UniverseThingLoadStatus.Loaded, result.Status);
         Assert.Equal("http://localhost:61495/stream/artwork/a?size=m", result.Thing!.PictureUrl);
+        Assert.Equal("http://localhost:61495/cover/test", Assert.Single(result.Thing.MentionedIn).CoverUrl);
+        Assert.Empty(result.Thing.AppearsIn);
         var missing = ClientReplying(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
         Assert.Equal(UniverseThingLoadStatus.NotFound, (await missing.GetUniverseThingAsync("Q4242", Guid.NewGuid())).Status);
         var broken = ClientReplying(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
