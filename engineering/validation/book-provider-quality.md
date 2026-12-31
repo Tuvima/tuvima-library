@@ -130,6 +130,27 @@ Count distinct item identifiers per relationship on the work. Reverse statements
 
 For an accessible, matched copy outside Vault, check the unrestricted Lens view for the title's labeled characters, settings and subjects. Confirm that these facts have no placement, create no encounter or recap event and stay out of protected views. A work identity change, review flag or edition-only match must suppress uncertain context. The checks in PrivateWorldTests and FictionalEntityWorkerTests use local fixtures and require no live service.
 
+### Additional Lens context
+
+For a profile allowing all spoilers, also check the title's explicit period, genre, fictional universe, franchise, series, source work and derivative works. Use the direction recorded on the title. A derivative work does not prove a scene alignment. A series name without its matching Wikidata identifier and label is insufficient. Review flags, conflicts and mixed providers must suppress scalar pairs.
+
+On the ten published fixtures, the title query returned 78 direct references across the sample, up from 41 before adding those relationships. Count a link once, excluding the inverse. Norwegian Wood gained a derivative work and genres. Beloved gained genres. Neither title had evidence of characters or settings on the work. Both correctly remained ReadyWithoutUniverse. Check this separately from successful ingestion and from spoiler-safe encounters.
+
+## Verifying ebook page counts
+
+Run `node tools/verify-ebook-pages.mjs <completed-run> [provider-answers-folder]` on the published sample. For a replay, pass the recording used by that replay. The tool reads the local Wikidata responses offline and reports only fixture identifiers, publisher page counts and comparison outcomes. It neither adds a provider nor changes a file or the catalog.
+
+Check the ebook ISBN in each [publisher listing](../../tools/published-editions.json) before accepting an updated reference. Other formats on the same page can have different lengths. Compare the edition's work (P629), ISBNs (P212 and P957), distribution format (P437) and unqualified page count (P1104). A work-level number cannot verify an unidentified edition.
+
+| Result | Evidence from the published ebook sample |
+| --- | --- |
+| Agrees | Foundation (320), The Martian (400) and Project Hail Mary (496) |
+| Check format | [I, Robot](https://www.wikidata.org/wiki/Q137531283) carries the ebook ISBN but specifies [paperback](https://www.wikidata.org/wiki/Q193934). Withhold the count. |
+| Conflict | [Beloved](https://www.wikidata.org/wiki/Q139898705) specifies [ebook](https://www.wikidata.org/wiki/Q128093) and 291 pages. The [publisher](https://www.penguinrandomhouse.com/books/117647/beloved-pulitzer-prize-winner-by-toni-morrison/9780307388629/) gives 352 for that ISBN. Leave the count unresolved. |
+| No reference | Five verified ebook ISBNs lack an independently labeled Wikidata edition. Keep those publisher counts as test references only. |
+
+Agreement concerns the published edition. An EPUB's displayed page count still depends on layout. Preserve measured pagination, progress and device locations.
+
 ## Provider review
 
 Apply DEC-497 separately to access, cost, attribution, caching, editing, redistribution, device copies and hosted use. This is an engineering eligibility screen. It grants no access, confirms no commercial license and changes no provider settings. A key held by an individual cannot establish project permission. The comparison above measures the existing chain. No live Hardcover, Google Books, Kobo or Audnexus comparison was authorized, so their field scores remain **unmeasured**.

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cases, checkedRun, published, regressions, score } from '../../tools/edition-quality.mjs';
 import { fieldReport, reviewChanges } from '../../tools/book-provider-quality.mjs';
+import { checkPages, pageReport } from '../../tools/verify-ebook-pages.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,6 +33,44 @@ function baseline(samples = cases) {
     view_items: [], unattached_review: [],
   };
 }
+
+test('page verification checks the edition, parent work, ISBN and ebook format independently of length', () => {
+  const book = published.find(b => b.edition);
+  const claim = value => ({ rank: 'normal', mainsnak: { snaktype: 'value', datavalue: { value } } });
+  const count = pages => claim({ unit: '1', amount: '+' + pages });
+  const entity = (extra = {}) => ({ id: book.edition, claims: {
+    P212: [claim(book.isbn)], P629: [claim({ id: book.work })], P437: [claim({ id: 'Q128093' })],
+    P1104: [count(book.publisherPages)], ...extra,
+  } });
+  const check = extra => checkPages(book, entity(extra));
+  assert.equal(check({}), 'agrees');
+  assert.equal(checkPages(book, { ...entity(), id: book.work }), 'no-record');
+  assert.equal(check({ P629: [claim({ id: 'Q1' })] }), 'check-work');
+  assert.equal(check({ P212: [claim(book.isbn),claim('9780000000002')] }), 'check-isbn');
+  assert.equal(check({ P957: [claim('0-553-90034-0')] }), 'check-isbn');
+  assert.equal(check({ P437: [claim({ id: 'Q193934' })] }), 'check-format');
+  assert.equal(check({ P437: [] }), 'check-format');
+  assert.equal(check({ P1104: [] }), 'absent');
+  assert.equal(check({ P1104: [count(1)] }), 'conflict');
+  assert.equal(check({ P1104: [count(1),count(book.publisherPages)] }), 'check-count');
+  assert.equal(check({ P1104: [count(0)] }), 'check-count');
+  assert.equal(check({ P1104: [{...count(1), qualifiers: { P518: [] }}] }), 'check-count');
+  assert.equal(check({ P1104: [{...count(1), rank: 'deprecated'},count(book.publisherPages)] }), 'agrees');
+  const record = baseline(published);
+  for (const [i, item] of record.items.entries()) {
+    item.edition.qid = published[i].edition;
+    record.timings.start_to_ready_seconds[item.path] = 1;
+  }
+  const run = { record, settled: true };
+  const rows = pageReport(run, [entity(),entity({ P1104: [count(1)] })]);
+  assert.equal(rows.find(r => r.id === book.id).status, 'inconsistent-records');
+  assert.equal(rows.filter(r => r.status === 'no-reference').length, 5);
+  assert.equal(rows.filter(r => r.status === 'no-record').length, 4);
+  const unlabelled = published.findIndex(b => !b.edition);
+  record.items[unlabelled].edition.qid = 'Q999';
+  assert.equal(pageReport(run, [entity()])[unlabelled].status, 'check-edition');
+  assert.throws(() => pageReport({record, settled: false}, []));
+});
 
 test('a settled report with changed input cannot qualify as a comparison', t => {
   const folder = mkdtempSync(join(tmpdir(), 'edition-report-'));
@@ -98,6 +137,9 @@ test('published inventory checks ebook numbers and distinct work and edition evi
   delete row.values.asset.scalars.edition_qid;
   row.values.work.scalars.page_count = { value: '496' };
   assert.equal(score(input, true).fieldCounts.publisherPages.agrees, 1);
+  row.edition.qid = undefined;
+  assert.equal(score(input, true).fieldCounts.publisherPages.uncertain, 1);
+  row.edition.qid = hail.edition;
   row.values.work.scalars.page_count.needs_review = true;
   assert.equal(score(input, true).fieldCounts.publisherPages.uncertain, 1);
   row.values.work.scalars.page_count = { value: '400' };

@@ -115,7 +115,15 @@ internal sealed partial class PrivateWorldService
             {
                 "characters" => ("Character", "Character", "Character in", "individual"),
                 "narrative_location" => ("Setting", "Set in", "Setting of", "place"),
-                _ => ("Subject", "Subject", "Subject of", "topic"),
+                "set_in_period" => ("Period", "Set during", "Period of", "period"),
+                "main_subject" => ("Subject", "Subject", "Subject of", "topic"),
+                "fictional_universe" => ("Universe", "Set in universe", "Universe of", "world"),
+                "franchise" => ("Franchise", "Part of franchise", "Includes", "franchise"),
+                "series" => ("Series", "Part of series", "Includes", "series"),
+                "based_on" => ("BasedOn", "Based on", "Source for", "work"),
+                "derivative_work" => ("DerivativeWork", "Has derivative work", "Derived from", "work"),
+                "genre" => ("Genre", "Genre", "Genre of", "topic"),
+                _ => throw new InvalidOperationException("Unsupported title reference."),
             };
             var id = MediaEngine.Domain.Services.Hashing.DeterministicGuid($"lens-title:{file.Work:N}:{item.Field}:{item.Item}");
             var entry = MediaEngine.Domain.Services.Hashing.DeterministicGuid($"lens-item:{file.Work:N}:{item.Item}");
