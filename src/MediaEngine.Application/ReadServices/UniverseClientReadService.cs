@@ -482,7 +482,32 @@ public sealed partial class UniverseClientReadService(
     {
         var split = SeriesShelfSplit.Split(rows, manifestByWork, seriesQid, seriesPairs);
         var run = new List<DisplayCardDto>(cards.BuildTvShowCards(split.TvRows));
-        run.AddRange(split.Run.Select(row => cards.FromWork(row, "collection", null)));
+        // Only pair formats from this authorised, visible run. Ambiguous editions stay separate.
+        var audio = split.Run.Where(row => DisplayMediaRules.NormalizeDisplayKind(row.MediaType) == "Audiobook"
+                && !string.IsNullOrWhiteSpace(row.IdentityQid))
+            .ToLookup(row => row.IdentityQid, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in split.Run)
+        {
+            var card = cards.FromWork(row, "collection", null);
+            if (card.MediaType == "Book")
+            {
+                manifestByWork.TryGetValue(row.WorkId, out var placement);
+                var position = placement?.ParsedOrdinal?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ?? SeriesShelfSplit.OwnPosition(row, seriesQid, seriesPairs);
+                if (!string.IsNullOrWhiteSpace(position))
+                {
+                    card = card with { Badges = [.. card.Badges, new("series-position", position)] };
+                }
+
+                if (row.IdentityQid is { Length: > 0 } qid && audio[qid].Count() == 1
+                    && audio[qid].First() is { } edition && string.Equals(edition.Title, row.Title, StringComparison.OrdinalIgnoreCase))
+                {
+                    card = card with { Actions = [.. card.Actions, new("audio-edition", "Audiobook", edition.WorkId)] };
+                }
+            }
+
+            run.Add(card);
+        }
         var also = split.Also.Select(row => cards.FromWork(row, "collection", null)).ToList();
         return new ShelfCards(run, also, split.Kinds);
     }

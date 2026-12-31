@@ -1,43 +1,61 @@
 @namespace MediaEngine.Web.Components.Universe
 @using MediaEngine.Contracts.Display
+@using MediaEngine.Web.Services.Navigation
 @using MediaEngine.Contracts.Universe
 @using MediaEngine.Web.Components.Shared
 @using MediaEngine.Web.Models.ViewDTOs
 @inject IStringLocalizer<SharedStrings> L
 
 @* The top of the Universe page: its name, a stack of covers from its first Series, and one line of totals. *@
-<header class="universe-hero">
+<header class="universe-hero" data-compact="@(Compact ? "true" : null)" data-books="@(Series is null ? null : "true")" data-orbit="@(UseOrbit ? "true" : null)">
     @if (!string.IsNullOrWhiteSpace(BackgroundUrl))
     {
         <img class="universe-hero__backdrop" src="@MediaTileArtworkUrl.ForDrawnSize(BackgroundUrl, 960)" srcset="@MediaTileArtworkUrl.SrcSetByLongSide(BackgroundUrl)" sizes="100vw" alt="" aria-hidden="true" />
     }
-    else if (StackItems.FirstOrDefault()?.ImageUrl is { Length: > 0 } artwork)
+    else if (!UseOrbit && StackItems.FirstOrDefault()?.ImageUrl is { Length: > 0 } artwork)
     {
         <img class="universe-hero__backdrop universe-hero__wash" src="@MediaTileArtworkUrl.ForDrawnSize(artwork, 512)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(artwork, 512)" alt="" aria-hidden="true" />
     }
-    <div class="universe-hero__art">
-        @if (!string.IsNullOrWhiteSpace(CoverUrl))
-        {
-            <img class="universe-hero__cover" src="@MediaTileArtworkUrl.ForDrawnSize(CoverUrl, 256)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(CoverUrl, 256)" alt="" />
-        }
-        else
-        {
-            <TuvimaArtworkStack Items="@StackItems"
-                                Seed="@Detail.Qid"
-                                Variant="ArtworkStackVariant.Card"
-                                MaxVisible="4"
-                                PreserveOrder="true"
-                                IsDecorative="true" />
-        }
-    </div>
+    @if (!UseOrbit)
+    {
+        <div class="universe-hero__art">
+            @if (!string.IsNullOrWhiteSpace(CoverUrl))
+            {
+                <img class="universe-hero__cover" src="@MediaTileArtworkUrl.ForDrawnSize(CoverUrl, 256)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(CoverUrl, 256)" alt="" />
+            }
+            else
+            {
+                <TuvimaArtworkStack Items="@StackItems"
+                                    Seed="@Detail.Qid"
+                                    Variant="ArtworkStackVariant.Card"
+                                    MaxVisible="4"
+                                    PreserveOrder="true"
+                                    IsDecorative="true" />
+            }
+        </div>
+    }
     <div class="universe-hero__copy">
         <strong class="universe-hero__kicker">@L["Scene_Explorer"]</strong>
+        @if (Series?.Author is { Length: > 0 } author)
+        {
+            <strong class="universe-hero__author">@author</strong>
+        }
         <h1 class="universe-hero__title">@(Name ?? Detail.Name)</h1>
         @if (!string.IsNullOrWhiteSpace(Description ?? Detail.Description))
         {
             <p class="universe-hero__description">@(Description ?? Detail.Description)</p>
         }
-        <p class="universe-hero__totals">@UniversePageText.TotalsLine(Detail)</p>
+        <p class="universe-hero__totals">@Totals</p>
+        @if (Series is { } series)
+        {
+            <div class="universe-hero__links">
+                <a href="@MediaNavigation.ForMedia(series.First.MediaType, series.First.WorkId!.Value)">@series.First.Title</a>
+                @if (Places > 0)
+                {
+                    <AppButton Label="@L["Explorer_ExploreMap"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="OnMap" />
+                }
+            </div>
+        }
         @if (EnrichmentRunning)
         {
             <p class="universe-hero__working" role="status">
@@ -60,6 +78,23 @@
 </header>
 
 @code {
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public UniverseBookSeries? Series { get; set; }
+    [Parameter] public int Characters { get; set; }
+    [Parameter] public int Places { get; set; }
+    [Parameter] public EventCallback OnMap { get; set; }
+
+    private bool UseOrbit => Series?.Orbit == true && string.IsNullOrWhiteSpace(CoverUrl) && string.IsNullOrWhiteSpace(BackgroundUrl);
+
+    private string Totals => Series is null ? UniversePageText.TotalsLine(Detail)
+        : string.Join(" · ", new[]
+        {
+            (Series.Books, "Explorer_Ebook", "Explorer_Ebooks"),
+            (Series.Audio, "Explorer_Audiobook", "Explorer_Audiobooks"),
+            (Characters, "Explorer_Character", "Explorer_Characters"),
+            (Places, "Explorer_Place", "Explorer_Places"),
+        }.Where(x => x.Item1 > 0).Select(x => L[x.Item1 == 1 ? x.Item2 : x.Item3, x.Item1].Value));
+
     [Parameter, EditorRequired] public UniverseClientDetailDto Detail { get; set; } = default!;
 
     /// <summary>True only for an administrator who may edit this Universe; the page decides.</summary>

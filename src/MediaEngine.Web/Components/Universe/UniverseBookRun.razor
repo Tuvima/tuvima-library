@@ -1,0 +1,40 @@
+@namespace MediaEngine.Web.Components.Universe
+@using MediaEngine.Web.Services.MediaTiles
+@using MediaEngine.Web.Services.Navigation
+@using MediaEngine.Web.Components.MediaTiles
+@inject IStringLocalizer<SharedStrings> L
+
+@foreach (var group in Series.Groups)
+{
+    <section class="book-run" aria-label="@L[group.Label]">
+        <header>
+            <h2>@L[group.Label]</h2>
+            <span>@L[group.Items.Count == 1 ? "Explorer_Title" : "Explorer_Titles", group.Items.Count]</span>
+        </header>
+        <MediaShelfScroller Class="book-run-track" ItemCount="@group.Items.Count" AriaLabel="@L[group.Label].Value">
+            @foreach (var item in group.Items)
+            {
+                var card = item.Card;
+                var route = MediaNavigation.ForMedia(card.MediaType, card.WorkId!.Value);
+                <div class="book-run__entry" data-shelf-entry @key="card.Id">
+                    <MediaTile Item="@MediaTileComposerService.FromDisplayCard(card)" />
+                    <a href="@route" class="book-run__title" data-overflow-tooltip>@card.Title</a>
+                    <div class="book-run__formats">
+                        @if (item.Number is { } number)
+                        {
+                            <span>@L["Explorer_Book", number]</span>
+                        }
+                        @if (item.AudioId is { } audio)
+                        {
+                            <a href="@MediaNavigation.ForMedia("Audiobook", audio)" aria-label="@L["Explorer_AudioOf", card.Title]">@L["Explorer_Audio"]</a>
+                        }
+                    </div>
+                </div>
+            }
+        </MediaShelfScroller>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public UniverseBookSeries Series { get; set; } = default!;
+}

@@ -20099,4 +20099,22 @@
   <data name="Words_Matches" xml:space="preserve"><value>Matching terms in this selection · {0}</value></data>
   <data name="Player_SpeedShort" xml:space="preserve"><value>Speed</value></data>
   <data name="Player_SleepShort" xml:space="preserve"><value>Sleep</value></data>
+  <data name="Explorer_Books" xml:space="preserve"><value>Books</value></data>
+  <data name="Explorer_Main" xml:space="preserve"><value>The main series</value></data>
+  <data name="Explorer_More" xml:space="preserve"><value>Also in the series</value></data>
+  <data name="Explorer_Recordings" xml:space="preserve"><value>Audiobooks</value></data>
+  <data name="Explorer_Title" xml:space="preserve"><value>{0} title</value></data>
+  <data name="Explorer_Titles" xml:space="preserve"><value>{0} titles</value></data>
+  <data name="Explorer_Book" xml:space="preserve"><value>Book {0}</value></data>
+  <data name="Explorer_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Explorer_AudioOf" xml:space="preserve"><value>Audiobook of {0}</value></data>
+  <data name="Explorer_ExploreMap" xml:space="preserve"><value>Explore map</value></data>
+  <data name="Explorer_Ebook" xml:space="preserve"><value>{0} ebook</value></data>
+  <data name="Explorer_Ebooks" xml:space="preserve"><value>{0} ebooks</value></data>
+  <data name="Explorer_Audiobook" xml:space="preserve"><value>{0} audiobook</value></data>
+  <data name="Explorer_Audiobooks" xml:space="preserve"><value>{0} audiobooks</value></data>
+  <data name="Explorer_Character" xml:space="preserve"><value>{0} character</value></data>
+  <data name="Explorer_Characters" xml:space="preserve"><value>{0} characters</value></data>
+  <data name="Explorer_Place" xml:space="preserve"><value>{0} place</value></data>
+  <data name="Explorer_Places" xml:space="preserve"><value>{0} places</value></data>
 </root>

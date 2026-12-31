@@ -61,7 +61,15 @@
         default:
             if (_state.Page is { } overview)
             {
-                <UniverseHero Detail="@overview.Detail"
+                var places = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "places" && x.Tiles.Any(t => !t.NoPlotDetails));
+                var characters = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "characters" && x.Tiles.Count > 0);
+                var series = UniverseBookSeries.From(overview);
+                <UniverseHero Series="@series"
+                              Compact='@(series != null && _tab != "overview")'
+                              Characters="@(characters?.Tiles.Count ?? 0)"
+                              Places="@(places?.Tiles.Count(t => !t.NoPlotDetails) ?? 0)"
+                              OnMap='@(() => _tab = "map")'
+                              Detail="@overview.Detail"
                               Name="@overview.Detail.Name"
                               Description="@overview.Detail.Description"
                               CoverUrl="@overview.Detail.CoverUrl"
@@ -72,21 +80,19 @@
                               OnEdit="EditUniverseAsync"
                               EnrichmentRunning="@(overview.Enrichment.State == UniverseEnrichmentStateDto.Running)" />
 
-                var places = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "places" && x.Tiles.Any(t => !t.NoPlotDetails));
-                var characters = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "characters" && x.Tiles.Count > 0);
                 <nav class="universe-page__tabs" aria-label="@L["Scene_Explorer"]">
-                    @Tab("overview", L["Common_Overview"].Value)
+                    @Tab("overview", L[series is null ? "Common_Overview" : "Explorer_Books"].Value)
                     @if (characters != null) { @Tab("characters", characters.Label) }
                     @Tab("connections", L["Scene_Connections"].Value)
                     @if (places != null) { @Tab("map", L["Scene_Map"].Value) }
                 </nav>
                 if (_tab == "map" && places != null)
                 {
-                    <UniversePlaceMap Places="places" Qid="@CurrentQid" @key="places" />
+                    <UniversePlaceMap Orbit="@(series?.Orbit == true)" Places="places" Qid="@CurrentQid" @key="places" />
                 }
                 else if (_tab == "characters" && characters != null)
                 {
-                    <UniverseContents Contents="@(new UniverseContentsDto { Sections = [characters] })" UniverseQid="@CurrentQid" CanEdit="@CanShowEdit" />
+                    <UniverseContents Contents="@(new UniverseContentsDto { Sections = [characters] })" UniverseQid="@CurrentQid" CanEdit="@CanShowEdit" Directory="@(series != null)" />
                 }
                 else if (_tab == "connections")
                 {
@@ -95,11 +101,18 @@
                 else
                 {
                 <div class="universe-page__series">
-                    @foreach (var shelf in overview.Detail.Shelves)
+                    @if (series is not null)
                     {
-                        <UniverseSeriesShelf Shelf="@shelf"
-                                             Missing="@overview.Missing.FirstOrDefault(entry => entry.CollectionId == shelf.CollectionId)"
-                                             @key="shelf.CollectionId" />
+                        <UniverseBookRun Series="@series" />
+                    }
+                    else
+                    {
+                        @foreach (var shelf in overview.Detail.Shelves)
+                        {
+                            <UniverseSeriesShelf Shelf="@shelf"
+                                                 Missing="@overview.Missing.FirstOrDefault(entry => entry.CollectionId == shelf.CollectionId)"
+                                                 @key="shelf.CollectionId" />
+                        }
                     }
                 </div>
 
@@ -123,7 +136,7 @@
     private string _tab = "overview";
 
     private RenderFragment Tab(string key, string label) => @<div class="universe-page__tab" data-selected="@(_tab == key ? "true" : null)">
-        <AppButton Label="@label" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => _tab = key)" />
+        <AppButton Label="@label" ButtonStyle="AppButtonStyle.Text" aria-pressed="@(_tab == key ? "true" : "false")" OnClick="@(() => _tab = key)" />
     </div>;
 
     [Parameter] public string Qid { get; set; } = string.Empty;

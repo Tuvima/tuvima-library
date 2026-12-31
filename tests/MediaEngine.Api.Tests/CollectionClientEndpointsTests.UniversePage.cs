@@ -25,6 +25,26 @@ public sealed partial class CollectionClientEndpointsTests
 
     private int _projectionLoads;
 
+    [Theory]
+    [InlineData("One", true)]
+    [InlineData("Two", false)]
+    public async Task Universe_AudioEditionRequiresMatchingIdentityAndTitle(string audioTitle, bool linked)
+    {
+        SeedUniverse("Q7009", "Reader", [("Books", "One"), ("Audiobooks", audioTitle)], oneSeries: true);
+        using (var connection = _database.CreateConnection())
+        {
+            connection.Execute("""
+                UPDATE works SET wikidata_qid = 'Q7010'
+                WHERE collection_id IN (SELECT id FROM collections WHERE parent_collection_id IN
+                    (SELECT id FROM collections WHERE wikidata_qid = 'Q7009'));
+                """);
+        }
+
+        await using var app = await StartAsync(mapGraphActions: true);
+        var page = await GetJsonAsync(app, $"{GraphActions}/universe/Q7009/overview");
+        Assert.Equal(linked, page.ToJsonString().Contains("audio-edition", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Overview_UsesTheSameShelfOrderAndCountsAsTheHelperAppRead()
     {

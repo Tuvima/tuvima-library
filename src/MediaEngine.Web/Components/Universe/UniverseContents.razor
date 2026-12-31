@@ -14,7 +14,7 @@
 else
 {
     var contents = Contents;
-    <div class="universe-contents">
+    <div class="universe-contents" data-directory="@(Directory ? "true" : null)">
         @if (Gathering)
         {
             <p class="universe-contents__note" data-contents-gathering>@L["UniverseContents_Gathering"]</p>
@@ -52,7 +52,7 @@ else
                                     }
                                     else
                                     {
-                                        <span class="universe-contents__initial">@Initial(tile.Label)</span>
+                                        <span class="universe-contents__initial">@(Directory ? string.Concat(tile.Label.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(Initial)) : Initial(tile.Label))</span>
                                     }
                                 </span>
                                 <span class="universe-contents__name">@tile.Label</span>
@@ -124,6 +124,8 @@ else
 }
 
 @code {
+    [Parameter] public bool Directory { get; set; }
+
     private string? _order;
 
     [Parameter] public UniverseContentsDto? Contents { get; set; }

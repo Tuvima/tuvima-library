@@ -29,3 +29,16 @@
 .universe-page__tabs { display: flex; overflow-x: auto; gap: clamp(.25rem, 2vw, 2rem); border-bottom: 1px solid var(--tl-border-subtle); }
 .universe-page__tab { flex: none; border-bottom: 2px solid transparent; }
 .universe-page__tab[data-selected] { border-color: var(--tl-text-primary); }
+
+.universe-page:has([data-books]) {
+    --universe-gutter: clamp(18px, 5vw, 96px);
+    padding-inline: var(--universe-gutter);
+    padding-top: 0;
+    margin-top: -24px;
+    gap: 1.2rem;
+}
+.universe-page:has([data-books]) .universe-page__tabs { margin-top: -1.2rem; }
+.universe-page:has([data-books]) .universe-page__series { gap: 1.65rem; }
+@media (max-width: 600px) {
+    .universe-page:has([data-books]) .universe-page__tabs { gap: 0; justify-content: space-between; margin-inline: -.75rem; }
+}

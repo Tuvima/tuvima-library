@@ -156,6 +156,7 @@
     --tl-font-weight-bold: 700;
     /* The type scale's jobs (look-pass v3.1 D8): a part names a job, never a number. Written as literals so a test can assert them. */
     --tl-type-hero-size: 32px;
+    --tl-type-universe-title-size: clamp(36px, 4.65vw, 72px);
     --tl-type-hero-weight: 700;
     --tl-type-page-title-size: 24px;
     --tl-type-page-title-weight: 700;
