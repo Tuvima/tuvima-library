@@ -51,9 +51,11 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading, bool automatic)
     {
         Services.AddScoped<ReadingSyncTransfer>();
         var profile = Guid.NewGuid();
@@ -64,7 +66,7 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         var scene = new VersionSide("screen", "At sea · The crossing", AtMs: 10000, Text: "The crew watched a boat appear in the harbour.");
         var passage = new EditionPosition(PlacementKind.Passage, 0, 8, 1, 53);
         var match = new VersionComparison(reading ? text : scene, reading ? scene : text,
-            Passage: passage, BookAsset: book, ScreenAsset: screen, ScreenWork: work);
+            Passage: passage, BookAsset: book, ScreenAsset: screen, ScreenWork: work, Automatic: automatic);
         var reads = 0;
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
             stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), args =>
@@ -85,6 +87,12 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         Assert.Contains("ship appear", view.Markup);
         Assert.Contains("boat", view.Markup);
         Assert.Contains("Wording changes", view.Markup);
+        Assert.Contains(automatic ? "Matched automatically" : "scenes you kept", view.Markup);
+        if (automatic && reading)
+        {
+            Assert.Contains("Matched scene", view.Markup);
+            Assert.DoesNotContain("Reviewed scene", view.Markup);
+        }
         Assert.Null(transfer.TakeAdaptation(profile, target));
         view.Find("[data-lens-adaptation]").Click();
         Assert.Equal(2, reads);

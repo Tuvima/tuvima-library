@@ -11,7 +11,7 @@ namespace MediaEngine.Storage.Playback;
 public sealed record AdaptationSource(Guid Screen, Guid Book, Guid? Track, string ScreenPath,
     string BookPath, string Revision, bool Speech, bool LocalAi = false);
 
-public sealed class AdaptationRepository(IDatabaseConnection database)
+public sealed partial class AdaptationRepository(IDatabaseConnection database)
 {
     private sealed class BookRow
     {

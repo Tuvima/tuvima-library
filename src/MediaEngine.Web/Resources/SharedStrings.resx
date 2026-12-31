@@ -20066,6 +20066,8 @@
   <data name="Versions_Read" xml:space="preserve"><value>Read from this passage</value></data>
   <data name="Versions_Watch" xml:space="preserve"><value>Watch from this scene</value></data>
   <data name="Versions_Reordered" xml:space="preserve"><value>This scene and another scene you reviewed appear in the opposite order in the book.</value></data>
+  <data name="Versions_MatchedScene" xml:space="preserve"><value>Matched scene</value></data>
+  <data name="Versions_Automatic" xml:space="preserve"><value>Matched automatically by unique dialogue in the book and captions. You can correct or reject this match in Scene matches. Preview leaves both saved positions unchanged.</value></data>
   <data name="Versions_Changes" xml:space="preserve"><value>Wording changes</value></data>
   <data name="Versions_CutChanges" xml:space="preserve"><value>Caption changes between cuts</value></data>
   <data name="Versions_Between" xml:space="preserve"><value>Between “{0}” and “{1}”</value></data>

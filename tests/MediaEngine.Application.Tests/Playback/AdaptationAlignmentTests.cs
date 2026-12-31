@@ -10,6 +10,21 @@ namespace MediaEngine.Application.Tests;
 public sealed class AdaptationAlignmentTests
 {
     [Fact]
+    public void AutomaticQuotesRequireDistinctiveContinuousDialogueUniqueInBothFiles()
+    {
+        const string line = "The crew watched a ship appear in the harbour.";
+        var book = new AdaptationAlignmentService.DialogueBook([line]);
+        var cue = new SubtitleLine(0, 10000, 12000, line);
+        Assert.Single(book.Quotes([cue], null, null, 12000, default));
+        Assert.Empty(book.Quotes([cue, cue with { StartMs = 70000, EndMs = 72000 }], null, null, 12000, default));
+        Assert.Empty(new AdaptationAlignmentService.DialogueBook([line, line]).Quotes([cue], 0, 1, 0, default));
+        Assert.Empty(book.Quotes([cue with { Text = "The crew watched a ship" },
+            new(1, 18000, 19000, "appear in the harbour.")], 0, 1, 0, default));
+        Assert.Empty(book.Quotes([cue with { Text = "The crew watched a ship appear in the" }], 0, 1, 0, default));
+        Assert.Empty(book.Quotes([cue], 1, 1, 0, default));
+    }
+
+    [Fact]
     public void LocalEventHintsRequireSharedEvidenceAndRejectInventedParticipants()
     {
         const string screen = "[wheels squeal] Nora wants to protect the harbour";

@@ -87,7 +87,7 @@ public sealed class LocalAdaptationSpeech(
 }
 
 /// <summary>Caller verifies both assets before every operation. Only position results are persisted.</summary>
-public sealed class AdaptationAlignmentService(
+public sealed partial class AdaptationAlignmentService(
     AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech, IAiEngineRoom room)
 {
     // Separate from long speech jobs. The caller cannot supply a file, time, duration or encoder arguments.
