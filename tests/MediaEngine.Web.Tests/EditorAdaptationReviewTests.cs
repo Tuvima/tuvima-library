@@ -77,6 +77,19 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
         Assert.Contains("00:02:04", cut.Markup);
         Assert.Contains("A storm", cut.Markup);
         Assert.True(cut.Find("video").HasAttribute("playsinline"));
+        Click("Mark passage as omitted");
+        Assert.Null(sent);
+        Assert.Contains("this entire passage", cut.Markup);
+        Click("Cancel");
+        if (assisted && phone)
+        {
+            Click("Mark passage as omitted");
+            Click("Confirm absence");
+            Assert.Equal(new AdaptationReview(profile, book, "revision", 0, AlignmentDecision.PassageOmitted,
+                3, UseLocalAi: true), sent);
+            Assert.Contains("Reload before trying again", cut.Markup);
+            return;
+        }
         Click("Play scene");
         Assert.Contains("Could not prepare", cut.Markup);
         Assert.Null(sent);

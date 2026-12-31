@@ -32,6 +32,26 @@ public sealed partial class StoryMomentReader
             CultureInfo.InvariantCulture, out var at) && double.IsFinite(at) && at * 1000 >= endMs;
     }
 
+    // Overlapping windows, repeated spans and unreviewed proposals cannot establish order.
+    internal static bool OutOfOrder(AdaptationCandidate[] candidates, EditionPosition passage, long start)
+    {
+        var kept = candidates.Where(x => x.Decision == AlignmentDecision.Keep &&
+            x.Book.Kind == PlacementKind.Passage && x.Book.IsValid() &&
+            x.Screen.Kind == PlacementKind.Time && x.Screen.End != null && x.Screen.IsValid()).ToArray();
+        var unique = kept.GroupBy(x => x.Book).Where(g => g.Count() == 1).Select(g => g.First()).ToArray();
+        var current = unique.FirstOrDefault(x => x.Book == passage && x.Screen.Start == start);
+        if (current == null)
+        {
+            return false;
+        }
+
+        static bool Earlier(EditionPosition x, EditionPosition y) =>
+            x.SpineIndex < y.SpineIndex || x.SpineIndex == y.SpineIndex && x.End < y.Start;
+        return unique.Any(other =>
+            other.Screen.End <= current.Screen.Start && Earlier(passage, other.Book) ||
+            current.Screen.End <= other.Screen.Start && Earlier(other.Book, passage));
+    }
+
     public async Task<VersionComparison?> CompareAsync(Guid asset, StoryMomentRequest request,
         IReadOnlyList<DisplayWorkRow> allowed, bool canReview, ReadingSyncService sync, AdaptationAlignmentService alignment,
         IUserStateStore states, IUserPlaybackSettingsService settings, CancellationToken ct)
@@ -57,6 +77,14 @@ public sealed partial class StoryMomentReader
             return level == SpoilerLevel.Everything || Reached(await states.GetAsync(profile, id, ct), file.ContentHash, section, end);
         }
 
+        async Task<bool> Reordered(MediaEngine.Storage.Playback.AdaptationSource source, EditionPosition passage, long start)
+        {
+            // Even a direction can reveal a later event. Only compare the full sequences
+            // when both are complete or the profile permits unrestricted context.
+            return await Available(source.Book, null, null) && await Available(source.Screen, null, null) &&
+                adaptations.Read(source, profile) is { } review && OutOfOrder(review.Candidates, passage, start);
+        }
+
         var kind = MediaTypeClassifier.Classify(current.MediaType);
         if (!await _lookup.WaitAsync(0, ct))
         {
@@ -76,12 +104,30 @@ public sealed partial class StoryMomentReader
                 var screens = files.Values.Where(f => MediaTypeClassifier.Classify(f.MediaType) is MediaType.Movies or MediaType.TV)
                     .Select(f => f.AssetId).ToHashSet();
                 var kept = adaptations.KeptPassage(asset, profile, screens, spine, word, ct);
+                if (kept == null)
+                {
+                    var absent = adaptations.ConfirmedAbsence(asset, profile, screens, spine, word, ct);
+                    // There is no corresponding time to compare against. Protected profiles
+                    // must have completed the other version before learning what it lacks.
+                    if (absent is not { } omission || !await Available(asset, spine, null) ||
+                        !await Available(omission.Source.Screen, null, null) ||
+                        await AdaptationPreview.ReadAsync(omission.Source.BookPath, omission.Item.Book, null, null, ct) is not { } excerpt ||
+                        adaptations.ConfirmedAbsence(asset, profile, screens, spine, word, ct) != absent ||
+                        level != await settings.GetSpoilerLevelAsync(profile, ct))
+                    {
+                        return null;
+                    }
+
+                    return new(new("text", current.Title, spine + 1, Text: excerpt.Text),
+                        new("omitted", files[omission.Source.Screen].Title), Passage: omission.Item.Book, BookAsset: asset);
+                }
                 if (kept is not { } pair || pair.Screen.End is not long end ||
                     !await Available(asset, spine, null) || !await Available(pair.Source.Screen, null, end))
                 {
                     return null;
                 }
 
+                var reordered = await Reordered(pair.Source, pair.Book, pair.Screen.Start);
                 var captionText = await alignment.ReviewedCaptionAsync(pair.Source, profile, pair.Book, pair.Screen.Start, end, ct);
                 if (captionText == null ||
                     await AdaptationPreview.ReadAsync(pair.Source.BookPath, pair.Book, null, null, ct) is not { } passage ||
@@ -94,7 +140,7 @@ public sealed partial class StoryMomentReader
                 var screen = files[pair.Source.Screen];
                 return new(new("text", current.Title, spine + 1, Text: passage.Text),
                     new("screen", screen.Title, AtMs: pair.Screen.Start, Text: captionText),
-                    Passage: pair.Book, BookAsset: asset, ScreenAsset: screen.AssetId, ScreenWork: screen.WorkId);
+                    Passage: pair.Book, BookAsset: asset, ScreenAsset: screen.AssetId, ScreenWork: screen.WorkId, Reordered: reordered);
             }
 
             if (kind is MediaType.Books or MediaType.Audiobooks)
@@ -142,6 +188,21 @@ public sealed partial class StoryMomentReader
             var books = files.Values.Where(f => MediaTypeClassifier.Classify(f.MediaType) == MediaType.Books)
                 .Select(f => f.AssetId).ToHashSet();
             var found = adaptations.KeptScene(asset, profile, books, at, ct);
+            if (found == null)
+            {
+                var absent = adaptations.ConfirmedAbsence(asset, profile, books, null, at, ct);
+                if (absent is not { } addition || !await Available(addition.Source.Book, null, null) ||
+                    await alignment.ReviewedCaptionAsync(addition.Source, profile, addition.Item.Book,
+                        addition.Item.Screen.Start, at, ct, screenOnly: true) is not { } dialogue ||
+                    adaptations.ConfirmedAbsence(asset, profile, books, null, at, ct) != absent ||
+                    level != await settings.GetSpoilerLevelAsync(profile, ct))
+                {
+                    return null;
+                }
+
+                return new(new("screen", current.Title, AtMs: addition.Item.Screen.Start, Text: dialogue),
+                    new("screenOnly", files[addition.Source.Book].Title));
+            }
             if (found is not { } scene || scene.Book.SpineIndex is not int index ||
                 !await Available(scene.Source.Book, index, null))
             {
@@ -165,6 +226,19 @@ public sealed partial class StoryMomentReader
                          r.EditionId != current.EditionId && MediaTypeClassifier.Classify(r.MediaType) == kind).Take(8))
             {
                 var anchor = adaptations.SamePassage(cut.AssetId, profile, scene.Source.Book, scene.Book);
+                if (anchor == null)
+                {
+                    var absent = adaptations.ConfirmedAbsence(scene.Source.Book, profile, new HashSet<Guid> { cut.AssetId },
+                        index, scene.Book.Start, ct);
+                    if (absent is { } omitted && omitted.Item.Book == scene.Book && await Available(cut.AssetId, null, null) &&
+                        adaptations.ConfirmedAbsence(scene.Source.Book, profile, new HashSet<Guid> { cut.AssetId },
+                            index, scene.Book.Start, ct) == absent)
+                    {
+                        other = new("omitted", cut.Title);
+                        break;
+                    }
+                    continue;
+                }
                 if (anchor is not { } sibling || !await Available(cut.AssetId, null, sibling.Start + 45000))
                 {
                     continue;
@@ -180,6 +254,7 @@ public sealed partial class StoryMomentReader
                 other = new("cut", cut.Title, AtMs: sibling.Start, Text: caption);
                 break;
             }
+            var changedOrder = await Reordered(scene.Source, scene.Book, scene.Start);
             if (adaptations.KeptScene(asset, profile, books, at, ct) != found ||
                 level != await settings.GetSpoilerLevelAsync(profile, ct))
             {
@@ -188,7 +263,7 @@ public sealed partial class StoryMomentReader
 
             return new(new("screen", current.Title, AtMs: scene.Start, Text: line),
                 new("text", files[scene.Source.Book].Title, index + 1, Text: preview.Text), OtherCut: other,
-                Passage: scene.Book, BookAsset: scene.Source.Book, ScreenAsset: asset, ScreenWork: current.WorkId);
+                Passage: scene.Book, BookAsset: scene.Source.Book, ScreenAsset: asset, ScreenWork: current.WorkId, Reordered: changedOrder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException ||
             ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)

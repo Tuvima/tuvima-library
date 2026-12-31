@@ -1,0 +1,14 @@
+.wording {
+    display: grid;
+    gap: var(--tl-space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.wording div {
+    border-inline-start: 3px solid rgba(var(--tl-accent-primary-rgb), .7);
+    padding-inline-start: .8rem;
+}
+
+.wording p { margin: .25rem 0; }
+.wording b { margin-inline-end: .5rem; }

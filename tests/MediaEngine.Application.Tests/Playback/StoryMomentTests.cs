@@ -13,6 +13,19 @@ namespace MediaEngine.Application.Tests;
 public sealed class StoryMomentTests
 {
     [Fact]
+    public void ReorderingRequiresDistinctNonoverlappingKeptSpans()
+    {
+        var first = new AdaptationCandidate(0, new(PlacementKind.Time, 0, 1000),
+            new(PlacementKind.Passage, 100, 120, 0, 5), AlignmentEvidence.Phrase, 8, 7, .5, AlignmentDecision.Keep);
+        var second = first with { Index = 1, Screen = new(PlacementKind.Time, 2000, 3000), Book = new(PlacementKind.Passage, 0, 20, 0, 8) };
+        Assert.True(StoryMomentReader.OutOfOrder([first, second], first.Book, 0));
+        Assert.True(StoryMomentReader.OutOfOrder([first, second], second.Book, 2000));
+        Assert.False(StoryMomentReader.OutOfOrder([first, second with { Decision = AlignmentDecision.Pending }], first.Book, 0));
+        Assert.False(StoryMomentReader.OutOfOrder([first, second with { Book = second.Book with { End = 110 } }], first.Book, 0));
+        Assert.False(StoryMomentReader.OutOfOrder([first, second, second], first.Book, 0));
+    }
+
+    [Fact]
     public void ComparisonRequiresExactSentenceAndIndependentProgressForItsEdition()
     {
         const string words = "Seven short words in this particular sentence";
@@ -169,6 +182,33 @@ public sealed class StoryMomentTests
             var forward = await Compare(film.AssetId, fromScreen);
             Assert.Equal(reverse.First, forward!.Second);
             Assert.Equal(reverse.Second, forward.First);
+            Task<bool> Decide(AlignmentDecision decision, int version) => repo.ReviewAsync(film.AssetId,
+                new(profile, book.AssetId, reviewed.Revision, 0, decision, version), default);
+            Assert.True(await Decide(AlignmentDecision.Reject, 1));
+            Assert.Null(await Compare(book.AssetId, fromBook));
+            Assert.Null(await Compare(film.AssetId, fromScreen));
+            Assert.True(await Decide(AlignmentDecision.PassageOmitted, 2));
+            Assert.Null(await Compare(film.AssetId, fromScreen));
+            var omitted = await Compare(book.AssetId, fromBook);
+            Assert.Equal("omitted", omitted!.Second.Kind);
+            Assert.Null(omitted.Second.AtMs);
+            Assert.Null(omitted.ScreenAsset);
+            Assert.Null(omitted.Second.Text);
+            Assert.Null(await Compare(book.AssetId, fromBook with { BookWord = 500 }));
+            Assert.Null(await Compare(book.AssetId, fromBook, false));
+            Assert.True(await Decide(AlignmentDecision.ScreenOnly, 3));
+            Assert.Null(await Compare(book.AssetId, fromBook));
+            var addition = await Compare(film.AssetId, fromScreen);
+            Assert.Equal("screenOnly", addition!.Second.Kind);
+            Assert.Null(addition.Passage);
+            Assert.Null(addition.Second.Text);
+            Assert.Null(await Compare(film.AssetId, fromScreen with { PositionSeconds = 13 }));
+            await settings.SetSpoilerLevelAsync(profile, SpoilerLevels.Strict);
+            Assert.Null(await Compare(film.AssetId, fromScreen));
+            await settings.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+            Assert.True(await Decide(AlignmentDecision.Pending, 4));
+            Assert.Null(await Compare(film.AssetId, fromScreen));
+            Assert.True(await Decide(AlignmentDecision.PassageOmitted, 5));
             Assert.Null(await states.GetAsync(profile, book.AssetId));
             Assert.Null(await states.GetAsync(profile, film.AssetId));
             db.Execute("UPDATE media_assets SET content_hash='changed' WHERE id=@id", new { id = book.AssetId });

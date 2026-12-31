@@ -19,7 +19,7 @@ public sealed record KeptScenePassage(string Title, long StartMs, string? Headin
 public sealed record VersionSide(string Kind, string Title, int? Chapter = null, long? AtMs = null, string? Text = null);
 public sealed record VersionComparison(VersionSide First, VersionSide Second, ReadingSyncMatchDto? Narration = null,
     VersionSide? OtherCut = null, EditionPosition? Passage = null, Guid? BookAsset = null,
-    Guid? ScreenAsset = null, Guid? ScreenWork = null);
+    Guid? ScreenAsset = null, Guid? ScreenWork = null, bool Reordered = false);
 
 public sealed record StoryMoments(StoryMoment[] Saved, StoryMark[] Choices,
     ReadingSyncMatchDto? Current, StoryMention[] Mentions, KeptScenePassage? KeptScene = null,

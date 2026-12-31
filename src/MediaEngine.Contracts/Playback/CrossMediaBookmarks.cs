@@ -61,7 +61,7 @@ public sealed record BookmarkChange(int SchemaVersion, BookmarkReference Referen
 }
 
 public enum AlignmentEvidence { Phrase, Similarity, Corroborated }
-public enum AlignmentDecision { Pending, Keep, RelatedOnly, Reject }
+public enum AlignmentDecision { Pending, Keep, RelatedOnly, Reject, PassageOmitted, ScreenOnly }
 
 /// <summary>Review guidance only. Even a likely event requires an explicit decision.</summary>
 public enum SceneAssessment { CheckContext, LikelyEvent, PossibleReference, RepeatedPassage, WeakEvidence }

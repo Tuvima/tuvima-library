@@ -10449,6 +10449,8 @@
   enum Keep=1 | json=1
   enum RelatedOnly=2 | json=2
   enum Reject=3 | json=3
+  enum PassageOmitted=4 | json=4
+  enum ScreenOnly=5 | json=5
 
 [contracts] MediaEngine.Contracts.Playback.AlignmentEvidence
   kind=enum | converter=default | number-handling=default | unmapped=default
@@ -12331,6 +12333,7 @@
   BookAsset: System.Guid? | json=bookAsset | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ScreenAsset: System.Guid? | json=screenAsset | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ScreenWork: System.Guid? | json=screenWork | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Reordered: System.Boolean | json=reordered | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.VersionSide
   kind=class | converter=default | number-handling=default | unmapped=default

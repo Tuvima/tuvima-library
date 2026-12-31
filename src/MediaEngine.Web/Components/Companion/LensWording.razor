@@ -1,0 +1,24 @@
+@namespace MediaEngine.Web.Components.Companion
+@inject IStringLocalizer<SharedStrings> L
+
+@if (AdaptationWording.Find(Original, Adapted).Take(3).ToArray() is { Length: > 0 } changes)
+{
+    <section class="wording" data-lens-wording>
+        <strong>@L[Cuts ? "Versions_CutChanges" : "Versions_Changes"]</strong>
+        @foreach (var change in changes)
+        {
+            <div>
+                <small>@L["Versions_Between", change.Before, change.After]</small>
+                <p><b>@L[Cuts ? "Versions_Screen" : "Versions_Passage"]</b> @(change.Original ?? L["Versions_NoWords"].Value)</p>
+                <p><b>@L[Cuts ? "Versions_Cut" : "Versions_Caption"]</b> @(change.Adapted ?? L["Versions_NoWords"].Value)</p>
+            </div>
+        }
+        <small>@L["Versions_ExcerptScope"]</small>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Original { get; set; } = "";
+    [Parameter, EditorRequired] public string Adapted { get; set; } = "";
+    [Parameter] public bool Cuts { get; set; }
+}

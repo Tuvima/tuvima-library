@@ -137,6 +137,29 @@
                         <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _stale || Adjusted || decision == current.Decision)" OnClick="@(() => Decide(decision))">@DecisionLabel(decision)</AppButton>
                     }
                 </div>
+                @if (_preview != null && !_busy && !_stale)
+                {
+                    @if (_confirmAbsence is { } decisionToConfirm)
+                    {
+                        <div class="line" role="group" aria-label="@T("Adaptation_ConfirmAbsence")">
+                            <p>@T(decisionToConfirm == AlignmentDecision.PassageOmitted ? "Adaptation_CheckCut" : "Adaptation_CheckBook")</p>
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Decide(decisionToConfirm))">@T("Adaptation_ConfirmAbsence")</AppButton>
+                            <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => { _confirmAbsence = null; })">@T("Adaptation_Cancel")</AppButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="line">
+                            <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(!Adjusted && current.Decision == AlignmentDecision.PassageOmitted)"
+                                       OnClick="@(() => { _confirmAbsence = AlignmentDecision.PassageOmitted; })">@T("Adaptation_Omit")</AppButton>
+                            @if (!Adjusted && result.SubtitleTrackId != null)
+                            {
+                                <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(current.Decision == AlignmentDecision.ScreenOnly)"
+                                           OnClick="@(() => { _confirmAbsence = AlignmentDecision.ScreenOnly; })">@T("Adaptation_Only")</AppButton>
+                            }
+                        </div>
+                    }
+                }
                 <div class="line">
                     <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _index == 0)" OnClick="@(() => Move(-1))">@T("Adaptation_Previous")</AppButton>
                     <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _index + 1 == result.Candidates.Length)" OnClick="@(() => Move(1))">@T("Adaptation_Next")</AppButton>

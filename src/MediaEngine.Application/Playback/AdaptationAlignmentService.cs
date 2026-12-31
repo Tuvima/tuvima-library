@@ -160,14 +160,15 @@ public sealed class AdaptationAlignmentService(
     // Reader comparisons use only a kept pairing. Editor previews may include surrounding lines,
     // whereas a Lens preview must stop at the last complete caption in the verified scene.
     internal async Task<string?> ReviewedCaptionAsync(AdaptationSource source, Guid profile, EditionPosition passage,
-        long start, long through, CancellationToken ct)
+        long start, long through, CancellationToken ct, bool screenOnly = false)
     {
         if (source.Track is not Guid track || start < 0 || through < start)
         {
             return null;
         }
 
-        var candidates = store.Read(source, profile)?.Candidates.Where(c => c.Decision == AlignmentDecision.Keep &&
+        var candidates = store.Read(source, profile)?.Candidates.Where(c =>
+            c.Decision == (screenOnly ? AlignmentDecision.ScreenOnly : AlignmentDecision.Keep) &&
             c.Screen.Start == start && c.Book == passage && c.Screen.IsValid()).Take(2).ToArray();
         if (candidates is not { Length: 1 })
         {
