@@ -1,0 +1,185 @@
+#if DEBUG
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Dapper;
+using MediaEngine.Api.DevSupport;
+using MediaEngine.Application.Enrichment.WorldDrafts;
+using MediaEngine.Application.Reading;
+using MediaEngine.Contracts.Details;
+using MediaEngine.Domain;
+using MediaEngine.Domain.Models;
+using MediaEngine.Storage;
+using MediaEngine.TestSupport;
+
+namespace MediaEngine.Api.Tests;
+
+public sealed class PrivateWorldBookTests
+{
+    // Invented sentences for testing. No novel passages or provider prose.
+    [Theory]
+    [InlineData("Beloved", "Q971767", "9780307388629", "Sethe", "Cincinnati")]
+    [InlineData("Norwegian Wood", "Q751348", "9780307762719", "Naoko", "Tokyo")]
+    public async Task EarlierBookMentionsStayLocalAndDoNotProveAnAppearance(
+        string title, string qid, string isbn, string speaker, string place)
+    {
+        var book = Book(title, isbn, $"""
+            <p>{speaker} said nothing about the purple test card.</p>
+            <p>They arrived in {place}.</p><p>Now.</p>
+            <p>“Test,” replied {speaker}.</p>
+            <p>They walked through {place}.</p><p>Later.</p>
+            <p hidden="hidden">{speaker} said something.</p>
+            <p>Future said hello to {speaker}.</p>
+            """);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(book));
+        DapperConfiguration.Configure();
+        var path = Path.Combine(Path.GetTempPath(), $"lens-epub-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var sql = database.CreateConnection();
+            var asset = Guid.NewGuid();
+            var args = new
+            {
+                asset,
+                work = Guid.NewGuid(),
+                edition = Guid.NewGuid(),
+                library = Guid.NewGuid().ToString(),
+                hash,
+                qid,
+                description = $"{speaker}, {place}, Future and Unseen.",
+                wiki = WellKnownProviders.Wikidata,
+            };
+            sql.Execute("""
+                INSERT INTO works(id,media_type,wikidata_qid) VALUES(@work,'Books',@qid);
+                INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                INSERT INTO media_assets(id,edition_id,library_id,content_hash,file_path_root)
+                    VALUES(@asset,@edition,@library,@hash,'synthetic');
+                INSERT INTO canonical_values(entity_id,key,value,last_scored_at,winning_provider_id) VALUES
+                    (@asset,'wikidata_qid',@qid,CURRENT_TIMESTAMP,@wiki),
+                    (@asset,'description',@description,CURRENT_TIMESTAMP,@wiki);
+                """, args);
+            var service = new PrivateWorldService(database);
+            var request = new LensRequest(Guid.NewGuid(), Locator: "epubcfi(/6/2[ch1]!/4/6/1:0)",
+                Recall: true, IncludePassages: true, Selection: speaker);
+            var loads = 0;
+            var bytes = book;
+            Task<LensView?> Read(LensRequest input, SpoilerLevel level = SpoilerLevel.Everything, bool allowed = true) =>
+                service.LensAsync(asset, input, () => Task.FromResult(allowed), () => Task.FromResult(level),
+                    default, loadBook: (_, digest, locator) =>
+                    {
+                        loads++;
+                        return Task.FromResult(KoReaderEpubPoint.Earlier(bytes, digest, locator, default));
+                    });
+            Assert.Null(await Read(request, allowed: false));
+            Assert.Empty((await Read(request with { IncludePassages = false }))!.Links);
+            Assert.Empty((await Read(request with { FollowDevice = "device" }))!.Links);
+            Assert.Empty((await Read(request with { Recall = false }))!.Links);
+            Assert.Equal(0, loads);
+
+            var view = (await Read(request))!;
+            Assert.Contains(view.Links, x => x.Forward && x.Label == "Possible character" && x.Target == speaker);
+            Assert.Contains(view.Links, x => x.Forward && x.Label == "Possible setting" && x.Target == place);
+            Assert.Equal(4, view.Links.Length);
+            var mention = Assert.Single(view.Memory!.Encounters);
+            Assert.Equal("Mention", mention.Kind);
+            Assert.Equal("epubcfi(/6/2!/4/2/1:0)", mention.Position.Locator);
+            Assert.Empty(view.Memory.Timeline);
+            var serialized = JsonSerializer.Serialize(view);
+            Assert.DoesNotContain("purple", serialized);
+            Assert.DoesNotContain("Future", serialized);
+            Assert.DoesNotContain("Unseen", serialized);
+            Assert.Empty((await Read(request, SpoilerLevel.Strict))!.Links);
+            Assert.Empty((await Read(request, SpoilerLevel.UpToProgress))!.Links);
+            var selection = request with { Locator = "epubcfi(/6/2!/4/6,/1:0,/1:3)" };
+            Assert.Equal(4, (await Read(selection))!.Links.Length);
+            var checks = 0;
+            Assert.Null(await service.LensAsync(asset, request, () => Task.FromResult(++checks == 1),
+                () => Task.FromResult(SpoilerLevel.Everything), default, loadBook: (_, digest, locator) =>
+                    Task.FromResult(KoReaderEpubPoint.Earlier(book, digest, locator, default))));
+            var later = request with { Locator = "epubcfi(/6/2!/4/16/1:3)" };
+            var repeated = (await Read(later, SpoilerLevel.Strict))!;
+            Assert.Equal(4, repeated.Links.Length);
+            Assert.Equal(2, repeated.Memory!.Encounters.Length);
+            Assert.All(repeated.Memory.Encounters, x => Assert.Equal("Mention", x.Kind));
+            Assert.Empty((await Read(later with { Selection = "Future" }))!.Memory!.Encounters);
+            sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE key='description'");
+            Assert.Empty((await Read(request))!.Links);
+            sql.Execute("UPDATE canonical_values SET needs_review=0 WHERE key='description'");
+            sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE key='wikidata_qid'");
+            Assert.Empty((await Read(request))!.Links);
+            bytes = [.. book, 0];
+            Assert.Empty((await Read(later))!.Memory!.Encounters);
+        }
+        finally
+        {
+            TestTemp.ReleaseSqlitePool(path);
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                File.Delete(path + suffix);
+            }
+        }
+    }
+
+    [Fact]
+    public void EarlierSpineItemsUseTheirOwnPathsAndStopBeforeHiddenAndFutureText()
+    {
+        using var stream = new MemoryStream();
+        stream.Write(Book("Test", "", "<div><p>Opening.</p></div><p hidden='hidden'>Hidden.</p>"));
+        stream.Position = 0;
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var package = archive.GetEntry("OEBPS/content.opf")!;
+            string xml;
+            using (var reader = new StreamReader(package.Open()))
+            {
+                xml = reader.ReadToEnd();
+            }
+            package.Delete();
+            using (var writer = new StreamWriter(archive.CreateEntry("OEBPS/content.opf").Open()))
+            {
+                writer.Write(xml.Replace("</manifest>",
+                    "<item id='next' href='next.xhtml' media-type='application/xhtml+xml'/></manifest>", StringComparison.Ordinal)
+                    .Replace("</spine>", "<itemref idref='next'/></spine>", StringComparison.Ordinal));
+            }
+            using var next = new StreamWriter(archive.CreateEntry("OEBPS/next.xhtml").Open());
+            next.Write("<html xmlns='http://www.w3.org/1999/xhtml'><head/><body><p>Before Future</p><p>After</p></body></html>");
+        }
+        var bytes = stream.ToArray();
+        var rows = KoReaderEpubPoint.Earlier(bytes, Convert.ToHexStringLower(SHA256.HashData(bytes)), "epubcfi(/6/4[next]!/4/2/1:9)", default);
+        Assert.Equal(["Opening.", "Before "], rows.Select(x => x.Text));
+        Assert.Equal(["epubcfi(/6/2!/4/2/2/1:0)", "epubcfi(/6/4!/4/2/1:0)"], rows.Select(x => x.Locator));
+        foreach (var row in rows)
+        {
+            Assert.NotNull(KoReaderEpubPoint.Map(new MemoryStream(bytes), row.Locator, false));
+        }
+    }
+
+    [Fact]
+    public void NoFallbackForAnUnverifiedLocatorOrDamagedArchive()
+    {
+        var file = Book("Test", "", "<p>Earlier.</p><p>Later.</p>");
+        var hash = Convert.ToHexStringLower(SHA256.HashData(file));
+        Assert.Empty(KoReaderEpubPoint.Earlier(file, hash, "epubcfi(/6/2[other]!/4/4/1:1)", default));
+        Assert.Empty(KoReaderEpubPoint.Earlier(file, hash, "epubcfi(/6/2!/4/4/1:999)", default));
+        byte[] damaged = [0];
+        Assert.Empty(KoReaderEpubPoint.Earlier(damaged, Convert.ToHexStringLower(SHA256.HashData(damaged)), "epubcfi(/6/2!/4/4/1:0)", default));
+    }
+
+    private static byte[] Book(string title, string isbn, string body)
+    {
+        using var memory = new MemoryStream();
+        memory.Write(EpubBuilder.Create(title, "Test", isbn, 2026, "Sample"));
+        memory.Position = 0;
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            const string path = "OEBPS/chapter1.xhtml";
+            zip.GetEntry(path)!.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry(path).Open());
+            writer.Write($"<html xmlns=\"http://www.w3.org/1999/xhtml\"><head/><body>{body}</body></html>");
+        }
+        return memory.ToArray();
+    }
+}
+#endif

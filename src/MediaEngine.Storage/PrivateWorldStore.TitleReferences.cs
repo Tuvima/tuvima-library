@@ -12,6 +12,31 @@ public sealed record TitleReference(string Field, string Item, string Label)
 
 public sealed partial class PrivateWorldStore
 {
+    private static readonly string TrustedTitle = $"""
+            w.id=@Work AND a.id=@Asset AND a.content_hash=@Hash
+              AND w.match_level='work' AND w.work_kind IN ('standalone','child')
+              AND w.rejected_at IS NULL AND w.placement_unmatched=0
+              AND w.wikidata_qid=identity.value AND identity.is_conflicted=0 AND identity.needs_review=0
+              AND w.wikidata_qid GLOB 'Q[1-9]*' AND substr(w.wikidata_qid,2) NOT GLOB '*[^0-9]*'
+              AND NOT EXISTS (SELECT 1 FROM canonical_values scope WHERE scope.entity_id IN (a.id,w.id)
+                  AND ((scope.key='wikidata_qid_scope' AND lower(trim(scope.value))<>'work')
+                    OR (scope.key='edition_qid' AND scope.value=w.wikidata_qid)))
+              AND {VaultSql.NotVaultAnyEntity("@Work")}
+            """;
+
+    // Corroboration only. Never send the synopsis to the caller or borrow it from another copy.
+    public string? BookSynopsis(WorldFile file) =>
+        _observer.QueryFirstOrDefault<string>($"""
+            SELECT d.value FROM works w JOIN editions e ON e.work_id=w.id
+            JOIN media_assets a ON a.edition_id=e.id
+            JOIN canonical_values identity ON identity.entity_id=a.id AND identity.key='wikidata_qid'
+            JOIN canonical_values d ON d.entity_id=a.id AND d.key='description'
+            WHERE {TrustedTitle} AND w.media_type='Books'
+              AND d.is_conflicted=0 AND d.needs_review=0 AND length(d.value) BETWEEN 1 AND 16384
+              AND d.winning_provider_id IN (@wiki,@apple)
+            LIMIT 1
+            """, new { file.Work, file.Asset, file.Hash, wiki = WellKnownProviders.Wikidata, apple = WellKnownProviders.AppleApi });
+
     // Read only the current title's own assertions, never every entity reachable
     // through its world, related works, a subject, or an enrichment traversal.
     public IReadOnlyList<TitleReference> TitleReferences(WorldFile file) =>
@@ -40,15 +65,7 @@ public sealed partial class PrivateWorldStore
             JOIN refs v ON v.entity_id=w.id
             LEFT JOIN fictional_entities f ON f.wikidata_qid=v.value_qid
             LEFT JOIN fictional_entity_user_overrides edit ON edit.entity_id=f.id
-            WHERE w.id=@Work AND a.id=@Asset AND a.content_hash=@Hash
-              AND w.match_level='work' AND w.work_kind IN ('standalone','child')
-              AND w.rejected_at IS NULL AND w.placement_unmatched=0
-              AND w.wikidata_qid=identity.value AND identity.is_conflicted=0 AND identity.needs_review=0
-              AND w.wikidata_qid GLOB 'Q[1-9]*' AND substr(w.wikidata_qid,2) NOT GLOB '*[^0-9]*'
-              AND NOT EXISTS (SELECT 1 FROM canonical_values scope WHERE scope.entity_id IN (a.id,w.id)
-                  AND ((scope.key='wikidata_qid_scope' AND lower(trim(scope.value))<>'work')
-                    OR (scope.key='edition_qid' AND scope.value=w.wikidata_qid)))
-              AND {VaultSql.NotVaultAnyEntity("@Work")}
+            WHERE {TrustedTitle}
               AND v.value_qid GLOB 'Q[1-9]*' AND substr(v.value_qid,2) NOT GLOB '*[^0-9]*'
               AND v.value_qid<>w.wikidata_qid AND coalesce(edit.is_hidden,0)=0
               AND length(trim(v.value)) BETWEEN 1 AND 160

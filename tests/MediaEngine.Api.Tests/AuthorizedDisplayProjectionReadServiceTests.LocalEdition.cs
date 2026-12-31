@@ -104,6 +104,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Assert.Equal("By", Assert.Single(view.Memory!.Timeline).Label);
             Assert.Equal("Mention", Assert.Single(view.Memory.Encounters).Kind);
             Assert.DoesNotContain("Private note", JsonSerializer.Serialize(view));
+            var atDevice = await lens.LensAsync(asset, request, () => Task.FromResult(true),
+                () => Task.FromResult(SpoilerLevel.UpToProgress), default,
+                loadBook: (_, digest, locator) => Task.FromResult(KoReaderEpubPoint.Earlier(bytes, digest, locator, default)));
+            Assert.Contains(atDevice!.Memory!.Encounters, x => x.Source == "Book text" && x.Kind == "Mention");
             Assert.Equal(saved.Revision, (await states.GetAsync(profile, asset))!.Revision);
 
             saved.ExtendedProperties = new() { ["cfi"] = "epubcfi(/6/2!/4/4/1:1)" };

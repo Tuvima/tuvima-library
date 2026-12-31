@@ -48,7 +48,8 @@ internal sealed partial class PrivateWorldService
     }
 
     internal async Task<LensView?> LensAsync(Guid asset, LensRequest request, Func<Task<bool>> access,
-        Func<Task<SpoilerLevel>> preference, CancellationToken ct, int recapAfterDays = 7)
+        Func<Task<SpoilerLevel>> preference, CancellationToken ct, int recapAfterDays = 7,
+        Func<Guid, string, string, Task<IReadOnlyList<BookParagraph>>>? loadBook = null)
     {
         using var store = new PrivateWorldStore(database);
         store.Observe();
@@ -84,12 +85,22 @@ internal sealed partial class PrivateWorldService
             "text" => p.Locator != null && p.Locator == request.Locator,
             _ => false
         })).Select(x => new LensMark("World", x.Name, null));
-        var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct) : null;
+        var book = await ReadBookAsync(store, file, request, level, loadBook, ct);
+        if (book != null && (!await access() || await preference() != level))
+        {
+            return null;
+        }
+        var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct, book) : null;
         // These facts have no passage or timestamp. They cannot establish an encounter,
         // appear in recap evidence or authorize a reveal in a protected profile.
         if (level == SpoilerLevel.Everything)
         {
             result = result with { Links = [.. result.Links, .. TitleLinks(file, store.TitleReferences(file))] };
+        }
+        if (book != null)
+        {
+            var known = result.Links.Where(x => x.Forward).Select(x => x.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            result = result with { Links = [.. result.Links, .. book.Links.Where(x => !known.Contains(x.Forward ? x.Target : x.Name))] };
         }
         var returning = recapAfterDays > 0 && store.Returning(file, request.Profile, recapAfterDays);
         return store.Unchanged ? result with
