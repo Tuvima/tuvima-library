@@ -3,7 +3,7 @@
 @using MediaEngine.Web.Components.Universe
 @inject IStringLocalizer<SharedStrings> L
 
-@* The Universe icon (spec: universe-entry-points). A square icon button with an edge-on galaxy, top right of the hero. It is only
+@* The Universe icon (spec: universe-entry-points). A round galaxy button alongside the title actions. It is only
    drawn when the Engine says the Universe can be opened, so it is never a dead link. On hover or focus the galaxy spins and the
    stars twinkle (not with reduced motion, not on touch), and on a fine pointer a small card names the Universe. *@
 @if (Link is { } link && !string.IsNullOrWhiteSpace(link.Qid))

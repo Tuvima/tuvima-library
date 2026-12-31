@@ -8,6 +8,12 @@ Local guides, Universe Explorer, Lens and Companion
 
 Library uses the active profile, edition and playback position. A viewer can pause, inspect a person or place and open Universe Explorer. A reader can return to a verified passage. Private corrections stay local and household sharing requires an explicit recipient.
 
+### Scene context and playback
+
+Music and audiobook players use the cover to tint Now playing. Close the desktop view with the X to keep listening. The phone shows an output picker when the browser and current item support remote playback. Universe Explorer sits with the secondary title actions. A standalone film can show its cast even when it has no universe link. Connections show known links between entries and do not imply geographic coordinates.
+
+Desktop pause and seek show a compact Lens card. Following in Companion adds Profile, Connections and Earlier. A scene uses one current subtitle track, preferring embedded English when present. Only completed cues count. A matching name is a mention. Identifying a speaker requires a label and an earlier introduction. An uncredited speaker needs two labels. A family link requires a unique matching Wikidata edge and explicit English dialogue naming the relationship. Seeking back removes later evidence. No speech analysis, image matching or provider requests run during playback.
+
 ### What works locally through [#1751](https://github.com/Tuvima/tuvima-library/pull/1751)
 
 This closes the local adaptation and Companion work. The examples below separate a private correction, a personal bookmark and a reviewed passage. Each has its own lifetime. None publishes anything. Ordinary collections, provider metadata, playback controls and resume points keep their existing behavior.

@@ -116,6 +116,7 @@ public sealed class UniverseThingViewTests : AsyncBunitContext
         var link = cut.Find("[data-thing-related='member_of'] a");
         Assert.Equal($"/universe/Q1/things/{friend:D}", link.GetAttribute("href"));
         Assert.Contains("House Test", link.TextContent);
+        Assert.Equal(link.GetAttribute("href"), cut.Find(".connection-map a").GetAttribute("href"));
     }
 
     [Fact]

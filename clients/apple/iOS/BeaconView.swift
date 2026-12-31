@@ -63,10 +63,19 @@ struct BeaconView: View {
     }
 
     @ViewBuilder private func content(_ view: BeaconLens) -> some View {
-        Section("Tuvima Lens") {
+        Section("Lens") {
             Text(view.source)
             Text(view.mode == "everything" ? "Unrestricted" : view.mode == "up_to_progress" ? "Balanced" : "Strict")
-            if mode == 0, let cast = view.cast, !cast.isEmpty { Text(cast.joined(separator: ", ")) }
+            if mode == 0, let scene = view.scene {
+                Text(scene.name).font(.headline)
+                if let performer = scene.performer { Text(performer) }
+                Text("Speaking · " + (scene.speaker ?? "Not identified"))
+                if let family = scene.connections.first(where: { $0.kind == "Family" }) {
+                    Text("Family · " + family.name)
+                }
+                Text(scene.line)
+                if let earlier = scene.earlier.first { Text("Earlier · " + earlier.line).font(.footnote) }
+            } else if mode == 0, let cast = view.cast, !cast.isEmpty { Text(cast.joined(separator: ", ")) }
             if let guides = view.guides, !guides.isEmpty {
                 Menu("Guides") {
                     ForEach(guides.filter { item in guides.first { $0.collection == item.collection }?.target == item.target }, id: \.collection) { item in
@@ -106,7 +115,7 @@ struct BeaconView: View {
                 Text(article.introduction)
                 Text(article.reference).font(.footnote)
             }
-            if links.isEmpty { Text("No confirmed connections here.") }
+            if links.isEmpty && (mode != 0 || view.scene == nil) { Text("No confirmed connections here.") }
             if focus != nil { Button("All connections") { focus = nil } }
             ForEach(links.prefix(mode == 0 ? 3 : links.count), id: \.id) { link in
                 if mode == 2 {

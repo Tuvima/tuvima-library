@@ -430,6 +430,8 @@ For the Developer area (Settings > Developer), start from the developer tools gu
 
 ## Where the detailed rules live
 
+- Keep Lens tied to the authorized edition and completed subtitle cues. A mention alone cannot identify a speaker. Show connections in Universe Explorer only from visible data. See [Lens and Companion](engineering/specs/universe-detail-and-phone-companion.md).
+
 Detailed working rules moved out of this file on 2026-10-17 so there is one copy of each:
 
 - Dashboard product-surface rules (Collections, TV, Libraries, Setup, editor model, Home, player): `.claude/rules/dashboard-surfaces*.md` (index in `dashboard-surfaces.md`)

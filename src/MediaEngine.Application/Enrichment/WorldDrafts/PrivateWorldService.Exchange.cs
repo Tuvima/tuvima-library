@@ -84,6 +84,7 @@ internal sealed partial class PrivateWorldService
             "text" => p.Locator != null && p.Locator == request.Locator,
             _ => false
         })).Select(x => new LensMark("World", x.Name, null));
+        var scene = SceneProjector.Read(store, file, request.Seconds, ct);
         var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct) : null;
         // These facts have no passage or timestamp. They cannot establish an encounter,
         // appear in recap evidence or authorize a reveal in a protected profile.
@@ -96,6 +97,7 @@ internal sealed partial class PrivateWorldService
         {
             Work = file.Work,
             Memory = memory,
+            Scene = scene,
             OfferRecap = returning && position is null,
             Position = position,
             Media = file.Media,

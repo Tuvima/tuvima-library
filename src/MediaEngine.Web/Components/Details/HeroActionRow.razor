@@ -24,6 +24,7 @@
         </div>
     }
     <div class="tl-detail-secondary-actions">
+        @if (ExplorerTitle is { } title) { <TitleExplorer Model="title" @key="title.Id" /> }
         @foreach (var action in VisibleSecondaryActions)
         {
             @if (action.Key == DetailActionKeys.PlayFromBeginning)
@@ -54,6 +55,7 @@
     </div>
 </div>
 @code {
+    [Parameter] public DetailPageViewModel? ExplorerTitle { get; set; }
     [Parameter] public IReadOnlyList<DetailAction> PrimaryActions { get; set; } = [];
     [Parameter] public IReadOnlyList<DetailAction> SecondaryActions { get; set; } = [];
     [Parameter] public IReadOnlyList<DetailAction> OverflowActions { get; set; } = [];

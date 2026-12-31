@@ -202,3 +202,5 @@
         font-size: var(--tl-type-page-title-size);
     }
 }
+
+.companion:has([data-lens-scene]) .companion__section:has(> .companion__empty:last-child) { display: none; }

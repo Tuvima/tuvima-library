@@ -16,7 +16,7 @@
 .playback-full-owner ::deep .playback-full__collapse:not(:disabled):active { background:var(--phone-full-pressed); }
 /* The artwork is 260 px with 20 px above and below it, as the mockup draws it; only a window too short for the controls takes room from it (down to 96 px), and it keeps its shape. */
 .playback-full__art { flex:0 1 auto; min-height:96px; display:flex; justify-content:center; align-items:center; margin:var(--playback-full-art-gap) auto; width:100%; overflow:hidden; }
-.playback-full__art img,.playback-full__art-placeholder { display:block; width:auto; height:auto; max-width:min(260px,100%); max-height:min(260px,100%); aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--playback-track); }
+.playback-full__art img,.playback-full__art-placeholder { display:block; width:auto; height:auto; max-width:min(84vw,100%,44dvh); max-height:min(84vw,100%,44dvh); aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--playback-track); }
 .playback-full__art-placeholder { width:260px; height:260px; }
 .playback-full--audiobook .playback-full__art img { aspect-ratio:auto; object-fit:contain; }
 .playback-full__identity { flex:none; min-width:0; display:flex; align-items:center; gap:4px; }
@@ -70,3 +70,11 @@
 [data-idle-player] .playback-full__transport {
     display: none;
 }
+
+.playback-full__tint {
+    position: absolute; inset: 0; z-index: -1; height: 100%; width: 100%; object-fit: cover;
+    pointer-events: none; opacity: .32; filter: blur(64px) saturate(1.4);
+}
+.playback-full__art img { box-shadow: 0 1rem 2rem var(--tl-scrim-dark-4); }
+
+.playback-full__tools { display: flex; justify-content: center; align-items: center; gap: .75rem; }

@@ -32,9 +32,6 @@ public sealed partial class AppNameGuardrailTests
     /// <summary>The places "Tuvima" is kept on purpose: (file, text the line contains, why).</summary>
     private static readonly AllowedUse[] Allowed =
     [
-        new("clients/apple/iOS/BeaconView.swift", "Section(\"Tuvima Lens\")", "ADR-0501 names the contextual feature Tuvima Lens."),
-        new("clients/android/mobile/src/main/java/com/tuvima/library/mobile/BeaconEntry.kt", "Text(\"Tuvima Lens\")", "ADR-0501 names the contextual feature Tuvima Lens."),
-        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "<value>Tuvima Lens</value>", "ADR-0501 names the contextual feature Tuvima Lens. The app remains Library."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "© {0} Tuvima", "Copyright identifies the company."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima Sans · SIL OFL", "The license link names the bundled typeface."),
         new("src/MediaEngine.Web/Resources/SoftwareCredits.json", "\"Authors\": \"Tuvima\"", "Package metadata credits the company as the author of the Wikidata libraries."),

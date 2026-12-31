@@ -15,15 +15,10 @@
 
 <PageTitle>@L["NowPlayingPage_Title"]</PageTitle>
 
-@* The Now playing page for music and audiobooks (unified player v2 D24; mockup screen 13). "Back to library" and Close at the top both return to the page the person
-   came from and never stop playback; the bar's own Close is the only thing that stops and dismisses the player. The large cover and the facts are on the left; the tabs
-   are on the right (music: Lyrics, Queue and History; audiobooks: Chapters and About). The page draws no transport of its own: the persistent bar stays at the bottom
-   and the page shares its one audio element, so nothing about playback changes when the page opens or closes. *@
+@* Close returns to the previous page. Only the persistent transport owns playback. *@
 <section class="np" aria-label="@L["NowPlayingPage_Title"].Value" data-now-playing-page data-now-playing-media="@(IsBook ? "audiobook" : "music")">
     <div class="np__top">
-        <AppRowButton Bare Type="button" Class="np__back" OnClick="LeaveAsync" data-now-playing-back>
-            <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Back" />@L["NowPlayingPage_BackToLibrary"]
-        </AppRowButton>
+        <strong>@L["NowPlayingPage_Title"]</strong>
         <AppRowButton Bare Type="button" Class="np__close" AriaLabel="@L["Common_Close"].Value" Tooltip="@L["Common_Close"].Value" OnClick="LeaveAsync" data-now-playing-close>
             <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Close" />
         </AppRowButton>
@@ -35,6 +30,10 @@
     else
     {
         var snapshot = Playback.CreateSnapshot();
+        @if (PlaybackArtworkUrl.ForItem(item) is { } tint)
+        {
+            <img class="np__tint" src="@tint" alt="" aria-hidden="true" decoding="async" />
+        }
         <now-playing-view hidden playing="@(snapshot.IsPlaying ? "yes" : "no")" subject="@item.QueueEntryId"
                           reveal="@(ActiveTab == ChaptersTab ? _lastInteraction.ToString() : null)"></now-playing-view>
         <div class="np__body">

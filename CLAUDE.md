@@ -97,6 +97,8 @@ Keep the Remote access password check separate from authorization. Household Tuv
 
 ## Where things live
 
+- Keep Lens tied to the authorized edition and completed subtitle cues. A mention alone cannot identify a speaker. Show connections in Universe Explorer only from visible data. See [Lens and Companion](engineering/specs/universe-detail-and-phone-companion.md).
+
 | Need | Read |
 |---|---|
 | Index of every doc and its status | `engineering/README.md` |

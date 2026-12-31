@@ -1,7 +1,6 @@
 .tl-universe-icon {
-    position: absolute;
-    top: 1.25rem;
-    right: calc(1.5rem + 60px);
+    position: relative;
+    flex: none;
     z-index: 6;
     color: var(--tl-tone-accent);
 }
@@ -9,9 +8,9 @@
 .tl-universe-icon__button {
     display: grid;
     place-items: center;
-    width: 84px;
-    height: 84px;
-    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
     color: inherit;
     background: color-mix(in srgb, var(--tl-bg-root) 62%, transparent);
     border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
@@ -31,8 +30,8 @@
 }
 
 .tl-universe-icon__art {
-    width: 64px;
-    height: 64px;
+    width: 30px;
+    height: 30px;
     overflow: visible;
 }
 
@@ -62,7 +61,7 @@
     display: none;
     position: absolute;
     top: calc(100% + 0.5rem);
-    right: 0;
+    left: 0;
     width: max-content;
     max-width: 16rem;
     padding: 0.65rem 0.8rem;
@@ -114,18 +113,5 @@
 }
 
 @media (max-width: 600px) {
-    .tl-universe-icon {
-        top: 0.75rem;
-        right: calc(0.75rem + 60px);
-    }
-
-    .tl-universe-icon__button {
-        width: 64px;
-        height: 64px;
-    }
-
-    .tl-universe-icon__art {
-        width: 48px;
-        height: 48px;
-    }
+    .tl-universe-icon__card { display: none; }
 }

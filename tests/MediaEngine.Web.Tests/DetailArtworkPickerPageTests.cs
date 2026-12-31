@@ -336,7 +336,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         var panel = Render<LocalLens>(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
             .Add(x => x.FollowDevice, "tv").Add(x => x.Seconds, 40d).Add(x => x.Duration, 100d));
         void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
-        Click("Tuvima Lens");
+        Click("Lens");
         Assert.Contains("Read this next", panel.Markup, StringComparison.Ordinal);
         var select = panel.FindComponent<AppSelect>();
         await panel.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(Stored.ToString()));
@@ -356,7 +356,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         var panel = Render<LocalLens>(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
             .Add(x => x.Seconds, 40d).Add(x => x.Duration, 100d));
         void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
-        Click("Tuvima Lens");
+        Click("Lens");
         Snapshot("quick", panel.Markup);
         Assert.DoesNotContain("Naomi", panel.Markup, StringComparison.Ordinal);
         Click("Explore this moment");

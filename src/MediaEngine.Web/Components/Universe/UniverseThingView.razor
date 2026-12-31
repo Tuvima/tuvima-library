@@ -45,7 +45,7 @@
                         <p class="universe-thing__source" data-thing-source>@sourceLine</p>
                     }
                 }
-                else
+                else if (!Thing.Related.Any(group => group.Things.Count > 0))
                 {
                     <p class="universe-thing__source" data-thing-no-description>@L["UniverseThing_NoDescription"]</p>
                 }
@@ -98,6 +98,30 @@
                 }
             </ul>
         </section>
+    }
+
+    @if (!Thing.DetailsHidden && Thing.Related.Any(group => group.Things.Count > 0))
+    {
+        <details class="connection-map">
+            <summary>@L["Scene_Connections"]</summary>
+            <div class="connection-map__graph">
+                <strong>@Thing.Label</strong>
+                <div class="connection-map__branches">
+                    @foreach (var relation in Thing.Related.Where(group => group.Things.Count > 0))
+                    {
+                        <div class="connection-map__branch">
+                            <span>@relation.Label</span>
+                            <div>
+                                @foreach (var node in relation.Things.Take(6))
+                                {
+                                    <a href="@ThingHref(node)">@node.Label</a>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </details>
     }
 
     @foreach (var group in Thing.Related)

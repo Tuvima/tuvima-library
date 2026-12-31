@@ -21,7 +21,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// The Now playing page of unified player v2 (D24, acceptance A4; mockup screen 13): music and audiobooks, reached from the bar's Now playing tool, the
-/// cover and title click and the navbar icon, with Back to library and Close returning to where the person came from without touching playback.
+/// cover and title click and the navbar icon, with Close returning to where the person came from without touching playback.
 /// </summary>
 public sealed class NowPlayingPageTests : AsyncBunitContext
 {
@@ -71,7 +71,7 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
         Assert.Equal($"/details/person/{artist:D}", cut.Find("[data-now-playing-artist] a").GetAttribute("href"));
         Assert.Equal("Northern Lights · 2026", cut.Find("[data-now-playing-album]").TextContent.Trim());
         Assert.Single(cut.FindAll("[data-now-playing-cover] img[data-image-display='now-playing-artwork']"));
-        Assert.Equal("Back to library", cut.Find("[data-now-playing-back]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-now-playing-back]"));
         Assert.Single(cut.FindAll("[data-now-playing-close][aria-label='Close']"));
         Assert.True(playback.IsPlaying);
     }
@@ -83,10 +83,10 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
 
         var cut = Render<NowPlayingPage>();
 
-        var order = cut.FindAll("[data-now-playing-back], [data-now-playing-close], [data-now-playing-cover], h1, [data-now-playing-artist], [data-now-playing-album], [role='tablist'], [data-now-playing-panel]")
+        var order = cut.FindAll("[data-now-playing-close], [data-now-playing-cover], h1, [data-now-playing-artist], [data-now-playing-album], [role='tablist'], [data-now-playing-panel]")
             .Select(element => element.GetAttribute("role") ?? (element.TagName == "H1" ? "title" : element.Attributes.First(attribute => attribute.Name.StartsWith("data-now-playing-", StringComparison.Ordinal)).Name))
             .ToArray();
-        Assert.Equal(["data-now-playing-back", "data-now-playing-close", "data-now-playing-cover", "title", "data-now-playing-artist", "data-now-playing-album", "tablist", "tabpanel"], order);
+        Assert.Equal(["data-now-playing-close", "data-now-playing-cover", "title", "data-now-playing-artist", "data-now-playing-album", "tablist", "tabpanel"], order);
         // The cover and the facts are the left column and the tabs the right one, so the tabs never sit above the cover.
         Assert.NotNull(cut.Find(".np__body > .np__facts [data-now-playing-cover]"));
         Assert.NotNull(cut.Find(".np__body > .np__tabs-column [role='tablist']"));
@@ -191,12 +191,11 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("button[aria-label='Play'], button[aria-label='Pause'], button[aria-label='Next'], button[aria-label='Previous']"));
     }
 
-    // ---- Back to library and Close ----
+    // ---- Close ----
 
     [Theory]
-    [InlineData("[data-now-playing-back]")]
     [InlineData("[data-now-playing-close]")]
-    public async Task BackToLibraryAndClose_ReturnToThePageThePersonCameFromAndNeverStopPlayback(string button)
+    public async Task Close_ReturnToThePageThePersonCameFromAndNeverStopPlayback(string button)
     {
         var playback = AddServices(Song("Current", "Artist"), Song("Next", "Artist"));
         var navigation = Services.GetRequiredService<NavigationManager>();
@@ -217,14 +216,14 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
     [InlineData("?return=https%3A%2F%2Fexample.com%2Fphish")]
     [InlineData("?return=%2F%2Fexample.com")]
     [InlineData("?return=%2Flisten%2Fnow-playing")]
-    public async Task BackToLibrary_WithNothingSafeToReturnTo_GoesToListen(string query)
+    public async Task Close_WithNothingSafeToReturnTo_GoesToListen(string query)
     {
         AddServices(Song("Current", "Artist"));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(NowPlayingRoute.Path + query);
         var cut = Render<NowPlayingPage>();
 
-        await cut.Find("[data-now-playing-back]").ClickAsync();
+        await cut.Find("[data-now-playing-close]").ClickAsync();
 
         Assert.EndsWith("/listen", new Uri(navigation.Uri).AbsolutePath);
     }
@@ -396,7 +395,7 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
         // The page and the bar share one media element: the page adds none, and the bar still has exactly the one.
         Assert.Empty(page.FindAll("audio"));
         Assert.Single(bar.FindAll("audio#listen-audio-engine"));
-        await page.Find("[data-now-playing-back]").ClickAsync();
+        await page.Find("[data-now-playing-close]").ClickAsync();
         bar.WaitForAssertion(() => Assert.EndsWith("/listen/music", new Uri(navigation.Uri).AbsolutePath));
 
         // Fullscreen belongs to the shell's video bar; toggling it (and the presentation surface it leads to) must not touch an audio session.
@@ -850,7 +849,7 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
 
         var empty = cut.Find("h1[data-now-playing-empty]");
         Assert.Equal("-1", empty.GetAttribute("tabindex"));
-        Assert.Single(cut.FindAll("[data-now-playing-back]"));
+        Assert.Empty(cut.FindAll("[data-now-playing-back]"));
     }
 
     [Fact]

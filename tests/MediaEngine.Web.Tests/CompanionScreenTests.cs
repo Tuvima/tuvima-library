@@ -272,4 +272,18 @@ public sealed class CompanionScreenTests : AsyncBunitContext
         Assert.Empty(cut.FindAll("button"));
         Assert.Contains("nothing to pick", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void SceneSeparatesMentionsFromSpeakersAndOpensEarlierEvidence()
+    {
+        var card = new MediaEngine.Contracts.Details.LensScene("Don", null, null, null, 45, "Hi Don.",
+            [new(5, "Don", "Mention", "Remember Don?")], []);
+        var cut = Render<SceneCard>(p => p.Add(c => c.Scene, card));
+        Assert.Contains("Not identified", cut.Markup);
+        cut.FindAll("button").Single(x => x.TextContent.Trim() == "Earlier").Click();
+        Assert.Contains("Remember Don?", cut.Markup);
+        Assert.DoesNotContain("Hi Don.", cut.Markup);
+        var compact = Render<SceneCard>(p => p.Add(c => c.Scene, card).Add(c => c.Compact, true));
+        Assert.Empty(compact.FindAll("blockquote"));
+    }
 }

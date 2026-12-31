@@ -78,11 +78,12 @@
         @* Watch together: who is here, who just paused, Invite and Leave (spec section 4). Drawn only while this person is in a room. *@
         <WatchTogetherStrip BelowHeader="@IsPhoneVideo" />
         <VideoPausedDetails Content="@PausedDetails" Visible="@(!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError) && Tools.OpenToolId is null && !_endCard.Visible)" />
-        @if (!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError)
+        @if ((!VideoIsPlaying || DateTimeOffset.UtcNow < _lensUntil) && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError)
             && Tools.OpenToolId is null && !_endCard.Visible && Playback.ActiveProfileId is Guid pausedProfile
             && Playback.CurrentItem.AssetId is Guid pausedAsset)
         {
             <div class="video-playback-host__lens">
+                <MediaEngine.Web.Components.Companion.ScenePreview Compact="true" Asset="pausedAsset" Profile="pausedProfile" Seconds="Playback.CurrentTimeSeconds" />
                 <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Seek="SeekOnHostAsync" ReadCaption="ReadLensCaptionAsync" CanReview="CanShareBookmarks" @key="VideoInstanceKey" Profile="pausedProfile" Asset="pausedAsset"
                     Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" Remaining="VideoRemaining" />
             </div>
@@ -1599,12 +1600,15 @@
     private async Task<string?> ReadLensCaptionAsync() => _chromeModule is null ? null :
         await _chromeModule.InvokeAsync<string?>("currentCaption", _videoRef);
 
+    private DateTimeOffset _lensUntil;
+
     private async Task SeekOnHostAsync(double seconds)
     {
         if (Playback.DurationSeconds <= 0 || !double.IsFinite(seconds)) return;
         var identity = VideoPlaybackIdentity.Capture(Playback);
         var max = Playback.DurationSeconds > 0 ? Playback.DurationSeconds : double.MaxValue;
         var next = Math.Clamp(seconds, 0, max);
+        _lensUntil = DateTimeOffset.UtcNow.AddSeconds(4);
         // While a replacement is preparing, the element still belongs to the old stream.
         // A second seek must supersede the pending request even if that element can seek.
         var held = !Playback.IsVideoStreamStarting &&

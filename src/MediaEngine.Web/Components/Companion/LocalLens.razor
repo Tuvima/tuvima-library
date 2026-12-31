@@ -44,6 +44,10 @@
                                 Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Seconds: timestamp))" />
                         }
                     }
+                    @if (view.Scene is { } scene)
+                    {
+                        <SceneCard Scene="scene" />
+                    }
                     <div class="lens-nav">
                         @foreach (var mode in new[] { "Quick", "Moment", "World" })
                         {
@@ -324,7 +328,7 @@
         if (!_open || _last == null) return;
         if (_last.Profile != Profile || _asset != Asset || _selection != Selection) { Close(); return; }
         if (_positionSource != null) return;
-        if (Seconds < _last.Seconds || Seconds == null && _last.Seconds != null || Seconds - _last.Seconds >= 45 || Percent < _last.Percent || Percent == null && _last.Percent != null ||
+        if (Seconds < _last.Seconds || Seconds == null && _last.Seconds != null || Seconds - _last.Seconds >= (_media is "Movies" or "TV" ? 8 : 45) || Percent < _last.Percent || Percent == null && _last.Percent != null ||
             Page != _last.Page || Locator != _last.Locator)
         {
             _view = null;
