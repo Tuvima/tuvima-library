@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Domain;
 
 namespace MediaEngine.Storage;
 
@@ -10,12 +11,28 @@ public sealed partial class PrivateWorldStore
     // through its world, related works, a subject, or an enrichment traversal.
     public IReadOnlyList<TitleReference> TitleReferences(WorldFile file) =>
         _observer.Query<TitleReference>($"""
+            WITH refs(entity_id,key,ordinal,value,value_qid) AS (
+                SELECT entity_id,key,ordinal,value,value_qid
+                FROM canonical_value_arrays
+                WHERE entity_id=@Work AND key IN ('characters','narrative_location','main_subject',
+                    'based_on','derivative_work','genre','fictional_universe','franchise','series','set_in_period')
+                UNION ALL
+                -- Single-valued relationships keep a separate "QID::label" companion.
+                -- A manual rename or a stale companion cannot vouch for the other half.
+                SELECT s.entity_id,s.key,0,s.value,substr(q.value,1,instr(q.value,'::')-1)
+                FROM canonical_values s JOIN canonical_values q
+                  ON q.entity_id=s.entity_id AND q.key=s.key||'_qid'
+                WHERE s.entity_id=@Work AND s.key IN ('fictional_universe','franchise','series')
+                  AND s.winning_provider_id=@wikidata AND q.winning_provider_id=@wikidata
+                  AND s.is_conflicted=0 AND q.is_conflicted=0 AND s.needs_review=0 AND q.needs_review=0
+                  AND instr(q.value,'::')>1 AND substr(q.value,instr(q.value,'::')+2)=s.value
+            )
             SELECT v.key Field, v.value_qid Item, v.value Label
             FROM works w
             JOIN editions e ON e.work_id=w.id
             JOIN media_assets a ON a.edition_id=e.id
             JOIN canonical_values identity ON identity.entity_id=a.id AND identity.key='wikidata_qid'
-            JOIN canonical_value_arrays v ON v.entity_id=w.id
+            JOIN refs v ON v.entity_id=w.id
             LEFT JOIN fictional_entities f ON f.wikidata_qid=v.value_qid
             LEFT JOIN fictional_entity_user_overrides edit ON edit.entity_id=f.id
             WHERE w.id=@Work AND a.id=@Asset AND a.content_hash=@Hash
@@ -27,12 +44,12 @@ public sealed partial class PrivateWorldStore
                   AND ((scope.key='wikidata_qid_scope' AND lower(trim(scope.value))<>'work')
                     OR (scope.key='edition_qid' AND scope.value=w.wikidata_qid)))
               AND {VaultSql.NotVaultAnyEntity("@Work")}
-              AND v.key IN ('characters','narrative_location','main_subject')
               AND v.value_qid GLOB 'Q[1-9]*' AND substr(v.value_qid,2) NOT GLOB '*[^0-9]*'
               AND v.value_qid<>w.wikidata_qid AND coalesce(edit.is_hidden,0)=0
               AND length(trim(v.value)) BETWEEN 1 AND 160
-            ORDER BY CASE v.key WHEN 'characters' THEN 1 WHEN 'narrative_location' THEN 2 ELSE 3 END,
-                     v.ordinal, v.value_qid
+            ORDER BY CASE v.key WHEN 'characters' THEN 1 WHEN 'narrative_location' THEN 2
+                       WHEN 'main_subject' THEN 3 WHEN 'genre' THEN 5 ELSE 4 END,
+                     v.key, v.ordinal, v.value_qid
             LIMIT 48
-            """, new { file.Work, file.Asset, file.Hash }).AsList();
+            """, new { file.Work, file.Asset, file.Hash, wikidata = WellKnownProviders.Wikidata }).AsList();
 }

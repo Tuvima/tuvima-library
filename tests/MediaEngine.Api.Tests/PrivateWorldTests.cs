@@ -186,7 +186,15 @@ public sealed class PrivateWorldTests
             database.InitializeSchema();
             using var sql = database.CreateConnection();
             var asset = Guid.NewGuid();
-            var args = new { work = _work, library = _library.ToString(), asset, edition = Guid.NewGuid(), other = Guid.NewGuid() };
+            var args = new
+            {
+                work = _work,
+                library = _library.ToString(),
+                asset,
+                edition = Guid.NewGuid(),
+                other = Guid.NewGuid(),
+                wikidata = MediaEngine.Domain.WellKnownProviders.Wikidata,
+            };
             sql.Execute("""
                 INSERT INTO works(id,media_type,wikidata_qid) VALUES(@work,'Books','Q100');
                 INSERT INTO editions(id,work_id) VALUES(@edition,@work);
@@ -194,9 +202,19 @@ public sealed class PrivateWorldTests
                     VALUES(@asset,@edition,@library,'original','synthetic');
                 INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
                     VALUES(@asset,'wikidata_qid','Q100',CURRENT_TIMESTAMP);
+                INSERT INTO canonical_values(entity_id,key,value,last_scored_at,winning_provider_id) VALUES
+                    (@work,'series','The crossing',CURRENT_TIMESTAMP,@wikidata),
+                    (@work,'series_qid','Q110::The crossing',CURRENT_TIMESTAMP,@wikidata),
+                    (@work,'franchise','Voyages',CURRENT_TIMESTAMP,@wikidata),
+                    (@work,'franchise_qid','Q109::Voyages',CURRENT_TIMESTAMP,@wikidata);
                 INSERT INTO canonical_value_arrays(entity_id,key,ordinal,value,value_qid) VALUES
                     (@work,'characters',0,'Mira','Q101'),(@work,'narrative_location',0,'Port','Q102'),
                     (@work,'main_subject',0,'Exploration','Q103'),(@work,'characters',1,'No match',NULL),
+                    (@work,'based_on',0,'Original novel','Q106'),(@work,'derivative_work',0,'Film','Q107'),
+                    (@work,'fictional_universe',0,'The islands','Q108'),(@work,'genre',0,'Fantasy','Q111'),
+                    (@work,'set_in_period',0,'Victorian era','Q113'),
+                    (@work,'based_on',1,'Self','Q100'),(@work,'genre',1,'Fantasy','Q111'),
+                    (@other,'derivative_work',0,'Another film','Q112'),
                     (@work,'characters',2,'Q104','Q104'),(@other,'characters',0,'Other title','Q105');
                 """, args);
             var service = new PrivateWorldService(database);
@@ -207,11 +225,21 @@ public sealed class PrivateWorldTests
             Assert.Empty((await Read(SpoilerLevel.Strict))!.Links);
             Assert.Empty((await Read(SpoilerLevel.UpToProgress))!.Links);
             var view = (await Read(SpoilerLevel.Everything))!;
-            Assert.Equal(["Character", "Setting", "Subject"], view.Links.Where(x => x.Forward).Select(x => x.Relation));
-            Assert.Equal(6, view.Links.Length);
+            Assert.Equal(["Character", "Setting", "Subject", "BasedOn", "DerivativeWork", "Universe",
+                "Franchise", "Series", "Period", "Genre"], view.Links.Where(x => x.Forward).Select(x => x.Relation));
+            Assert.Equal(20, view.Links.Length);
+            Assert.All(view.Links.Where(x => x.Forward), link =>
+                Assert.Single(view.Links, inverse => !inverse.Forward && inverse.Relation == link.Relation));
             Assert.All(view.Links, link => Assert.Null(link.Placement));
             Assert.Empty(view.Memory!.Encounters);
             Assert.Empty(view.Memory.Timeline);
+            sql.Execute("""
+                UPDATE canonical_values SET needs_review=1 WHERE entity_id=@work AND key='series_qid';
+                UPDATE canonical_values SET value='Renamed' WHERE entity_id=@work AND key='franchise';
+                """, args);
+            var changed = (await Read(SpoilerLevel.Everything))!;
+            Assert.DoesNotContain(changed.Links, x => x.Relation is "Series" or "Franchise");
+            Assert.Contains(changed.Links, x => x.Relation == "DerivativeWork");
             sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE entity_id=@asset", args);
             Assert.Empty((await Read(SpoilerLevel.Everything))!.Links);
             sql.Execute("""

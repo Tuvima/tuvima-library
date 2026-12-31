@@ -46,7 +46,7 @@ const formats = { epub: 'Books', pdf: 'Books', cbz: 'Comics', mp3: 'Audiobooks',
 
 // Published labels use ISBN-13. Accept an equivalent ISBN-10 only after checking its own
 // check digit. In particular, a 979 publication has no ten-digit representation.
-function editionNumber(raw, key) {
+export function editionNumber(raw, key) {
   const number = String(raw).trim().replace(/^(?:urn:)?isbn:/i, '').replace(/[\s-]/g, '').toUpperCase();
   if (key.endsWith('10') && number.length !== 10 || key.endsWith('13') && number.length !== 13) return null;
   if (/^97[89]\d{10}$/.test(number)) {
@@ -102,7 +102,8 @@ function measure(sample, item) {
   // Reflowable page counts vary. A discrepancy is for review, not an identity failure.
   if (sample.publisherPages) {
     fields.publisherPages = !length?.value ? 'missing' :
-      fields.isbn !== 'correct' || fields.work !== 'correct' || length.conflicted || length.needs_review
+      fields.isbn !== 'correct' || fields.work !== 'correct' || length.conflicted || length.needs_review ||
+      ['wrong','uncertain'].includes(fields.edition) || (!file.scalars.page_count && fields.edition !== 'correct')
         ? 'uncertain' : Number(length.value) === sample.publisherPages ? 'agrees' : 'review';
   }
   if (sample.language) fields.language = assess(field('language')?.value, sample.language);
