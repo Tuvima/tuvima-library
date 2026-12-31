@@ -91,6 +91,12 @@
                                      Hidden="_off" Find="Find" Jump="Jump" JumpKind="@JumpKind" />
                 }
             }
+            @if (_positionSource == null && _mode != "World" && CanReview && view.Media == "Books" &&
+                BookPoint != null && !string.IsNullOrEmpty(Locator))
+            {
+                <LensVersions @key="(Profile, Asset, view.Work, view.Mode, Locator)" Profile="Profile" Asset="Asset"
+                    Work="view.Work" LibraryNotebook="LibraryNotebook" BookPoint="BookPoint" Locator="@Locator" />
+            }
             @if (_positionSource == null && _mode != "World" &&
                 (Recording != null || Seconds >= 0 && (view.Media == "Audiobooks" || CanReview && view.Media is "Movies" or "TV")))
             {
@@ -188,6 +194,7 @@
         else { <p role="status">@L[_loading ? "Lens_Reading" : "Lens_UnavailableTitle"]</p> }
     </div>;
 
+    [Parameter] public Func<string, EditionPosition?, Task<int[]?>>? BookPoint { get; set; }
     [Parameter] public bool CanReview { get; set; }
     [Parameter] public MediaEngine.Web.Services.Playback.TimeRemaining? Remaining { get; set; }
     [Parameter] public bool LibraryNotebook { get; set; }

@@ -22,6 +22,55 @@ public partial class BookReader
     private string? ReadingPlace => _latestCfi == _returnPage && _passageCfi is not null
         ? _passageCfi : _latestCfi;
 
+    private static ReadingSyncAnchorDto? AdaptationAnchor(EditionPosition? position)
+    {
+        if (position is not { Kind: PlacementKind.Passage, SpineIndex: int spine, End: long end, WordCheck: uint check } ||
+            !position.IsValid() || end - position.Start is < 5 or >= 90)
+        {
+            return null;
+        }
+        return new(spine, (int)position.Start, (int)end, 0, 0, (int)(end - position.Start + 1), check);
+    }
+
+    private async Task OpenAdaptationAsync(EditionPosition passage, Guid book, Guid? profile)
+    {
+        try
+        {
+            if (_module != null && AdaptationAnchor(passage) is { } anchor &&
+                await _module.InvokeAsync<string?>("adaptationDestination", anchor) is { } target &&
+                !_disposing && !_disposed && profile == PreferencesAccessor.ActiveProfileId && AssetId == book)
+            {
+                await GoToPlaceAsync(target);
+                return;
+            }
+        }
+        catch (JSException ex)
+        {
+            Logger.LogDebug(ex, "The reviewed passage could not be located.");
+        }
+        if (!_disposing && !_disposed)
+        {
+            ShowNotice(L["Versions_Missing"]);
+        }
+    }
+
+    private async Task<int[]?> AdaptationPointAsync(string cfi, EditionPosition? passage)
+    {
+        var anchor = AdaptationAnchor(passage);
+        if (_module == null || passage != null && anchor == null || _disposed || _disposing)
+        {
+            return null;
+        }
+        try
+        {
+            return await _module.InvokeAsync<int[]?>("adaptationPoint", cfi, anchor);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
     private async Task OfferNarrationAsync(Guid profile, Guid book)
     {
         var progress = await Api.GetNarrationProgressAsync(book);

@@ -3,6 +3,7 @@ using Dapper;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
@@ -109,7 +110,7 @@ public sealed class StoryMomentTests
             using var db = database.CreateConnection();
             connectionString = db.ConnectionString;
             var profile = Guid.NewGuid();
-            db.Execute("INSERT INTO profiles(id,display_name,created_at) VALUES(@profile,'A','now')", new { profile });
+            db.Execute("INSERT INTO profiles(id,display_name,created_at) VALUES(@profile,'A',datetime('now'))", new { profile });
             DisplayWorkRow Insert(string type, string file)
             {
                 var row = new DisplayWorkRow { AssetId = Guid.NewGuid(), EditionId = Guid.NewGuid(), WorkId = Guid.NewGuid(), MediaType = type };
@@ -139,7 +140,39 @@ public sealed class StoryMomentTests
             Assert.Null((await service.ReadAsync(film.AssetId, request with { ProfileId = Guid.NewGuid() }, visible, default))!.KeptScene);
             var result = await service.ReadAsync(film.AssetId, request, visible, default);
             Assert.Contains("ship appear", result!.KeptScene!.Text);
+            var subtitles = new SubtitleIndexRepository(database);
+            var track = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
+                null, 2, "eng", "v1", null);
+            await subtitles.SaveIndexedTrackAsync(track, [new(0, 10000, 12000, "A ship on the horizon.")], [], "", DateTimeOffset.UtcNow);
+            var reviewed = repo.Resolve(film.AssetId, book.AssetId, null, false)!;
+            Assert.True(await repo.SaveAsync(reviewed, [new(0, new(PlacementKind.Time, 10000, 12000), position,
+                AlignmentEvidence.Phrase, 9, 8, .5)], default));
+            Assert.True(await repo.ReviewAsync(film.AssetId, new(profile, book.AssetId, reviewed.Revision,
+                0, AlignmentDecision.Keep, 0), default));
+            var alignment = new AdaptationAlignmentService(repo, subtitles, null!, null!);
+            var settings = new UserPlaybackSettingsService(database, new ProfileRepository(database));
+            var reader = new StoryMomentReader(new(database), new(database), new MediaAssetRepository(database), repo);
+            var fromBook = new StoryMomentRequest(profile, book.WorkId, 0, CompareVersions: true, BookSpine: 0, BookWord: 5);
+            var fromScreen = new StoryMomentRequest(profile, film.WorkId, 12, CompareVersions: true);
+            var states = new UserStateRepository(database);
+            Task<VersionComparison?> Compare(Guid id, StoryMomentRequest input, bool review = true) =>
+                reader.CompareAsync(id, input, visible, review, null!, alignment, states, settings, default);
+            Assert.Null(await Compare(book.AssetId, fromBook));
+            Assert.Null(await Compare(film.AssetId, fromScreen));
+            await settings.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+            Assert.Null(await Compare(book.AssetId, fromBook, false));
+            var reverse = await Compare(book.AssetId, fromBook);
+            Assert.Equal(position, reverse!.Passage);
+            Assert.Contains("ship appear", reverse.First.Text);
+            Assert.Equal("A ship on the horizon.", reverse.Second.Text);
+            Assert.Equal(film.AssetId, reverse.ScreenAsset);
+            var forward = await Compare(film.AssetId, fromScreen);
+            Assert.Equal(reverse.First, forward!.Second);
+            Assert.Equal(reverse.Second, forward.First);
+            Assert.Null(await states.GetAsync(profile, book.AssetId));
+            Assert.Null(await states.GetAsync(profile, film.AssetId));
             db.Execute("UPDATE media_assets SET content_hash='changed' WHERE id=@id", new { id = book.AssetId });
+            Assert.Null(await Compare(book.AssetId, fromBook));
             Assert.Null((await service.ReadAsync(film.AssetId, request, visible, default))!.KeptScene);
         }
         finally

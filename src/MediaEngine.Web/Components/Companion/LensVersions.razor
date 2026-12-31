@@ -7,7 +7,7 @@
 @implements IDisposable
 
 <section class="versions" aria-label="@L["Versions_Title"]">
-    <AppButton Label="@L[_result == null ? "Versions_Title" : "Versions_Hide"].Value" Disabled="_busy"
+    <AppButton Label="@L[_result != null ? "Versions_Hide" : BookPoint != null ? "Versions_Adaptation" : "Versions_Title"].Value" Disabled="_busy"
                ButtonStyle="AppButtonStyle.Outlined" OnClick="Toggle" data-lens-compare />
     @if (_result is { } result)
     {
@@ -15,7 +15,7 @@
             @foreach (var side in Sides(result))
             {
                 <article>
-                    <strong>@L[Key(side.Kind)] · @side.Title</strong>
+                    <strong>@L[BookPoint != null && side.Kind == "screen" ? "Versions_Reviewed" : Key(side.Kind)] · @side.Title</strong>
                     @if (side.Chapter is int chapter) { <p>@L["ProgressChoices_Chapter", chapter]</p> }
                     @if (side.AtMs is long at) { <p>@L["ProgressChoices_Seconds", at / 1000d]</p> }
                     @if (side.Text != null) { <p>@side.Text</p> }
@@ -33,6 +33,12 @@
             <p>@L[timing, Math.Abs(other - start) / 1000d]</p>
         }
         <small>@L[result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
+        @if (result.Passage != null && result.BookAsset != null && result.ScreenAsset != null && result.ScreenWork != null &&
+            Services.GetService<ReadingSyncTransfer>() != null && LibraryNotebook)
+        {
+            <AppButton Label="@L[BookPoint == null ? "Versions_Read" : "Versions_Watch"].Value"
+                       Disabled="_busy" OnClick="Choose" data-lens-adaptation />
+        }
         @if (result.Narration is { } match && (match.AudioId == Asset || Continue.HasDelegate))
         {
             <AppButton Label="@L[match.AudioId == Asset ? "Versions_Prepare" : "Versions_Continue"].Value"
@@ -47,6 +53,8 @@
     [Parameter] public bool LibraryNotebook { get; set; }
     [Parameter] public Guid Asset { get; set; }
     [Parameter] public Guid Work { get; set; }
+    [Parameter] public Func<string, EditionPosition?, Task<int[]?>>? BookPoint { get; set; }
+    [Parameter] public string? Locator { get; set; }
     [Parameter] public double Seconds { get; set; }
     [Parameter] public ReadingSyncMatchDto? Selected { get; set; }
     [Parameter] public EventCallback<ReadingSyncMatchDto> Continue { get; set; }
@@ -66,7 +74,8 @@
         "text" => "Versions_Passage", "screen" => "Versions_Screen", "cut" => "Versions_Cut", _ => "Versions_Narration"
     };
     private bool Current(VersionComparison result) => !_life.IsCancellationRequested && Seconds >= _requested &&
-        (result.Narration is { } match ? Selected == match || match.AudioId == Asset &&
+        (BookPoint != null ? result.BookAsset == Asset && result.Second.AtMs >= 0 && result.Passage != null :
+            result.Narration is { } match ? Selected == match || match.AudioId == Asset &&
             ReadingSyncTransfer.Near([match], Asset, Seconds) == match :
             Seconds * 1000 - result.First.AtMs is >= 0 and < 45000);
 
@@ -92,15 +101,34 @@
         _missing = false;
         try
         {
+            var point = BookPoint != null && Locator != null ? await BookPoint(Locator, null) : null;
+            if (BookPoint != null && point is not [>= 0, >= 0])
+            {
+                _result = null;
+                _missing = true;
+                return;
+            }
             var reply = await Api.GetStoryMomentsAsync(Asset,
-                new(Profile, Work, _requested, CompareVersions: true, SelectedRecording: Selected), _life.Token);
-            if (reply?.Comparison is not { } verified || !Current(verified) || proceed && verified != before)
+                new(Profile, Work, _requested, CompareVersions: true, SelectedRecording: Selected,
+                    BookSpine: point?[0], BookWord: point?[1]), _life.Token);
+            if (reply?.Comparison is not { } verified || proceed && verified != before ||
+                BookPoint != null && (verified.Passage == null || await BookPoint(Locator!, verified.Passage) is not { } checkedPoint ||
+                    !checkedPoint.SequenceEqual(point!)) || !Current(verified))
             {
                 _result = null;
                 _missing = true;
                 return;
             }
             _result = verified;
+            if (proceed && LibraryNotebook && verified.Passage != null && verified.BookAsset is Guid book &&
+                verified.ScreenWork is Guid work && Services.GetService<ReadingSyncTransfer>() is { } handoff)
+            {
+                var watching = BookPoint != null;
+                handoff.OfferAdaptation(Profile, watching ? work : book, verified);
+                Services.GetRequiredService<NavigationManager>().NavigateTo(watching
+                    ? $"/watch/player/{work:D}?adaptation=true" : $"/read/{book:D}");
+                return;
+            }
             if (!proceed || verified.Narration is not { } match) return;
             if (match.AudioId == Asset && Services.GetService<ReadingSyncTransfer>() is { } transfer)
             {

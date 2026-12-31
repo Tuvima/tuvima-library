@@ -1,6 +1,6 @@
 // The Engine counts words in the entire XHTML resource, including its title.
 // Bind the result to a visible text node only after checking the exact matched words.
-export function locatePassage(doc, anchor, full = false) {
+export function locatePassage(doc, anchor, full = false, adaptation = false) {
     const words = [];
     const walker = doc.createTreeWalker(doc.documentElement, 4 /* SHOW_TEXT */);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -25,8 +25,17 @@ export function locatePassage(doc, anchor, full = false) {
         if (checksum(i, count) !== anchor.wordCheck) continue;
         if (count < 6 && (i < before || i - before + 6 > words.length ||
             checksum(i - before, 6) !== anchor.contextCheck)) continue;
-        if (target || !doc.body?.contains(words[i].node) || words[i].node.parentElement.closest('script,style,[hidden]')) return null;
-        target = { ...words[i], last: words[i + count - 1] };
+        // Reviewed spans can start with the XHTML title. Verify the whole
+        // checksum but place the jump on the first visible body word.
+        let start = i;
+        if (adaptation) {
+            if (i !== anchor.firstWord) return null;
+            while (start < i + count && doc.head?.contains(words[start].node)) start++;
+            if (start >= i + count || words.slice(start, i + count).some(w =>
+                !doc.body?.contains(w.node) || w.node.parentElement.closest('script,style,[hidden],[aria-hidden="true"]'))) return null;
+        }
+        if (target || !doc.body?.contains(words[start].node) || words[start].node.parentElement.closest('script,style,[hidden]')) return null;
+        target = { ...words[start], last: words[i + count - 1] };
     }
     if (!target) return null;
     const range = doc.createRange();

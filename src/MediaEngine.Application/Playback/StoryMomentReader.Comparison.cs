@@ -65,6 +65,38 @@ public sealed partial class StoryMomentReader
 
         try
         {
+            if (request.BookSpine != null || request.BookWord != null)
+            {
+                if (kind != MediaType.Books || !canReview || request.SelectedRecording != null ||
+                    request.BookSpine is not int spine || request.BookWord is not int word)
+                {
+                    return null;
+                }
+
+                var screens = files.Values.Where(f => MediaTypeClassifier.Classify(f.MediaType) is MediaType.Movies or MediaType.TV)
+                    .Select(f => f.AssetId).ToHashSet();
+                var kept = adaptations.KeptPassage(asset, profile, screens, spine, word, ct);
+                if (kept is not { } pair || pair.Screen.End is not long end ||
+                    !await Available(asset, spine, null) || !await Available(pair.Source.Screen, null, end))
+                {
+                    return null;
+                }
+
+                var captionText = await alignment.ReviewedCaptionAsync(pair.Source, profile, pair.Book, pair.Screen.Start, end, ct);
+                if (captionText == null ||
+                    await AdaptationPreview.ReadAsync(pair.Source.BookPath, pair.Book, null, null, ct) is not { } passage ||
+                    adaptations.KeptPassage(asset, profile, screens, spine, word, ct) != kept ||
+                    level != await settings.GetSpoilerLevelAsync(profile, ct))
+                {
+                    return null;
+                }
+
+                var screen = files[pair.Source.Screen];
+                return new(new("text", current.Title, spine + 1, Text: passage.Text),
+                    new("screen", screen.Title, AtMs: pair.Screen.Start, Text: captionText),
+                    Passage: pair.Book, BookAsset: asset, ScreenAsset: screen.AssetId, ScreenWork: screen.WorkId);
+            }
+
             if (kind is MediaType.Books or MediaType.Audiobooks)
             {
                 var visible = files.ToDictionary(e => e.Key, e => e.Value.RootWorkId);
@@ -155,7 +187,8 @@ public sealed partial class StoryMomentReader
             }
 
             return new(new("screen", current.Title, AtMs: scene.Start, Text: line),
-                new("text", files[scene.Source.Book].Title, index + 1, Text: preview.Text), OtherCut: other);
+                new("text", files[scene.Source.Book].Title, index + 1, Text: preview.Text), OtherCut: other,
+                Passage: scene.Book, BookAsset: scene.Source.Book, ScreenAsset: asset, ScreenWork: current.WorkId);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException ||
             ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)

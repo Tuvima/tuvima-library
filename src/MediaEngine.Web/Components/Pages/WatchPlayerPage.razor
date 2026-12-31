@@ -9,6 +9,7 @@
 
 @namespace MediaEngine.Web.Components.Pages
 
+@inject IServiceProvider Services
 @inject IEngineApiClient ApiClient
 @inject NavigationManager Nav
 @inject UIOrchestratorService Orchestrator
@@ -103,8 +104,17 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         _loadError = null;
         StateHasChanged();
 
+        var preferences = Services.GetService<IUserPlaybackPreferencesAccessor>();
+        var profile = preferences?.ActiveProfileId;
+        var adaptation = Query.Bool("adaptation")
+            ? Services.GetService<ReadingSyncTransfer>()?.TakeAdaptation(profile, WorkId) : null;
+        if (Query.Bool("adaptation") && adaptation == null && Playback.CurrentItem?.WorkId != WorkId)
+        {
+            _loadError = L["Versions_Missing"];
+            return;
+        }
         // A film remembered across a page reload has no stream (RestoredVideoNeedsStart): it is started like any other film here.
-        if (!Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId && !Playback.RestoredVideoNeedsStart)
+        if (adaptation == null && !Restart && Playback.IsVideoMode && Playback.CurrentItem?.WorkId == WorkId && !Playback.RestoredVideoNeedsStart)
         {
             _detail = await ApiClient.GetLibraryItemDetailAsync(WorkId, ct);
         CheckCurrent();
@@ -127,7 +137,13 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
             return;
         }
 
-        var item = CreateVideoItem(WorkId, _detail, assetId.Value, Restart);
+        if (adaptation != null && (adaptation.ScreenAsset != assetId.Value || adaptation.ScreenWork != WorkId ||
+            adaptation.Second.AtMs is not >= 0 || profile == null || profile != preferences?.ActiveProfileId))
+        {
+            _loadError = L["Versions_Missing"];
+            return;
+        }
+        var item = CreateVideoItem(WorkId, _detail, assetId.Value, Restart, adaptation?.Second.AtMs / 1000d);
         _loading = false;
         StateHasChanged();
         await Playback.PlayVideoAsync(item, _detail.ShowName ?? _detail.Series ?? _detail.Title, ct);
@@ -174,7 +190,7 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         }
     }
 
-    private ListenQueueItem CreateVideoItem(Guid workId, LibraryItemDetailViewModel detail, Guid assetId, bool restart) => new()
+    private ListenQueueItem CreateVideoItem(Guid workId, LibraryItemDetailViewModel detail, Guid assetId, bool restart, double? scene = null) => new()
     {
         WorkId = workId,
         CollectionId = CollectionId,
@@ -192,7 +208,7 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
         CoverUrl = detail.CoverUrl,
         Duration = PlaybackVideoRuntime.NormalizeLibraryDetailRuntime(detail.Runtime),
         AssetId = assetId,
-        InitialPositionSeconds = restart ? 0 : null,
-        StartAtExactPosition = restart,
+        InitialPositionSeconds = scene ?? (restart ? 0 : null),
+        StartAtExactPosition = restart || scene != null,
     };
 }

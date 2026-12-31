@@ -1109,6 +1109,48 @@ export async function syncPageWord(cfi, selection = null) {
     return count(before) + Math.floor(count(page) / 2);
 }
 
+// Only coordinates leave the reader. Recheck the kept words against the original
+// section and require overlap with the actual page, selection or saved highlight.
+export async function adaptationPoint(cfi, anchor = null) {
+    const state = session;
+    const resolved = state?.view?.resolveCFI(cfi);
+    const index = resolved?.index;
+    if (!Number.isInteger(index) || index < 0) return null;
+    const doc = await state.book.sections[index]?.createDocument?.();
+    if (!doc || state !== session || state.disposed) return null;
+    const range = resolved.anchor(doc);
+    if (!range) return null;
+    if (anchor) {
+        if (index !== anchor.spineIndex) return null;
+        const passage = locatePassage(doc, anchor, true, true);
+        if (!passage || passage.compareBoundaryPoints(Range.END_TO_START, range) >= 0 ||
+            passage.compareBoundaryPoints(Range.START_TO_END, range) <= 0) return null;
+    }
+    const walker = doc.createTreeWalker(doc.documentElement, 4);
+    let word = 0, first = -1;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const token of node.data.matchAll(/[\p{L}\p{Nd}]+(?:['’]+[\p{L}\p{Nd}]+)*/gu)) {
+            const end = token.index + token[0].length;
+            if (range.comparePoint(node, token.index) === 1)
+                return first < 0 ? null : [index, Math.floor((first + word - 1) / 2)];
+            if (first < 0 && range.comparePoint(node, end) >= 0 &&
+                !(range.startContainer === node && range.startOffset === end)) first = word;
+            if (range.endContainer === node && range.endOffset === token.index && first >= 0)
+                return [index, Math.max(first, Math.floor((first + word - 1) / 2))];
+            word++;
+        }
+    }
+    return first < 0 ? null : [index, Math.floor((first + word - 1) / 2)];
+}
+
+export async function adaptationDestination(anchor) {
+    const state = session;
+    const doc = await state?.book.sections[anchor.spineIndex]?.createDocument?.();
+    if (!doc || state !== session || state.disposed) return null;
+    const range = locatePassage(doc, anchor, false, true);
+    return range ? state.view.getCFI(anchor.spineIndex, range) : null;
+}
+
 export async function syncDestination(anchor, cfi, onPage, selection = null) {
     const state = session;
     const here = state?.view?.lastLocation;

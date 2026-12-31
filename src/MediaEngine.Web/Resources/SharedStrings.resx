@@ -20061,6 +20061,10 @@
   <data name="Lens_HoursAgo" xml:space="preserve"><value>{0} h ago</value></data>
   <data name="Lens_DaysAgo" xml:space="preserve"><value>{0} d ago</value></data>
   <data name="Versions_Title" xml:space="preserve"><value>Compare versions here</value></data>
+  <data name="Versions_Adaptation" xml:space="preserve"><value>Compare with a movie or episode</value></data>
+  <data name="Versions_Reviewed" xml:space="preserve"><value>Reviewed scene</value></data>
+  <data name="Versions_Read" xml:space="preserve"><value>Read from this passage</value></data>
+  <data name="Versions_Watch" xml:space="preserve"><value>Watch from this scene</value></data>
   <data name="Versions_Hide" xml:space="preserve"><value>Close comparison</value></data>
   <data name="Versions_Passage" xml:space="preserve"><value>Passage</value></data>
   <data name="Versions_Narration" xml:space="preserve"><value>Narration</value></data>
