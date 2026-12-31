@@ -23,13 +23,17 @@ public sealed class PrivateWorldBookTests
     public async Task EarlierBookMentionsStayLocalAndDoNotProveAnAppearance(
         string title, string qid, string isbn, string speaker, string place)
     {
+        var crowd = string.Concat(Enumerable.Range(0, 130).Select(i =>
+            $"<p>Reader{(char)('a' + i / 26)}{(char)('a' + i % 26)} said hello.</p>"));
         var book = Book(title, isbn, $"""
             <p>{speaker} said nothing about the purple test card.</p>
             <p>They arrived in {place}.</p><p>Now.</p>
-            <p>“Test,” replied {speaker}.</p>
-            <p>They walked through {place}.</p><p>Later.</p>
+            <p>“Test,” replied <em>{speaker}</em>.</p>
+            <p>They walked through <span><strong>{place}</strong></span>.</p><p>Later.</p>
             <p hidden="hidden">{speaker} said something.</p>
             <p>Future said hello to {speaker}.</p>
+            {crowd}
+            <p>Juno murmured softly.</p><p>“Yes,” murmured Juno.</p><p>End.</p>
             """);
         var hash = Convert.ToHexStringLower(SHA256.HashData(book));
         DapperConfiguration.Configure();
@@ -104,6 +108,9 @@ public sealed class PrivateWorldBookTests
             Assert.Equal(2, repeated.Memory!.Encounters.Length);
             Assert.All(repeated.Memory.Encounters, x => Assert.Equal("Mention", x.Kind));
             Assert.Empty((await Read(later with { Selection = "Future" }))!.Memory!.Encounters);
+            var late = (await Read(request with { Selection = "juno", Locator = "epubcfi(/6/2!/4/282/1:0)" }, SpoilerLevel.Strict))!;
+            Assert.Equal("Juno", late.Links.First(x => x.Forward).Target);
+            Assert.Equal(2, late.Memory!.Encounters.Length);
             sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE key='description'");
             Assert.Empty((await Read(request))!.Links);
             sql.Execute("UPDATE canonical_values SET needs_review=0 WHERE key='description'");
@@ -154,6 +161,28 @@ public sealed class PrivateWorldBookTests
         {
             Assert.NotNull(KoReaderEpubPoint.Map(new MemoryStream(bytes), row.Locator, false));
         }
+    }
+
+    [Fact]
+    public void FormattedNamesKeepRealTextAnchorsAndStopInsideTheSelection()
+    {
+        var bytes = Book("Test", "", """
+            <p><em>Na</em>oko said hello.</p>
+            <p>They <span hidden="hidden">returned to London</span> today.</p>
+            <p>They arrived in <strong><i>Tokyo</i></strong>. Next Se<em>the</em> replied.</p>
+            <p>Future.</p>
+            """);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        BookParagraph[] Read(string suffix) =>
+            [.. KoReaderEpubPoint.Earlier(bytes, hash, $"epubcfi(/6/2!/4/6{suffix})", default)];
+        var rows = Read("/4/1:2");
+        Assert.Equal(["Naoko said hello.", "They arrived in Tokyo. Next "], rows.Select(x => x.Text));
+        Assert.Equal(["epubcfi(/6/2!/4/2/2/1:0)", "epubcfi(/6/2!/4/6/1:0)"], rows.Select(x => x.Locator));
+        Assert.Equal("They arrived in ", Read("/2/2/1:3")[1].Text);
+        Assert.Equal("They arrived in Tokyo. ", Read("/3:4")[1].Text);
+        Assert.Empty(Read("/7:1"));
+        Assert.Empty(Read("/2:0"));
+        Assert.Null(KoReaderEpubPoint.Map(new MemoryStream(bytes), rows[0].Locator, false));
     }
 
     [Fact]

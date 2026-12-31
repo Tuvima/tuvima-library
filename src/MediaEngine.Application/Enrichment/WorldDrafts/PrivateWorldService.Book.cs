@@ -10,12 +10,13 @@ internal sealed partial class PrivateWorldService
 {
     private const string ProperName = @"\p{Lu}[\p{Ll}\p{M}’'-]+(?: \p{Lu}[\p{Ll}\p{M}’'-]+)?";
     private const RegexOptions BookPatternOptions = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant;
+    private const string SpeechVerb = @"(?:said|asked|replied|whispered|answered|shouted|murmured|cried|called out|exclaimed|muttered)";
     private static readonly Regex Speech = new(
-        @"\b(?<name>" + ProperName + @") (?:said|asked|replied|whispered|answered|shouted)\b", BookPatternOptions);
+        @"\b(?<name>" + ProperName + @") " + SpeechVerb + @"\b", BookPatternOptions);
     private static readonly Regex Attribution = new(
-        """[”’"]\s+(?:said|asked|replied|whispered|answered|shouted) (?<name>""" + ProperName + @")[.,!?]", BookPatternOptions);
+        """[”’"]\s+""" + SpeechVerb + " (?<name>" + ProperName + @")[.,!?]", BookPatternOptions);
     private static readonly Regex Place = new(
-        @"\b(?:arrived in|lived in|lives in|walked through|returned to|stayed in|moved to|streets of|city of|town of) (?<name>" +
+        @"\b(?:arrived in|lived in|lives in|walked through|returned to|stayed in|moved to|grew up in|was born in|settled in|traveled to|travelled to|streets of|city of|town of) (?<name>" +
         ProperName + @")\b", BookPatternOptions);
 
     private sealed record BookHints(List<LensMoment> Mentions, List<WorldLink> Links);
@@ -58,7 +59,9 @@ internal sealed partial class PrivateWorldService
                 }
             }
         }
-        foreach (var (name, evidence) in roles)
+        bool Selected(string name) => string.Equals(name, term, StringComparison.OrdinalIgnoreCase);
+        // Reserve space for the selected name even late in a book with a large cast.
+        foreach (var (name, evidence) in roles.OrderByDescending(pair => Selected(pair.Key)))
         {
             if (evidence.Role.Length == 0)
             {
@@ -104,7 +107,7 @@ internal sealed partial class PrivateWorldService
                 {
                     roles[name] = (old.Role == role ? role : "", old.First, old.Repeated || old.First != paragraph.Locator);
                 }
-                else if (roles.Count < 128)
+                else if (roles.Count < 128 || roles.Count == 128 && Selected(name))
                 {
                     roles[name] = (role, paragraph.Locator, false);
                 }
