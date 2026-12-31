@@ -49,7 +49,7 @@ internal sealed partial class PrivateWorldService
 
     internal async Task<LensView?> LensAsync(Guid asset, LensRequest request, Func<Task<bool>> access,
         Func<Task<SpoilerLevel>> preference, CancellationToken ct, int recapAfterDays = 7,
-        Func<WorldFile, Task<byte[]?>>? loadBook = null)
+        Func<Guid, string, Task<byte[]?>>? loadBook = null)
     {
         using var store = new PrivateWorldStore(database);
         store.Observe();

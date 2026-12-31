@@ -10,7 +10,6 @@ using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
-using MediaEngine.Storage;
 using Microsoft.AspNetCore.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
@@ -206,14 +205,14 @@ internal static partial class PrivateWorldEndpoints
         {
             request = request with { IncludePassages = false };
         }
-        async Task<byte[]?> Book(WorldFile file)
+        async Task<byte[]?> Book(Guid work, string hash)
         {
-            if (await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(file.Work, ct))
+            if (await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(work, ct))
             {
                 return null;
             }
-            var media = await services.GetRequiredService<IMediaAssetRepository>().FindByIdAsync(file.Asset, ct);
-            if (media is null || media.ContentHash != file.Hash || !Path.IsPathFullyQualified(media.FilePathRoot) ||
+            var media = await services.GetRequiredService<IMediaAssetRepository>().FindByIdAsync(asset, ct);
+            if (media is null || media.ContentHash != hash || !Path.IsPathFullyQualified(media.FilePathRoot) ||
                 !string.Equals(Path.GetExtension(media.FilePathRoot), ".epub", StringComparison.OrdinalIgnoreCase))
             {
                 return null;

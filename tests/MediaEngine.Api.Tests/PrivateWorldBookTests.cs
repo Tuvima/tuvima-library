@@ -67,7 +67,7 @@ public sealed class PrivateWorldBookTests
             var bytes = book;
             Task<LensView?> Read(LensRequest input, SpoilerLevel level = SpoilerLevel.Everything, bool allowed = true) =>
                 service.LensAsync(asset, input, () => Task.FromResult(allowed), () => Task.FromResult(level),
-                    default, loadBook: _ => { loads++; return Task.FromResult<byte[]?>(bytes); });
+                    default, loadBook: (_, _) => { loads++; return Task.FromResult<byte[]?>(bytes); });
             Assert.Null(await Read(request, allowed: false));
             Assert.Empty((await Read(request with { IncludePassages = false }))!.Links);
             Assert.Empty((await Read(request with { FollowDevice = "device" }))!.Links);
@@ -92,7 +92,7 @@ public sealed class PrivateWorldBookTests
             Assert.Equal(4, (await Read(selection))!.Links.Length);
             var checks = 0;
             Assert.Null(await service.LensAsync(asset, request, () => Task.FromResult(++checks == 1),
-                () => Task.FromResult(SpoilerLevel.Everything), default, loadBook: _ => Task.FromResult<byte[]?>(book)));
+                () => Task.FromResult(SpoilerLevel.Everything), default, loadBook: (_, _) => Task.FromResult<byte[]?>(book)));
             var later = request with { Locator = "epubcfi(/6/2!/4/16/1:3)" };
             var repeated = (await Read(later, SpoilerLevel.Strict))!;
             Assert.Equal(4, repeated.Links.Length);

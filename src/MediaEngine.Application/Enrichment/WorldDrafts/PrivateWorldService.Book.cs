@@ -23,7 +23,7 @@ internal sealed partial class PrivateWorldService
     private sealed record BookHints(List<LensMoment> Mentions, List<WorldLink> Links);
 
     private static async Task<BookHints?> ReadBookAsync(PrivateWorldStore store, WorldFile file, LensRequest request,
-        SpoilerLevel level, Func<WorldFile, Task<byte[]?>>? load, CancellationToken ct)
+        SpoilerLevel level, Func<Guid, string, Task<byte[]?>>? load, CancellationToken ct)
     {
         if (load is null || !request.Recall || !request.IncludePassages || file.Media != "Books" ||
             request.Source is { Kind: not "confirmed" } || request.FollowDevice != null || request.Locator is not { } locator ||
@@ -31,7 +31,7 @@ internal sealed partial class PrivateWorldService
         {
             return null;
         }
-        var bytes = await load(file);
+        var bytes = await load(file.Work, file.Hash);
         if (bytes == null || !Convert.ToHexStringLower(SHA256.HashData(bytes)).Equals(file.Hash, StringComparison.OrdinalIgnoreCase))
         {
             return null;
