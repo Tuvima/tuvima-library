@@ -3,7 +3,7 @@ namespace MediaEngine.Contracts.Playback;
 // Phone requests use the followed file, never just a work or series id.
 public sealed record StoryMomentRequest(Guid ProfileId, Guid WorkId, double PositionSeconds,
     bool IncludeChoices = false, string? Search = null, bool Suggest = false, bool RevealKeptScene = false,
-    bool CompareVersions = false, ReadingSyncMatchDto? SelectedRecording = null);
+    bool CompareVersions = false, ReadingSyncMatchDto? SelectedRecording = null, int? BookSpine = null, int? BookWord = null);
 
 public sealed record StoryBookmarkLink(Guid ProfileId, Guid Scene, Guid? Narration, Guid? RemoveNarration = null);
 
@@ -18,7 +18,8 @@ public sealed record KeptScenePassage(string Title, long StartMs, string? Headin
 
 public sealed record VersionSide(string Kind, string Title, int? Chapter = null, long? AtMs = null, string? Text = null);
 public sealed record VersionComparison(VersionSide First, VersionSide Second, ReadingSyncMatchDto? Narration = null,
-    VersionSide? OtherCut = null);
+    VersionSide? OtherCut = null, EditionPosition? Passage = null, Guid? BookAsset = null,
+    Guid? ScreenAsset = null, Guid? ScreenWork = null);
 
 public sealed record StoryMoments(StoryMoment[] Saved, StoryMark[] Choices,
     ReadingSyncMatchDto? Current, StoryMention[] Mentions, KeptScenePassage? KeptScene = null,

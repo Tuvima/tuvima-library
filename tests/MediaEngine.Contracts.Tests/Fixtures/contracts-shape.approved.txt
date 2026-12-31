@@ -10417,6 +10417,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMomentRequest
   RevealKeptScene: System.Boolean | nullability=not-null | accessors=get,init
   CompareVersions: System.Boolean | nullability=not-null | accessors=get,init
   SelectedRecording: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
+  BookSpine: System.Int32? | nullability=nullable | accessors=get,init
+  BookWord: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoments
   Saved: MediaEngine.Contracts.Playback.StoryMoment[] | nullability=not-null | accessors=get,init
@@ -10572,6 +10574,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionComparison
   Second: MediaEngine.Contracts.Playback.VersionSide | nullability=not-null | accessors=get,init
   Narration: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
   OtherCut: MediaEngine.Contracts.Playback.VersionSide | nullability=nullable | accessors=get,init
+  Passage: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  BookAsset: System.Guid? | nullability=nullable | accessors=get,init
+  ScreenAsset: System.Guid? | nullability=nullable | accessors=get,init
+  ScreenWork: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionSide
   Kind: System.String | nullability=not-null | accessors=get,init

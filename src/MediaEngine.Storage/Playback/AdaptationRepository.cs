@@ -238,6 +238,46 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             ? null : latest;
     }
 
+    // Only inspect pairs this profile reviewed. Never infer a scene from chapter or title alone.
+    public (AdaptationSource Source, EditionPosition Book, EditionPosition Screen)? KeptPassage(
+        Guid book, Guid profile, IReadOnlySet<Guid> visibleScreens, int spine, int word, CancellationToken ct)
+    {
+        if (profile == Guid.Empty || spine < 0 || word < 0 || visibleScreens.Count == 0)
+        {
+            return null;
+        }
+        using var db = database.CreateConnection();
+        var screens = db.Query<Guid>(new CommandDefinition("""
+            SELECT DISTINCT screen_id FROM adaptation_reviews
+            WHERE book_id=@book AND profile_id=@profile ORDER BY screen_id
+            """, new { book, profile }, cancellationToken: ct));
+        (AdaptationSource Source, EditionPosition Book, EditionPosition Screen)? found = null;
+        foreach (var screen in screens.Where(visibleScreens.Contains))
+        {
+            foreach (var ai in new[] { false, true })
+            {
+                ct.ThrowIfCancellationRequested();
+                var source = Resolve(db, null, screen, book, null, false, ai);
+                if (source?.Track == null || Read(source, profile) is not { } list)
+                {
+                    continue;
+                }
+                foreach (var c in list.Candidates.Where(c => c.Decision == AlignmentDecision.Keep &&
+                    c.Book.Kind == PlacementKind.Passage && c.Book.IsValid() && c.Book.SpineIndex == spine &&
+                    c.Book.Start <= word && word <= c.Book.End && c.Screen.Kind == PlacementKind.Time &&
+                    c.Screen.IsValid() && c.Screen.End != null))
+                {
+                    if (found is { } prior && (prior.Source.Screen != screen || prior.Screen != c.Screen || prior.Book != c.Book))
+                    {
+                        return null;
+                    }
+                    found = (source, c.Book, c.Screen);
+                }
+            }
+        }
+        return found;
+    }
+
     // Different cuts can place the same passage at unrelated clocks. Only the same kept
     // book span in both cuts is evidence. Never interpolate between scenes.
     public (AdaptationSource Source, long Start)? SamePassage(Guid screen, Guid profile, Guid book, EditionPosition passage)

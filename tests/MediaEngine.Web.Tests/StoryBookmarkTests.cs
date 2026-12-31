@@ -10,6 +10,47 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class StoryBookmarkTests : AsyncBunitContext
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading)
+    {
+        Services.AddScoped<ReadingSyncTransfer>();
+        var profile = Guid.NewGuid();
+        var screen = Guid.NewGuid();
+        var book = Guid.NewGuid();
+        var work = Guid.NewGuid();
+        var text = new VersionSide("text", "At sea", 2, Text: "The crew watched a ship appear in the harbour.");
+        var scene = new VersionSide("screen", "At sea · The crossing", AtMs: 10000, Text: "A ship on the horizon.");
+        var passage = new EditionPosition(PlacementKind.Passage, 0, 8, 1, 53);
+        var match = new VersionComparison(reading ? text : scene, reading ? scene : text,
+            Passage: passage, BookAsset: book, ScreenAsset: screen, ScreenWork: work);
+        var reads = 0;
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), args =>
+            {
+                var sent = Assert.IsType<StoryMomentRequest>(args![1]);
+                Assert.Equal(reading ? 1 : (int?)null, sent.BookSpine);
+                Assert.Equal(reading ? 4 : (int?)null, sent.BookWord);
+                reads++;
+                return Task.FromResult(new StoryMoments([], [], null, [], Comparison: match));
+            })));
+        var view = Render<LensVersions>(p => p.Add(x => x.Profile, profile).Add(x => x.Work, reading ? Guid.NewGuid() : work)
+            .Add(x => x.Asset, reading ? book : screen).Add(x => x.Seconds, reading ? 0d : 12d)
+            .Add(x => x.LibraryNotebook, true).Add(x => x.Locator, "point")
+            .Add(x => x.BookPoint, reading ? (_, _) => Task.FromResult<int[]?>([1, 4]) : null));
+        var transfer = Services.GetRequiredService<ReadingSyncTransfer>();
+        var target = reading ? work : book;
+        view.Find("button").Click();
+        Assert.Contains("ship appear", view.Markup);
+        Assert.Contains("horizon", view.Markup);
+        Assert.Null(transfer.TakeAdaptation(profile, target));
+        view.Find("[data-lens-adaptation]").Click();
+        Assert.Equal(2, reads);
+        Assert.Equal(match, transfer.TakeAdaptation(profile, target));
+        Assert.Null(transfer.TakeAdaptation(profile, target));
+    }
+
     [Fact]
     public void ComparingDoesNotOfferHandoffAndRewindDropsThePassage()
     {

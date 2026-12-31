@@ -6,13 +6,32 @@ namespace MediaEngine.Web.Services.Playback;
 /// <summary>A single, short-lived request to preview a passage in this circuit. Never persisted in the address.</summary>
 public sealed class ReadingSyncTransfer
 {
+    private (Guid Profile, Guid Target, VersionComparison Match, long At)? _adaptation;
+
+    public void OfferAdaptation(Guid profile, Guid target, VersionComparison match)
+    {
+        _pending = null;
+        _adaptation = (profile, target, match, Environment.TickCount64);
+    }
+
+    public VersionComparison? TakeAdaptation(Guid? profile, Guid target)
+    {
+        var pending = _adaptation;
+        _adaptation = null;
+        return pending is { } p && profile == p.Profile && target == p.Target &&
+            Environment.TickCount64 - p.At < 60000 ? p.Match : null;
+    }
+
     private (Guid Profile, ReadingSyncMatchDto Match, double? Seconds, long At)? _pending;
 
     internal event Action<Guid, Guid>? Prepared;
     internal void NotifyPrepared(Guid profile, Guid audio) => Prepared?.Invoke(profile, audio);
 
-    public void Offer(Guid profile, ReadingSyncMatchDto match, double? seconds = null) =>
+    public void Offer(Guid profile, ReadingSyncMatchDto match, double? seconds = null)
+    {
+        _adaptation = null;
         _pending = (profile, match, seconds, Environment.TickCount64);
+    }
 
     public ReadingSyncMatchDto? Take(Guid? profile, Guid book) => Take(profile, book, out _);
 

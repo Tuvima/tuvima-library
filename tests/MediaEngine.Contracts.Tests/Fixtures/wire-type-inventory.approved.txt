@@ -12132,6 +12132,8 @@
   RevealKeptScene: System.Boolean | json=revealKeptScene | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CompareVersions: System.Boolean | json=compareVersions | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SelectedRecording: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | json=selectedRecording | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookSpine: System.Int32? | json=bookSpine | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookWord: System.Int32? | json=bookWord | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.StoryMoments
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -12325,6 +12327,10 @@
   Second: MediaEngine.Contracts.Playback.VersionSide | json=second | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Narration: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | json=narration | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   OtherCut: MediaEngine.Contracts.Playback.VersionSide | json=otherCut | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Passage: MediaEngine.Contracts.Playback.EditionPosition | json=passage | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookAsset: System.Guid? | json=bookAsset | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ScreenAsset: System.Guid? | json=screenAsset | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ScreenWork: System.Guid? | json=screenWork | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.VersionSide
   kind=class | converter=default | number-handling=default | unmapped=default

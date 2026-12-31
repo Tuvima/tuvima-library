@@ -170,7 +170,7 @@
         {
             @if (PreferencesAccessor.ActiveProfileId is Guid lensProfile)
             {
-                <MediaEngine.Web.Components.Companion.LocalLens GoCfi="GoToPlaceAsync" LibraryNotebook="true" @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Progress="@(_fraction * 100)" Locator="@_latestCfi"
+                <MediaEngine.Web.Components.Companion.LocalLens GoCfi="GoToPlaceAsync" LibraryNotebook="true" CanReview="@(Session.Authority?.EffectiveAdministrator == true)" BookPoint="AdaptationPointAsync" @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Progress="@(_fraction * 100)" Locator="@_latestCfi"
                     Recording="@(_syncPreview?.Audio != null ? _syncPreview.Match : null)" ContinueRecording="ContinueFromLensAsync" />
                 <MediaEngine.Web.Components.Reader.NotebookButton Asset="AssetId" Cfi="@_latestCfi" GoCfi="GoToPlaceAsync" />
             }
@@ -272,7 +272,7 @@
                 <div class="br-selection-actions">
                     @if (PreferencesAccessor.ActiveProfileId is Guid selectionProfile)
                     {
-                        <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="selectionProfile" Asset="AssetId"
+                        <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="selectionProfile" CanReview="@(Session.Authority?.EffectiveAdministrator == true)" BookPoint="AdaptationPointAsync" Asset="AssetId"
                             Locator="@selected.Cfi" Selection="@selected.Text" GoCfi="GoToPlaceAsync" Progress="@(_fraction * 100)"
                             Recording="@(_selectionPreview?.Selection == selected.Cfi ? _selectionPreview?.Match : null)" ContinueRecording="ContinueFromLensAsync" />
                     }
@@ -296,7 +296,7 @@
                 <div class="br-quote">@editing.SelectedText</div>
                 @if (PreferencesAccessor.ActiveProfileId is Guid savedProfile)
                 {
-                    <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="savedProfile" Asset="AssetId"
+                    <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="savedProfile" CanReview="@(Session.Authority?.EffectiveAdministrator == true)" BookPoint="AdaptationPointAsync" Asset="AssetId"
                         Locator="@editing.CfiRange" Selection="@editing.SelectedText" GoCfi="GoToPlaceAsync" Progress="@(_fraction * 100)" />
                 }
                 <div class="br-swatches" role="group" aria-label="@L["BookReader_HighlightColour"].Value">
@@ -595,7 +595,12 @@
                 _returnPage = restored.Cfi;
                 _passageCfi = lastLocation;
             }
-            if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId, out var pausedSeconds) is { } requested)
+            if (SyncServices.GetService<ReadingSyncTransfer>()?.TakeAdaptation(PreferencesAccessor.ActiveProfileId, AssetId)
+                is { Passage: { } passage, BookAsset: Guid bookId } && bookId == AssetId)
+            {
+                await OpenAdaptationAsync(passage, bookId, openingProfile);
+            }
+            else if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId, out var pausedSeconds) is { } requested)
             {
                 _requested = requested;
                 _pausedSeconds = pausedSeconds;
