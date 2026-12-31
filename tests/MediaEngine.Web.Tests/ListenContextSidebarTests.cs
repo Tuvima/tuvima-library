@@ -281,7 +281,8 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         Assert.Equal(request, playback.PlaybackRequestVersion);
         Assert.Equal(NowPlayingRoute.Path, new Uri(Services.GetRequiredService<NavigationManager>().Uri).AbsolutePath);
         Assert.Equal(PlaybackPresentationSurface.Docked, playback.PresentationSurface);
-        Assert.Single(cut.FindAll("button[aria-label='Close']"));
+        AssertTransportProjected(cut);
+        Assert.Empty(cut.FindAll("button[aria-label='Close']"));
     }
 
     [Theory]
@@ -314,7 +315,7 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
 
         Assert.True(device.IsMobile);
         Assert.Equal(phone ? 1 : 0, cut.FindAll(".playback-full--phone").Count);
-        // The phone owns its inline chapter list. Desktop routes the dock tool to the page.
+        // The phone owns its inline chapter list. The desktop page owns Chapters and receives the transport.
         var chapterTools = cut.FindComponents<ListenDockTool>().Where(tool => tool.Instance.PanelKey == "chapters").ToList();
         if (phone)
         {
@@ -322,7 +323,8 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         }
         else
         {
-            Assert.True(Assert.Single(chapterTools).Instance.Inline);
+            Assert.Empty(chapterTools);
+            AssertTransportProjected(cut);
         }
         Assert.Equal(phone ? 1 : 0, cut.FindAll("[data-playback-tool-row] [data-playback-tool='Chapters']").Count);
         Assert.Equal(requestVersion, playback.PlaybackRequestVersion);
@@ -613,13 +615,8 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-chapters-identity]")));
         Assert.Equal("chapters", workspace.For(playback).ActivePanelKey);
 
-        // On a desktop Now playing is the page: the bar's Chapters tool then selects the page's tab and the Now playing tool shows as selected.
-        await cut.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(NowPlayingRoute.Path));
-        cut.WaitForAssertion(() =>
-        {
-            Assert.True(cut.FindComponents<ListenDockTool>().Single(tool => tool.Instance.PanelKey == "chapters").Instance.Inline);
-            Assert.Contains("is-selected", cut.Find("[data-playback-zone='tools'] button[aria-label='Now playing']").ClassName);
-        });
+        // Expanding moves the transport to the page and releases the dock panel.
+        await OpenNowPlayingPageAsync(cut);
         playback.SetPresentationSurface(PlaybackPresentationSurface.NowPlaying);
 
         var device = Services.GetRequiredService<DeviceContextService>();
@@ -734,6 +731,9 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         var cut = Render<ListenNowPlayingBar>();
         cut.WaitForAssertion(() => Assert.True(jsRuntime.OffCalls > 0));
 
+        // Supply the same section outlets as the routed desktop page.
+        Render<Microsoft.AspNetCore.Components.Sections.SectionOutlet>(p => p.Add(c => c.SectionName, "listen-transport"));
+        var tools = Render<Microsoft.AspNetCore.Components.Sections.SectionOutlet>(p => p.Add(c => c.SectionName, "listen-tools"));
         var firstStableOffCalls = jsRuntime.OffCalls;
         await OpenNowPlayingPageAsync(cut);
         await LeaveNowPlayingPageAsync(cut);
@@ -764,9 +764,9 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
 
         // The moon's accessible name says the timer is on while it runs (the bar no longer overrides the panel's own wording), and a one-chapter book still
         // hands its chapter to the panel.
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-playback-zone='tools'] button[aria-label='Sleep timer, on']")));
-        Assert.Empty(cut.FindAll("[data-playback-zone='tools'] button[aria-label='Sleep timer']"));
-        Assert.Single(cut.FindComponent<SleepTimerPanel>().Instance.Chapters);
+        tools.WaitForAssertion(() => Assert.NotEmpty(tools.FindAll("[data-playback-zone='tools'] button[aria-label='Sleep timer, on']")));
+        Assert.Empty(tools.FindAll("[data-playback-zone='tools'] button[aria-label='Sleep timer']"));
+        Assert.Single(tools.FindComponent<SleepTimerPanel>().Instance.Chapters);
 
         // Unified player v2 A4 and D16: the timer lives in the session, so opening Now playing and closing it again neither resets nor moves the
         // deadline, and the bar's Sleep timer panel keeps showing the session's own state.
@@ -1186,17 +1186,22 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         Duration = "3:24",
     };
 
-    // Now playing on a desktop is the routed page (unified player v2 D24): the bar knows it is open from the address and shows its Now playing tool as selected.
+    private static void AssertTransportProjected(IRenderedComponent<ListenNowPlayingBar> bar)
+    {
+        Assert.True(bar.FindComponents<PlaybackSlot>().Single(slot => slot.Instance.Name == "listen-transport").Instance.Project);
+        Assert.Empty(bar.FindAll("[data-playback-shell]"));
+    }
+
     private async Task OpenNowPlayingPageAsync(IRenderedComponent<ListenNowPlayingBar> bar)
     {
         await bar.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo(NowPlayingRoute.Path));
-        bar.WaitForAssertion(() => Assert.Contains("is-selected", bar.Find("[data-playback-zone='tools'] button[aria-label='Now playing']").ClassName));
+        bar.WaitForAssertion(() => AssertTransportProjected(bar));
     }
 
     private async Task LeaveNowPlayingPageAsync(IRenderedComponent<ListenNowPlayingBar> bar)
     {
         await bar.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo("/listen"));
-        bar.WaitForAssertion(() => Assert.DoesNotContain("is-selected", bar.Find("[data-playback-zone='tools'] button[aria-label='Now playing']").ClassName));
+        bar.WaitForAssertion(() => Assert.Single(bar.FindAll("[data-playback-shell]")));
     }
 
     private sealed class BarToggle : ComponentBase
