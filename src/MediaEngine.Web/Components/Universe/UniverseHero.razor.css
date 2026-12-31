@@ -104,14 +104,16 @@
 .universe-hero__wash { filter: blur(12px); opacity: .55; }
 .universe-hero__actions { position: absolute; top: 1rem; right: 1rem; margin: 0; }
 .universe-hero__copy { padding-right: 3rem; }
-@media (min-width: 641px) {
+@media (min-width: 600px) {
     .universe-hero { grid-template-columns: minmax(0, 1fr) minmax(12rem, 30%); min-height: 19rem; }
     .universe-hero__art { grid-column: 2; grid-row: 1; }
     .universe-hero__copy { grid-column: 1; grid-row: 1; }
 }
 .universe-hero__kicker { font-size: var(--tl-type-secondary-size); letter-spacing: .1em; color: var(--tl-text-secondary); }
 .universe-hero__title { font: 600 var(--tl-type-hero-size)/1.12 var(--font-ui); letter-spacing: -.04em; }
-@media (max-width: 640px) {
+@media (max-width: 600px) {
+    .universe-hero { grid-template-columns: minmax(0, 1fr); }
+    .universe-hero__art, .universe-hero__copy { grid-column: auto; grid-row: auto; }
     .universe-hero:has(.universe-hero__backdrop) { min-height: 18rem; align-items: end; }
     .universe-hero:has(.universe-hero__backdrop) .universe-hero__art { display: none; }
     .universe-hero__description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
