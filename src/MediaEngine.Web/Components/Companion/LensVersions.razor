@@ -15,7 +15,7 @@
             @foreach (var side in Sides(result))
             {
                 <article>
-                    <strong>@L[BookPoint != null && side.Kind == "screen" ? "Versions_Reviewed" : Key(side.Kind)] · @side.Title</strong>
+                    <strong>@L[BookPoint != null && side.Kind == "screen" ? (result.Automatic ? "Versions_MatchedScene" : "Versions_Reviewed") : Key(side.Kind)] · @side.Title</strong>
                     @if (side.Chapter is int chapter) { <p>@L["ProgressChoices_Chapter", chapter]</p> }
                     @if (side.AtMs is long at) { <p>@L["ProgressChoices_Seconds", at / 1000d]</p> }
                     @if (side.Text != null) { <p>@side.Text</p> }
@@ -57,7 +57,7 @@
             <p>@L[timing, Math.Abs(other - start) / 1000d]</p>
         }
         <small>@L[result.Second.Kind is "omitted" or "screenOnly" ? "Versions_Absence" :
-            result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
+            result.Automatic ? "Versions_Automatic" : result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
         @if (result.Passage != null && result.BookAsset != null && result.ScreenAsset != null && result.ScreenWork != null &&
             Services.GetService<ReadingSyncTransfer>() != null && LibraryNotebook)
         {

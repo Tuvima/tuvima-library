@@ -85,6 +85,32 @@ public sealed partial class StoryMomentReader
                 adaptations.Read(source, profile) is { } review && OutOfOrder(review.Candidates, passage, start);
         }
 
+        async Task<VersionComparison?> Automatic(IReadOnlySet<Guid> targets)
+        {
+            var reading = request.BookSpine != null;
+            if (profile == Guid.Empty || reading && !await Available(asset, request.BookSpine, null) ||
+                await alignment.AutomaticAsync(asset, request, targets, ct) is not { } match)
+            {
+                return null;
+            }
+            var source = match.Source;
+            var passage = match.Candidate.Book;
+            if (passage.SpineIndex is not int chapter ||
+                !(reading ? await Available(source.Screen, null, match.End) : await Available(source.Book, chapter, null)) ||
+                !adaptations.LinkedAssets(asset, reading, targets, ct).Contains(reading ? source.Screen : source.Book) ||
+                !adaptations.CanSuggest(source, profile, match.Candidate) ||
+                level != await settings.GetSpoilerLevelAsync(profile, ct))
+            {
+                return null;
+            }
+
+            var screen = files[source.Screen];
+            var text = new VersionSide("text", files[source.Book].Title, chapter + 1, Text: match.Passage);
+            var video = new VersionSide("screen", screen.Title, AtMs: match.Start, Text: match.Caption);
+            return new(reading ? text : video, reading ? video : text, Passage: passage, BookAsset: source.Book,
+                ScreenAsset: source.Screen, ScreenWork: screen.WorkId, Automatic: true);
+        }
+
         var kind = MediaTypeClassifier.Classify(current.MediaType);
         if (!await _lookup.WaitAsync(0, ct))
         {
@@ -107,6 +133,10 @@ public sealed partial class StoryMomentReader
                 if (kept == null)
                 {
                     var absent = adaptations.ConfirmedAbsence(asset, profile, screens, spine, word, ct);
+                    if (absent == null)
+                    {
+                        return await Automatic(screens);
+                    }
                     // There is no corresponding time to compare against. Protected profiles
                     // must have completed the other version before learning what it lacks.
                     if (absent is not { } omission || !await Available(asset, spine, null) ||
@@ -191,6 +221,10 @@ public sealed partial class StoryMomentReader
             if (found == null)
             {
                 var absent = adaptations.ConfirmedAbsence(asset, profile, books, null, at, ct);
+                if (absent == null)
+                {
+                    return await Automatic(books);
+                }
                 if (absent is not { } addition || !await Available(addition.Source.Book, null, null) ||
                     await alignment.ReviewedCaptionAsync(addition.Source, profile, addition.Item.Book,
                         addition.Item.Screen.Start, at, ct, screenOnly: true) is not { } dialogue ||

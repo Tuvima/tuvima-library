@@ -79,9 +79,11 @@ public sealed class StoryMomentTests
     }
 
     [Theory]
-    [InlineData("Movies")]
-    [InlineData("TV")]
-    public async Task KeptPassageCanOnlyBeRevealedByItsReviewerOnTheCurrentEdition(string kind)
+    [InlineData("Movies", false)]
+    [InlineData("TV", false)]
+    [InlineData("Movies", true)]
+    [InlineData("TV", true)]
+    public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic)
     {
         var path = Path.Combine(Path.GetTempPath(), $"kept-{Guid.NewGuid():N}");
         var epub = path + ".epub";
@@ -139,6 +141,72 @@ public sealed class StoryMomentTests
             var film = Insert(kind, "test.mkv");
             var book = Insert("Books", epub);
             var repo = new AdaptationRepository(database);
+            if (automatic)
+            {
+                var subtitlesForMatch = new SubtitleIndexRepository(database);
+                var indexed = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
+                    null, 2, "eng", "v1", null);
+                await subtitlesForMatch.SaveIndexedTrackAsync(indexed,
+                    [new(0, 10000, 11000, "The crew watched a ship"), new(1, 11000, 12000, "appear in the harbour.")],
+                    [], "", DateTimeOffset.UtcNow);
+                var pair = new AdaptationAlignmentService(repo, subtitlesForMatch, null!, null!);
+                var preferences = new UserPlaybackSettingsService(database, new ProfileRepository(database));
+                var automaticReader = new StoryMomentReader(new(database), new(database), new MediaAssetRepository(database), repo);
+                var state = new UserStateRepository(database);
+                var page = new StoryMomentRequest(profile, book.WorkId, 0, CompareVersions: true, BookSpine: 0, BookWord: 5);
+                var scene = new StoryMomentRequest(profile, film.WorkId, 12, CompareVersions: true);
+                Task<VersionComparison?> Read(Guid id, StoryMomentRequest input, bool review = true) =>
+                    automaticReader.CompareAsync(id, input, [film, book], review, null!, pair, state, preferences, default);
+                await preferences.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+                Assert.Null(await Read(book.AssetId, page));
+                var show = film.WorkId;
+                if (kind == "TV")
+                {
+                    show = Guid.NewGuid();
+                    db.Execute("""
+                        INSERT INTO works(id,media_type,work_kind,ownership) VALUES(@show,'TV','parent','Owned');
+                        UPDATE works SET parent_work_id=@show,work_kind='child' WHERE id=@WorkId;
+                        """, new { show, film.WorkId });
+                }
+                db.Execute("""
+                    UPDATE works SET wikidata_qid='Q101', match_level='work' WHERE id=@show;
+                    UPDATE works SET wikidata_qid='Q102', match_level='work' WHERE id=@WorkId;
+                    INSERT INTO entity_relationships(id,statement_key,subject_qid,relationship_type,object_qid,
+                        confidence,source_provider,provenance,is_supplemental,discovered_at)
+                        VALUES(@edge,'work-adaptation|test','Q101',@predicate,'Q102',0.9,'wikidata','Wikidata',0,datetime('now'));
+                    """, new { show, book.WorkId, edge = Guid.NewGuid(), predicate = kind == "TV" ? "derivative_work" : "based_on" });
+                Assert.Null(await Read(book.AssetId, page, false));
+                Assert.Null(await Read(film.AssetId, scene with { PositionSeconds = 11 }));
+                var match = await Read(book.AssetId, page);
+                Assert.True(match?.Automatic);
+                Assert.Equal(film.AssetId, match!.ScreenAsset);
+                Assert.Equal(10000, match.Second.AtMs);
+                var fromVideo = await Read(film.AssetId, scene);
+                Assert.Equal(match.Second, fromVideo!.First);
+                Assert.Equal(match.First, fromVideo.Second);
+                Assert.Null(await automaticReader.CompareAsync(book.AssetId, page, [book], true, null!, pair,
+                    state, preferences, default));
+                var alternate = path + "-alternate.epub";
+                File.Copy(epub, alternate);
+                var secondEdition = Insert("Books", alternate);
+                secondEdition.WorkId = book.WorkId;
+                db.Execute("UPDATE editions SET work_id=@WorkId WHERE id=@EditionId", new { book.WorkId, secondEdition.EditionId });
+                Assert.Null(await automaticReader.CompareAsync(film.AssetId, scene, [book, film, secondEdition], true,
+                    null!, pair, state, preferences, default));
+                Assert.Equal(0, db.ExecuteScalar<int>("SELECT count(*) FROM adaptation_reviews"));
+                Assert.Null(await state.GetAsync(profile, book.AssetId));
+                Assert.Null(await state.GetAsync(profile, film.AssetId));
+                await preferences.SetSpoilerLevelAsync(profile, SpoilerLevels.Strict);
+                Assert.Null(await Read(book.AssetId, page));
+                Assert.Null(await Read(film.AssetId, scene));
+                await preferences.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+                var revision = repo.Resolve(film.AssetId, book.AssetId, null, false)!.Revision;
+                Assert.True(await repo.ReviewAsync(film.AssetId, new(profile, book.AssetId, revision, 0,
+                    AlignmentDecision.Reject, 0), default));
+                Assert.Null(await Read(book.AssetId, page));
+                Assert.Null(await Read(film.AssetId, scene));
+                return;
+            }
             var source = repo.Resolve(film.AssetId, book.AssetId, null, true)!;
             var position = AdaptationPreview.Find(["At sea The crew watched a ship appear in the harbour."],
                 new(PlacementKind.Passage, 0, 8, 0, 1), "crew", null, default)!.Position;
@@ -222,6 +290,7 @@ public sealed class StoryMomentTests
                 using var pool = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
                 Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
             }
+            File.Delete(path + "-alternate.epub");
             File.Delete(epub);
             File.Delete(path);
         }

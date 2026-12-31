@@ -41,6 +41,14 @@ The local reader accepts plain paragraphs and common inline formatting such as e
 5. Follow a series with a missing volume and refresh My List after a date change. Check the wish and private alert against a second profile. Updates are evaluated on opening or refreshing the local view. Coverage depends on available series manifests and credits. No outside acquisition or background notification delivery is implied.
 6. Try pace estimates with too few page turns, recorded narration at a gap and language tools without installed voices or translation models. Record a separate paper copy and opt into the private calendar. Confirm the playback position is unchanged. Disabling review stops new manual activity days without deleting existing history.
 
+## Automatic passage and scene matches
+
+Use **Compare** as an administrator without opening the scene editor first. The local Universe graph must link the screen work to the book through a current Wikidata based-on or derivative-work relationship. An episode can inherit a link from its season or show. No title search, new provider request, speech recognition or AI model runs here.
+
+Check the same line from the EPUB and from the paused player after the caption ends. Lens looks for a continuous quotation of 9–40 normalized words in up to three adjacent cues, with at least six distinct words of three or more characters. The phrase must occur once in the book and once in the track, and agree with a specific proposal from the existing caption matcher. An automatic preview says how it was found. It saves no review, omission or progress. Use **Scene matches** to correct, keep or reject the proposal. A kept review takes priority. A rejection, correction or conflicting match must prevent an automatic jump.
+
+Use a second visible edition, repeated dialogue, a profile without review access and a rewind before the last cue as negative checks. Preserve the same spoiler checks as for reviewed scenes. Only the local selected caption track is used. For bounded work, skip automatic lookup above 64 linked screen files or four linked books, and skip EPUBs larger than 32 MiB and tracks above 12,000 cues or one million characters. Manual comparisons remain available.
+
 ## Adaptation changes and omissions
 
 Use the same private reviewer on both sides. In the adaptation editor, keep a current pair and compare from Lens. When three words on each side uniquely bracket a short change, Lens shows the words in the passage and caption, including an empty gap on either side. Check a second cut with the same passage. Unmatched beginnings and endings, repeated context and punctuation alone should not produce a change. The comparison describes the available excerpts only.
