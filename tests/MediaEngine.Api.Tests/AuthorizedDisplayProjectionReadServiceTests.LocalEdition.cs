@@ -106,7 +106,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Assert.DoesNotContain("Private note", JsonSerializer.Serialize(view));
             var atDevice = await lens.LensAsync(asset, request, () => Task.FromResult(true),
                 () => Task.FromResult(SpoilerLevel.UpToProgress), default,
-                loadBook: (_, _) => Task.FromResult<byte[]?>(bytes));
+                loadBook: (_, digest, locator) => Task.FromResult(KoReaderEpubPoint.Earlier(bytes, digest, locator, default)));
             Assert.Contains(atDevice!.Memory!.Encounters, x => x.Source == "Book text" && x.Kind == "Mention");
             Assert.Equal(saved.Revision, (await states.GetAsync(profile, asset))!.Revision);
 

@@ -3,12 +3,14 @@ using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Reading;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Models;
 using MediaEngine.Ingestion;
 using Microsoft.AspNetCore.Authorization;
 
@@ -205,17 +207,17 @@ internal static partial class PrivateWorldEndpoints
         {
             request = request with { IncludePassages = false };
         }
-        async Task<byte[]?> Book(Guid work, string hash)
+        async Task<IReadOnlyList<BookParagraph>> Book(Guid work, string hash, string locator)
         {
             if (await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(work, ct))
             {
-                return null;
+                return [];
             }
             var media = await services.GetRequiredService<IMediaAssetRepository>().FindByIdAsync(asset, ct);
             if (media is null || media.ContentHash != hash || !Path.IsPathFullyQualified(media.FilePathRoot) ||
                 !string.Equals(Path.GetExtension(media.FilePathRoot), ".epub", StringComparison.OrdinalIgnoreCase))
             {
-                return null;
+                return [];
             }
             try
             {
@@ -223,15 +225,15 @@ internal static partial class PrivateWorldEndpoints
                     FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 if (stream.Length is <= 0 or > AssetHasher.FullReadLimitBytes)
                 {
-                    return null;
+                    return [];
                 }
                 var bytes = new byte[stream.Length];
                 await stream.ReadExactlyAsync(bytes, ct);
-                return bytes;
+                return KoReaderEpubPoint.Earlier(bytes, hash, locator, ct);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                return null;
+                return [];
             }
         }
         var result = await service.LensAsync(asset, request, Access,

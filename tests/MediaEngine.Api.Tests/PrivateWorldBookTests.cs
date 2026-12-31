@@ -67,7 +67,11 @@ public sealed class PrivateWorldBookTests
             var bytes = book;
             Task<LensView?> Read(LensRequest input, SpoilerLevel level = SpoilerLevel.Everything, bool allowed = true) =>
                 service.LensAsync(asset, input, () => Task.FromResult(allowed), () => Task.FromResult(level),
-                    default, loadBook: (_, _) => { loads++; return Task.FromResult<byte[]?>(bytes); });
+                    default, loadBook: (_, digest, locator) =>
+                    {
+                        loads++;
+                        return Task.FromResult(KoReaderEpubPoint.Earlier(bytes, digest, locator, default));
+                    });
             Assert.Null(await Read(request, allowed: false));
             Assert.Empty((await Read(request with { IncludePassages = false }))!.Links);
             Assert.Empty((await Read(request with { FollowDevice = "device" }))!.Links);
@@ -92,7 +96,8 @@ public sealed class PrivateWorldBookTests
             Assert.Equal(4, (await Read(selection))!.Links.Length);
             var checks = 0;
             Assert.Null(await service.LensAsync(asset, request, () => Task.FromResult(++checks == 1),
-                () => Task.FromResult(SpoilerLevel.Everything), default, loadBook: (_, _) => Task.FromResult<byte[]?>(book)));
+                () => Task.FromResult(SpoilerLevel.Everything), default, loadBook: (_, digest, locator) =>
+                    Task.FromResult(KoReaderEpubPoint.Earlier(book, digest, locator, default))));
             var later = request with { Locator = "epubcfi(/6/2!/4/16/1:3)" };
             var repeated = (await Read(later, SpoilerLevel.Strict))!;
             Assert.Equal(4, repeated.Links.Length);
@@ -142,7 +147,7 @@ public sealed class PrivateWorldBookTests
             next.Write("<html xmlns='http://www.w3.org/1999/xhtml'><head/><body><p>Before Future</p><p>After</p></body></html>");
         }
         var bytes = stream.ToArray();
-        var rows = KoReaderEpubPoint.Earlier(bytes, "epubcfi(/6/4[next]!/4/2/1:9)", default);
+        var rows = KoReaderEpubPoint.Earlier(bytes, Convert.ToHexStringLower(SHA256.HashData(bytes)), "epubcfi(/6/4[next]!/4/2/1:9)", default);
         Assert.Equal(["Opening.", "Before "], rows.Select(x => x.Text));
         Assert.Equal(["epubcfi(/6/2!/4/2/2/1:0)", "epubcfi(/6/4!/4/2/1:0)"], rows.Select(x => x.Locator));
         foreach (var row in rows)
@@ -155,9 +160,11 @@ public sealed class PrivateWorldBookTests
     public void NoFallbackForAnUnverifiedLocatorOrDamagedArchive()
     {
         var file = Book("Test", "", "<p>Earlier.</p><p>Later.</p>");
-        Assert.Empty(KoReaderEpubPoint.Earlier(file, "epubcfi(/6/2[other]!/4/4/1:1)", default));
-        Assert.Empty(KoReaderEpubPoint.Earlier(file, "epubcfi(/6/2!/4/4/1:999)", default));
-        Assert.Empty(KoReaderEpubPoint.Earlier([0], "epubcfi(/6/2!/4/4/1:0)", default));
+        var hash = Convert.ToHexStringLower(SHA256.HashData(file));
+        Assert.Empty(KoReaderEpubPoint.Earlier(file, hash, "epubcfi(/6/2[other]!/4/4/1:1)", default));
+        Assert.Empty(KoReaderEpubPoint.Earlier(file, hash, "epubcfi(/6/2!/4/4/1:999)", default));
+        byte[] damaged = [0];
+        Assert.Empty(KoReaderEpubPoint.Earlier(damaged, Convert.ToHexStringLower(SHA256.HashData(damaged)), "epubcfi(/6/2!/4/4/1:0)", default));
     }
 
     private static byte[] Book(string title, string isbn, string body)

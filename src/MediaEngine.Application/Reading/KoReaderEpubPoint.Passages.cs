@@ -1,20 +1,21 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Xml;
 using System.Xml.Linq;
+using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Application.Reading;
-
-internal sealed record BookParagraph(string Text, string Locator)
-{
-    public override string ToString() => "Local book paragraph";
-}
 
 internal sealed partial record KoReaderEpubPoint
 {
     // Read only after Map has validated the exact spine, XHTML path and text offset.
     // Stay inside the same simple text subset as device sync. No percentage guesses.
-    internal static IReadOnlyList<BookParagraph> Earlier(byte[] bytes, string locator, CancellationToken ct)
+    internal static IReadOnlyList<BookParagraph> Earlier(byte[] bytes, string hash, string locator, CancellationToken ct)
     {
+        if (!Convert.ToHexStringLower(SHA256.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);

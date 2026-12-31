@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using MediaEngine.Domain.Models;
 
 namespace MediaEngine.Application.Reading;
 
