@@ -8,13 +8,13 @@ namespace MediaEngine.Application.Playback;
 public sealed partial class AdaptationAlignmentService
 {
     internal sealed record Dialogue(AdaptationSource Source, AdaptationCandidate Candidate,
-        string Passage, string Caption, long Start, long End);
+        string Passage, string Caption, long Start, long End, bool Possible = false);
 
     // The review index ranks proposals. For an automatic jump also require a
     // continuous, distinctive quotation unique across the entire book and track.
     internal sealed record Quote(int Spine, int Word, int Length, long Start, long End, string Text);
 
-    internal sealed class DialogueBook(string[] sections)
+    internal sealed partial class DialogueBook(string[] sections)
     {
         private readonly string[][] _words = sections.Select(ReadingSyncIndex.Words).ToArray();
 
@@ -116,6 +116,9 @@ public sealed partial class AdaptationAlignmentService
             return null;
         }
         Dialogue? found = null;
+        Dialogue? possible = null;
+        var ambiguous = false;
+        var quoted = false;
         DialogueBook? book = null;
         var at = (long)(request.PositionSeconds * 1000);
         foreach (var id in ids)
@@ -141,8 +144,24 @@ public sealed partial class AdaptationAlignmentService
                 book = new DialogueBook(epub.ReadingOrder.Select(x => AdaptationIndex.SectionText(x.Content ?? "")).ToArray());
             }
             var quotes = book.Quotes(lines, request.BookSpine, request.BookWord, at, ct).Take(65).ToArray();
+            quoted |= quotes.Length > 0;
             if (quotes.Length == 0)
             {
+                if (!quoted && !ambiguous)
+                {
+                    foreach (var (item, text) in book.Rewrites(lines, request.BookSpine, request.BookWord, at, ct))
+                    {
+                        if (possible != null)
+                        {
+                            ambiguous = true;
+                            break;
+                        }
+                        if (book.Preview(item.Book, ct) is { } preview)
+                        {
+                            possible = new(source, item, preview.Text, text, item.Screen.Start, item.Screen.End!.Value, true);
+                        }
+                    }
+                }
                 continue;
             }
             if (quotes.Length > 64)
@@ -177,6 +196,25 @@ public sealed partial class AdaptationAlignmentService
                 found = new(source, item, preview.Text, quote.Text, quote.Start, quote.End);
             }
         }
-        return found;
+        return quoted ? found : ambiguous ? null : possible;
+    }
+
+    internal async Task<AdaptationReview?> PrepareReviewAsync(Dialogue match, Guid profile, CancellationToken ct)
+    {
+        var source = match.Source;
+        var result = await MatchAsync(source.Screen, new(profile, source.Book), ct);
+        if (result?.Revision != source.Revision) return null;
+        var item = match.Candidate;
+        bool Same(AdaptationCandidate c) => c.Book == item.Book && c.Screen == item.Screen;
+        if (!result.Candidates.Any(Same))
+        {
+            if (!await store.AppendSuggestionAsync(source, item, ct)) return null;
+            result = store.Read(source, profile);
+        }
+        if (result == null || result.Candidates.FirstOrDefault(Same) is not
+            { Decision: AlignmentDecision.Pending, Corrected: false } current ||
+            !store.CanSuggest(source, profile, current)) return null;
+        return new(profile, source.Book, source.Revision, current.Index, AlignmentDecision.Pending,
+            result.Version, SubtitleTrackId: source.Track);
     }
 }

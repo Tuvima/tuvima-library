@@ -78,12 +78,41 @@ public sealed class StoryMomentTests
             Search("Canterbury", long.MaxValue).Select(m => m.Passage.Anchor.StartMs));
     }
 
+    [Fact]
+    public void RephrasedDialogueWithoutAKnownActionRequiresAnOrderedSequence()
+    {
+        var book = new AdaptationAlignmentService.DialogueBook(
+            ["Bring the silver letter to the northern harbour by sunrise."]);
+        const string line = "Bring that silver message into the northern port before dawn.";
+        Assert.Single(book.Rewrites([new(0, 0, 900, line)], 0, 1, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 900, "At dawn bring the northern port the silver message.")],
+            0, 1, 0, default));
+    }
+
+    [Fact]
+    public void RewriteRequiresDistinctiveDetailsAndAnActionInOneContinuousScene()
+    {
+        const string passage = "Mara rescued the stranded sailor beside the lighthouse at sunrise.";
+        var book = new AdaptationAlignmentService.DialogueBook([passage]);
+        const string scene = "At dawn near the lighthouse Mara saved the sailor.";
+        Assert.Single(book.Rewrites([new(0, 0, 900, scene)], null, null, 900, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 900, scene), new(1, 60000, 61000, scene)], null, null, 900, default));
+        Assert.Empty(new AdaptationAlignmentService.DialogueBook([passage, passage])
+            .Rewrites([new(0, 0, 900, scene)], 0, 2, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 900, scene.Replace("saved", "never saved"))], 0, 2, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 900, scene.Replace("saved", "watched the stranded"))], 0, 2, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 900, "At dawn near the lighthouse"),
+            new(1, 5000, 6100, "Mara saved the sailor.")], 0, 2, 0, default));
+    }
+
     [Theory]
     [InlineData("Movies", false)]
     [InlineData("TV", false)]
     [InlineData("Movies", true)]
     [InlineData("TV", true)]
-    public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic)
+    [InlineData("Movies", true, true)]
+    [InlineData("TV", true, true)]
+    public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic, bool rewrite = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"kept-{Guid.NewGuid():N}");
         var epub = path + ".epub";
@@ -114,9 +143,11 @@ public sealed class StoryMomentTests
                     <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head>
                     <body><nav epub:type="toc"><ol><li><a href="one.xhtml">At sea</a></li></ol></nav></body></html>
                     """);
-                Add("one.xhtml", """
+                var line = rewrite ? "Mara rescued the stranded sailor beside the lighthouse at sunrise." :
+                    "The crew watched a ship appear in the harbour.";
+                Add("one.xhtml", $"""
                     <html xmlns="http://www.w3.org/1999/xhtml"><head><title>At sea</title></head>
-                    <body><p>The crew watched a ship appear in the harbour.</p></body></html>
+                    <body><p>{line}</p></body></html>
                     """);
             }
 
@@ -147,6 +178,7 @@ public sealed class StoryMomentTests
                 var indexed = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
                     null, 2, "eng", "v1", null);
                 await subtitlesForMatch.SaveIndexedTrackAsync(indexed,
+                    rewrite ? [new(0, 10000, 11000, "At dawn near the lighthouse"), new(1, 11000, 12000, "Mara saved the sailor.")] :
                     [new(0, 10000, 11000, "The crew watched a ship"), new(1, 11000, 12000, "appear in the harbour.")],
                     [], "", DateTimeOffset.UtcNow);
                 var pair = new AdaptationAlignmentService(repo, subtitlesForMatch, null!, null!);
@@ -178,11 +210,13 @@ public sealed class StoryMomentTests
                 Assert.Null(await Read(book.AssetId, page, false));
                 Assert.Null(await Read(film.AssetId, scene with { PositionSeconds = 11 }));
                 var match = await Read(book.AssetId, page);
-                Assert.True(match?.Automatic);
+                Assert.Equal(!rewrite, match?.Automatic);
+                Assert.Equal(rewrite, match?.Suggestion != null);
                 Assert.Equal(film.AssetId, match!.ScreenAsset);
                 Assert.Equal(10000, match.Second.AtMs);
                 var fromVideo = await Read(film.AssetId, scene);
-                Assert.Equal(match.Second, fromVideo!.First);
+                Assert.Equal(match.Suggestion, fromVideo!.Suggestion);
+                Assert.Equal(match.Second, fromVideo.First);
                 Assert.Equal(match.First, fromVideo.Second);
                 Assert.Null(await automaticReader.CompareAsync(book.AssetId, page, [book], true, null!, pair,
                     state, preferences, default));
@@ -200,6 +234,17 @@ public sealed class StoryMomentTests
                 Assert.Null(await Read(book.AssetId, page));
                 Assert.Null(await Read(film.AssetId, scene));
                 await preferences.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+                if (match.Suggestion is { } proposal)
+                {
+                    Assert.Null(match.ScreenWork);
+                    var keep = kind == "TV";
+                    Assert.True(await repo.ReviewAsync(film.AssetId, proposal with
+                        { Decision = keep ? AlignmentDecision.Keep : AlignmentDecision.Reject }, default));
+                    Assert.Equal(keep, (await Read(book.AssetId, page))?.ScreenWork == film.WorkId);
+                    Assert.Equal(keep, (await Read(film.AssetId, scene))?.ScreenWork == film.WorkId);
+                    Assert.Null((await Read(book.AssetId, page))?.Suggestion);
+                    return;
+                }
                 var revision = repo.Resolve(film.AssetId, book.AssetId, null, false)!.Revision;
                 Assert.True(await repo.ReviewAsync(film.AssetId, new(profile, book.AssetId, revision, 0,
                     AlignmentDecision.Reject, 0), default));

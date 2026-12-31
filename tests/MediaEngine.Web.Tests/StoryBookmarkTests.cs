@@ -55,7 +55,9 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
     [InlineData(false, false)]
     [InlineData(true, true)]
     [InlineData(false, true)]
-    public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading, bool automatic)
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading, bool automatic, bool possible = false)
     {
         Services.AddScoped<ReadingSyncTransfer>();
         var profile = Guid.NewGuid();
@@ -67,16 +69,32 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         var passage = new EditionPosition(PlacementKind.Passage, 0, 8, 1, 53);
         var match = new VersionComparison(reading ? text : scene, reading ? scene : text,
             Passage: passage, BookAsset: book, ScreenAsset: screen, ScreenWork: work, Automatic: automatic);
+        var review = new AdaptationReview(profile, book, "edition", 1, AlignmentDecision.Pending, 3);
+        var pending = possible;
         var reads = 0;
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.ReviewAdaptationAsync), args =>
+            {
+                Assert.Equal(screen, args![0]);
+                Assert.Equal(review with { Decision = reading ? AlignmentDecision.Keep : AlignmentDecision.Reject }, args[1]);
+                pending = false;
+                return Task.FromResult(true);
+            });
             stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), args =>
             {
                 var sent = Assert.IsType<StoryMomentRequest>(args![1]);
                 Assert.Equal(reading ? 1 : (int?)null, sent.BookSpine);
                 Assert.Equal(reading ? 4 : (int?)null, sent.BookWord);
                 reads++;
-                return Task.FromResult(new StoryMoments([], [], null, [], Comparison: match));
-            })));
+                return Task.FromResult(new StoryMoments([], [], null, [], Comparison: pending ? match with
+                {
+                    Suggestion = review, ScreenWork = null,
+                    First = match.First with { Text = reading ? "Mara rescued the sailor at the lighthouse at sunrise." : "At dawn near the lighthouse Mara saved the sailor." },
+                    Second = match.Second with { Text = reading ? "At dawn near the lighthouse Mara saved the sailor." : "Mara rescued the sailor at the lighthouse at sunrise." }
+                } : match));
+            });
+        }));
         var view = Render<LensVersions>(p => p.Add(x => x.Profile, profile).Add(x => x.Work, reading ? Guid.NewGuid() : work)
             .Add(x => x.Asset, reading ? book : screen).Add(x => x.Seconds, reading ? 0d : 12d)
             .Add(x => x.LibraryNotebook, true).Add(x => x.Locator, "point")
@@ -84,6 +102,20 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         var transfer = Services.GetRequiredService<ReadingSyncTransfer>();
         var target = reading ? work : book;
         view.Find("button").Click();
+        if (possible)
+        {
+            Assert.Contains("Possible match", view.Markup);
+            Assert.DoesNotContain("Wording changes", view.Markup);
+            Assert.Empty(view.FindAll("[data-lens-adaptation]"));
+            view.Find(reading ? "[data-lens-keep]" : "[data-lens-reject]").Click();
+            Assert.False(pending);
+            Assert.Null(transfer.TakeAdaptation(profile, target));
+            if (!reading)
+            {
+                Assert.Empty(view.FindAll("article"));
+                return;
+            }
+        }
         Assert.Contains("ship appear", view.Markup);
         Assert.Contains("boat", view.Markup);
         Assert.Contains("Wording changes", view.Markup);
@@ -95,7 +127,7 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         }
         Assert.Null(transfer.TakeAdaptation(profile, target));
         view.Find("[data-lens-adaptation]").Click();
-        Assert.Equal(2, reads);
+        Assert.Equal(possible ? 3 : 2, reads);
         Assert.Equal(match, transfer.TakeAdaptation(profile, target));
         Assert.Null(transfer.TakeAdaptation(profile, target));
     }

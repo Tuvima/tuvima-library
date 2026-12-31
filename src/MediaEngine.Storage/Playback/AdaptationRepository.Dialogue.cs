@@ -51,6 +51,31 @@ public sealed partial class AdaptationRepository
         return ids.Where(visible.Contains).Take(65).ToArray();
     }
 
+    // Preserve every existing review index, including other profiles' edits.
+    // Store only coordinates and evidence, never snippets or profile decisions.
+    public Task<bool> AppendSuggestionAsync(AdaptationSource source, AdaptationCandidate item, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            if (!Current(db, tx, source) || item.Decision != AlignmentDecision.Pending ||
+                item.Evidence != AlignmentEvidence.Similarity || !item.Screen.IsValid() || !item.Book.IsValid())
+            {
+                return false;
+            }
+            var json = db.QuerySingleOrDefault<string>("""
+                SELECT positions FROM adaptation_alignments
+                WHERE screen_id=@Screen AND book_id=@Book AND revision=@Revision
+                """, new { source.Screen, source.Book, source.Revision }, tx);
+            if (json == null) return false;
+            var items = JsonSerializer.Deserialize<List<AdaptationCandidate>>(json)!;
+            if (items.Any(c => c.Book == item.Book && c.Screen == item.Screen)) return true;
+            if (items.Count >= 60) return false;
+            items.Add(item with { Index = items.Count });
+            return db.Execute("""
+                UPDATE adaptation_alignments SET positions=@positions
+                WHERE screen_id=@Screen AND book_id=@Book AND revision=@Revision
+                """, new { source.Screen, source.Book, source.Revision, positions = JsonSerializer.Serialize(items) }, tx) == 1;
+        }, ct);
+
     // A corrected match owns both its original and replacement span. A rejected
     // proposal must not reappear via a different alignment mode on the same pair.
     public bool CanSuggest(AdaptationSource source, Guid profile, AdaptationCandidate candidate)
