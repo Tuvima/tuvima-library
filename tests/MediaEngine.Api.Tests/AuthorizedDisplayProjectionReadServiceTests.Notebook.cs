@@ -1,9 +1,12 @@
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Reading;
+using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -122,6 +125,93 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal(3, await store.AddAsync(profile, book.AssetId, replacement, default));
         Assert.Equal(0, await store.AddAsync(profile, book.AssetId, replacement, default));
         Assert.Equal(6, (await NotebookAsync(account)).Items.Length);
+    }
+
+    [Fact]
+    public async Task Notebook_KoboImportKeepsTheDeliveredHashWhenTheLibraryCopyChanges()
+    {
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var book = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Example", "Books");
+        var repository = new NotebookRepository(_database);
+        var notebook = new NotebookService(repository);
+        var deviceHash = new string('a', 64);
+        var save = new NotebookSave("text", Source: "Kobo", ContentHash: deviceHash,
+            ExternalId: "versioned", Excerpt: "Selection", Reference: "foreign location", Details: new(Note: "Private"));
+        var batch = new NotebookBatch(repository.Hashes([book.AssetId])[book.AssetId], [save]);
+        Assert.Equal(1, (await notebook.AddAsync(profile, book.AssetId, batch, default)).Count);
+        using var db = _database.CreateConnection();
+        db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@AssetId", new { book.AssetId });
+        Assert.Equal(NotebookWriteStatus.Conflict, (await notebook.AddAsync(profile, book.AssetId, batch, default)).Status);
+        var repeated = await notebook.AddAsync(profile, book.AssetId, batch with { ContentHash = "replacement" }, default);
+        Assert.Equal(NotebookWriteStatus.Saved, repeated.Status);
+        Assert.Equal(0, repeated.Count);
+        var view = await NotebookAsync(account);
+        var item = Assert.Single(view.Items);
+        Assert.Equal(deviceHash, item.OriginalHash);
+        Assert.Null(item.Placement);
+        Assert.Equal("Private", item.Details.Note);
+        Assert.Contains(deviceHash, NotebookFile.Create(view, new("json")).Text);
+    }
+
+    [Fact]
+    public async Task Notebook_RecallHonorsPlacementProfileAndCopyWithoutReadingNotes()
+    {
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var book = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Example", "Books");
+        var asset = book.AssetId;
+        var repository = new NotebookRepository(_database);
+        var hash = repository.Hashes([asset])[asset];
+        var notebook = new NotebookService(repository);
+        const string early = "epubcfi(/6/2!/4/4/1:1)";
+        const string later = "epubcfi(/6/2!/4/4/1:9)";
+        await new ReaderHighlightRepository(_database).InsertAsync(new ReaderHighlight
+        {
+            Id = Guid.NewGuid(),
+            UserId = profile.ToString("D"),
+            AssetId = asset,
+            ChapterIndex = 0,
+            StartOffset = 0,
+            EndOffset = 1,
+            CfiRange = early,
+            SelectedText = "Native",
+            CreatedAt = DateTime.UtcNow,
+        });
+        var written = await notebook.AddAsync(profile, asset, new(hash, [
+            new("text", Excerpt: "Unplaced", Reference: early),
+            new("text", new(Cfi: early), Excerpt: "Old", ContentHash: "other"),
+            new("text", new(Cfi: "epubcfi(/6/2!/4/4,/1:1,/1:9)"), Excerpt: "Later"),
+            new("text", new(Cfi: early), Details: new(Note: "Only a note")),
+        ]), default);
+        Assert.Equal(4, written.Count);
+        var service = new PrivateWorldService(_database);
+        async Task<string[]> Recall(LensRequest request)
+        {
+            var view = await service.LensAsync(asset, request, () => Task.FromResult(true),
+                () => Task.FromResult(SpoilerLevel.UpToProgress), default);
+            return view!.Memory!.Timeline.Select(item => item.Label).Order().ToArray();
+        }
+        var here = new LensRequest(profile, Locator: early, Recall: true, IncludePassages: true);
+        Assert.Equal(["Native"], await Recall(here));
+        var originals = repository.List(profile, default);
+        foreach (var item in originals.Where(x => x.Original.Excerpt is "Native" or "Unplaced"))
+        {
+            var cfi = item.Origin == "highlight" ? later : early;
+            Assert.Equal(NotebookWriteStatus.Saved, await notebook.EditAsync(profile, asset, item.Id,
+                new(item.Origin, item.Revision, new(Note: "Private", Correction: new(asset, hash, new(Cfi: cfi)))), default));
+        }
+        Assert.Equal(["Unplaced"], await Recall(here));
+        Assert.Equal(["Later", "Native", "Unplaced"], await Recall(here with { Locator = later }));
+        Assert.Empty(await Recall(here with { Profile = Guid.NewGuid() }));
+        Assert.Empty(await Recall(here with { IncludePassages = false }));
+        Assert.Empty(await Recall(here with { FollowDevice = "screen" }));
+        using var connection = _database.CreateConnection();
+        connection.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@asset", new { asset });
+        Assert.Empty(await Recall(here with { Locator = later }));
+        Assert.Equal(5, repository.List(profile, default).Count);
     }
 
     [Fact]

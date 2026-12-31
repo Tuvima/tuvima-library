@@ -44,6 +44,7 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         var json = JsonSerializer.Serialize(new { format = "tuvima-kobo-1", sha = key, title = "Book", entries = new[] { entry } });
         var item = Assert.Single(NotebookImport.Parse(json));
         Assert.Equal("Kobo", item.Source);
+        Assert.Equal(key, item.ContentHash);
         Assert.Equal(entry.id, item.ExternalId);
         Assert.Equal("My note", item.Details?.Note);
         Assert.Contains("chapter#point", item.Reference);
@@ -62,6 +63,7 @@ public sealed class NotebookDialogTests : AsyncBunitContext
                           {"id":"b","text":"Two","deletedAt":123}]}
             """));
         Assert.Equal("Readest", item.Source);
+        Assert.Null(item.ContentHash);
         Assert.Equal("a", item.ExternalId);
         Assert.Null(item.Position);
         Assert.Contains("epubcfi", item.Reference);

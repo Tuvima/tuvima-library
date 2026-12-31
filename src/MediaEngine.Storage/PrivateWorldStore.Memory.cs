@@ -19,11 +19,32 @@ public sealed partial class PrivateWorldStore
             WHERE profile_id=@profile AND work_id=@Work AND play_count>0
             """, new { file.Work, profile });
 
+    // Only the excerpt and its current placement belong in recall. A correction supersedes
+    // the original, even when the new placement cannot be used on this copy. Never follow
+    // a correction to another asset without a separate access decision for that source.
     public IEnumerable<(string Text, string Locator)> Passages(WorldFile file, Guid profile) =>
         _observer.Query<(string, string)>("""
-            SELECT selected_text,cfi_range FROM reader_highlights WHERE user_id=@user AND asset_id=@Asset
-            AND (notebook_hash IS NULL OR notebook_hash=@Hash) AND length(cfi_range)>0
-            """, new { user = profile.ToString("D"), file.Asset, file.Hash });
+            WITH passages(excerpt, original_cfi, original_hash, details) AS (
+                SELECT selected_text,cfi_range,notebook_hash,notebook
+                FROM reader_highlights WHERE user_id=@user AND asset_id=@Asset
+                UNION ALL
+                SELECT json_extract(source_json,'$.Excerpt'),json_extract(source_json,'$.Position.Cfi'),
+                       original_hash,notebook
+                FROM notebook_annotations WHERE profile_id=@profile AND asset_id=@Asset
+                  AND CASE WHEN json_valid(source_json) THEN json_extract(source_json,'$.Kind')='text' END
+            ), placed AS (
+                SELECT excerpt, CASE
+                    WHEN details IS NOT NULL AND NOT json_valid(details) THEN NULL
+                    WHEN json_extract(details,'$.Correction') IS NULL THEN
+                        CASE WHEN original_hash IS NULL OR original_hash=@Hash THEN original_cfi END
+                    WHEN json_extract(details,'$.Correction.AssetId')=@assetText
+                     AND json_extract(details,'$.Correction.ContentHash')=@Hash
+                    THEN json_extract(details,'$.Correction.Position.Cfi')
+                END locator
+                FROM passages
+            )
+            SELECT excerpt,locator FROM placed WHERE length(trim(excerpt))>0 AND length(locator)>0
+            """, new { profile, user = profile.ToString("D"), file.Asset, file.Hash, assetText = file.Asset.ToString("D") });
 
     public IEnumerable<(string Name, long Start, long End, string Text)> Mentions(WorldFile file, double seconds) =>
         _observer.Query<(string, long, long, string)>("""
