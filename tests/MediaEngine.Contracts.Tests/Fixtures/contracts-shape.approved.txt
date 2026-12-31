@@ -14402,6 +14402,7 @@ MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseConnection
   Adaptations: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseSourcedAdaptationDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseContentsDto
+  Links: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseLinkDto> | nullability=not-null | accessors=get,init
   Sections: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseContentsSectionDto> | nullability=not-null | accessors=get,init
   Timeline: MediaEngine.Contracts.Universe.UniverseTimelineDto | nullability=nullable | accessors=get,init
   HiddenCount: System.Int32 | nullability=not-null | accessors=get,init
@@ -14509,6 +14510,11 @@ MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseGraphWorkL
   supplemental: System.Boolean? | nullability=nullable | accessors=get,init
   confidence: System.Double? | nullability=nullable | accessors=get,init
   appearance_key: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseLinkDto
+  From: System.Guid | nullability=not-null | accessors=get,init
+  To: System.Guid | nullability=not-null | accessors=get,init
+  Kind: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseListItemDto
   qid: System.String | nullability=not-null | accessors=get,init
