@@ -101,3 +101,10 @@
     padding-inline: var(--media-shelf-gutter, 16px);
     scroll-padding-inline: var(--media-shelf-gutter, 16px);
 }
+
+.media-tile-shelf-track.book-run-track {
+    --media-shelf-gutter: 0px;
+    --media-tile-shelf-arrow-rail: 0px;
+    margin-inline: 0;
+}
+.book-run-track .media-tile-shelf-scroll { gap: 16px; padding-inline: 0; scroll-padding-inline: 0; padding-top: 16px; }

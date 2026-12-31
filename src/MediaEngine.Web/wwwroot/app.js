@@ -1149,7 +1149,7 @@ window.updateMediaTileShelfStableHeight = function (el) {
     paddingBottom = Number.isFinite(paddingBottom) ? paddingBottom : 0;
 
     var restingHeight = 0;
-    Array.prototype.forEach.call(el.querySelectorAll('.media-tile, .recent-view-card'), function (tile) {
+    Array.prototype.forEach.call(el.querySelectorAll('.media-tile, .recent-view-card, [data-shelf-entry]'), function (tile) {
         if (tile.closest('.media-tile-shelf-scroll') !== el) return;
         // Include captions beneath artwork as well as fixed-size group tiles.
         var rect = tile.getBoundingClientRect();

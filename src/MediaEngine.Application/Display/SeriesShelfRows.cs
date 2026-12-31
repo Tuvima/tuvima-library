@@ -145,7 +145,7 @@ public static class SeriesShelfSplit
     }
 
     // The work's own position in this Series: the pair its file or its work stores for the Series, else today's single number.
-    private static string? OwnPosition(
+    internal static string? OwnPosition(
         DisplayWorkRow row,
         string? seriesQid,
         IReadOnlyDictionary<Guid, IReadOnlyList<CanonicalArrayEntry>>? seriesPairs)

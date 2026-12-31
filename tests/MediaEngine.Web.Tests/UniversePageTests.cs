@@ -825,6 +825,31 @@ public sealed class UniversePageTests : AsyncBunitContext
         Shelf = new DisplayShelfDto(Guid.NewGuid().ToString("D"), title, null, cardTitles.Select(cardTitle => Card(cardTitle, mediaType)).ToList(), null),
     };
 
+    [Fact]
+    public void NumberedRunKeepsFractionalAndUnmatchedEditionsAccessible()
+    {
+        var audio = Card("One", "Audiobook");
+        var novel = Card("One", "Book") with
+        {
+            Badges = [new("series-position", "1")],
+            Actions = [new("audio-edition", "Audiobook", audio.WorkId)],
+        };
+        var story = Card("Before", "Book") with { Badges = [new("series-position", "0.5")] };
+        var shelf = new UniverseMemberShelfDto
+        {
+            CollectionId = Guid.NewGuid(),
+            GroupType = "series",
+            ItemCount = 4,
+            Shelf = new DisplayShelfDto("run", "Run", null, [story, novel, audio, Card("Other", "Audiobook")], null),
+        };
+
+        var series = Assert.IsType<UniverseBookSeries>(UniverseBookSeries.From(Overview(shelves: [shelf])));
+        Assert.Equal("One", series.First.Title);
+        Assert.Equal(audio.WorkId, Assert.Single(series.Groups[0].Items).AudioId);
+        Assert.Equal("Before", Assert.Single(series.Groups[1].Items).Card.Title);
+        Assert.Equal("Other", Assert.Single(series.Groups[2].Items).Card.Title);
+    }
+
     internal static DisplayCardDto Card(string title, string mediaType)
     {
         var asset = Guid.NewGuid();

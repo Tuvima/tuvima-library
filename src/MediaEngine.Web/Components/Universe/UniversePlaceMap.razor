@@ -4,13 +4,16 @@
 @inject IStringLocalizer<SharedStrings> L
 @implements IDisposable
 
-<section class="place-map" aria-label="@L["Scene_Map"]">
+<section class="place-map" data-orbit="@(Orbit ? "true" : null)" aria-label="@L["Scene_Map"]">
     <h2>@Places.Label</h2>
     <div class="place-map__picker">
         @foreach (var place in Places.Tiles.Where(x => !x.NoPlotDetails))
         {
-            <AppButton Label="@place.Label" OnClick="@(() => Select(place.Id))"
-                       ButtonStyle="@(place.Id == _selected ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
+            <span class="place-map__choice">
+                <AppButton Label="@place.Label" OnClick="@(() => Select(place.Id))"
+                           aria-pressed="@(place.Id == _selected ? "true" : "false")"
+                           ButtonStyle="@(place.Id == _selected ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
+            </span>
         }
     </div>
     @if (_thing is { DetailsHidden: false } center)
@@ -54,6 +57,7 @@
 </section>
 
 @code {
+    [Parameter] public bool Orbit { get; set; }
     [Parameter, EditorRequired] public UniverseContentsSectionDto Places { get; set; } = default!;
     [Parameter, EditorRequired] public string Qid { get; set; } = "";
     private readonly CancellationTokenSource _lifetime = new();
