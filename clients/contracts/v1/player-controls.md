@@ -203,30 +203,30 @@ these buttons. It has no tools and no Favorite.
 | Audiobook | play-pause: Play, skip-forward: Skip forward 30 s |
 | Video | play-pause: Play |
 
-The expanded player for music and audiobooks has a top line (collapse, "Playing
-from ...", the "..." menu), the artwork, the title line with Favorite (and Like
+The expanded player for music and audiobooks has a top line (collapse, source,
+output picker when available, the "..." menu), the artwork, the title line with Favorite (and Like
 and Dislike for music), the timeline, these transport buttons with a large Play,
 and one row of icon controls with accessible names. Music Bookmarks, Playback
-settings and the item actions live in the overflow menu. Mobile web relies on
-device volume. Native iOS adds AirPlay and the system volume slider for music.
+settings and the item actions live in the overflow menu. For local music, the Dashboard adds
+Volume in the fourth slot when the player provides that control. Native iOS adds AirPlay and the system volume slider for music.
 Android uses hardware volume and offers the system output picker on API 34+.
 
-Lyrics, Queue and Chapters take the place of the cover. Closing Queue restores
-the previous lyrics or artwork view. Shuffle and Repeat stay available inside
-the music queue. Selecting Chapters again brings the current row into view
+Lyrics, Queue, History and Chapters take the place of the cover. Closing Queue restores
+the previous lyrics or artwork view. Shuffle and Repeat stay on the transport row
+while the music queue is open. Selecting Chapters again brings the current row into view
 without seeking. Selecting a chapter row starts that chapter. The two timeline
 ends show media time. The listening estimate accounts for playback speed.
 
 After five seconds without interaction during playback, the expanded
 view can use the transport area for content. Interaction restores the controls.
 Keep controls visible while paused or using an auxiliary panel. On desktop the
-Now playing page uses the shared dock. The collapsed player stays available
-while browsing.
+Now playing page hosts the transport and tools in the expanded view. Closing
+it returns the controls to the dock and keeps playback running.
 
 <!-- contract-table: phone-transport -->
 | Media | Buttons |
 | --- | --- |
-| Music | previous: Previous track, play-pause: Play, next: Next track |
+| Music | shuffle: Shuffle, previous: Previous track, play-pause: Play, next: Next track, repeat: Repeat |
 | Audiobook | previous: Previous chapter, skip-back: Skip back 10 s, play-pause: Play, skip-forward: Skip forward 30 s, next: Next chapter |
 
 Video on a phone keeps its overlay with the five transport buttons of the TV
@@ -236,7 +236,7 @@ player, with every "Shown when" condition on:
 <!-- contract-table: phone-tools -->
 | Media | Tools |
 | --- | --- |
-| Music | shuffle: Shuffle, lyrics: Lyrics, queue: Queue, repeat: Repeat |
+| Music | lyrics: Lyrics, queue: Queue, history: History |
 | Audiobook | chapters: Chapters, speed: Playback speed, sleep-timer: Sleep timer, bookmarks: Bookmarks |
 | Audiobook without chapters | speed: Playback speed, sleep-timer: Sleep timer, bookmarks: Bookmarks |
 | TV episode | audio-subtitles: Audio & subtitles, episodes: Episodes, bookmarks: Bookmarks, fullscreen: Fullscreen |
