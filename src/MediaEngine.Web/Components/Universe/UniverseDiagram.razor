@@ -1,0 +1,189 @@
+@namespace MediaEngine.Web.Components.Universe
+@using MediaEngine.Contracts.Universe
+@inject IStringLocalizer<SharedStrings> L
+
+@{
+    var chart = Charts[_chart];
+    var nodes = Nodes(chart);
+    var picked = _selected ?? nodes.FirstOrDefault(n => n.Node.Tile.Label == "Earth" && Map)?.Node.Tile
+        ?? nodes.FirstOrDefault()?.Node.Tile ?? chart.Center;
+}
+<section class="diagram">
+    <header>
+        <h2>@L[Map ? "Scene_Map" : "Scene_Connections"]</h2>
+        @if (Map)
+        {
+            <div class="switcher">
+                @foreach (var mode in AvailableModes(chart))
+                {
+                    <AppButton ButtonStyle="@(_mode == mode ? AppButtonStyle.Filled : AppButtonStyle.Text)"
+                               aria-pressed="@(_mode == mode ? "true" : "false")" OnClick="@(() => ChangeMode(mode))"
+                               Label="@(mode == 2 ? L["Diagram_All", Places!.Tiles.Count(t => !t.NoPlotDetails)].Value : L[mode == 0 ? "Diagram_Inner" : "Diagram_Outer"].Value)" />
+                }
+            </div>
+        }
+        else
+        {
+            <span>@L[chart.Nodes.Count == 1 ? "Diagram_OneCrew" : "Diagram_Crew", chart.Nodes.Count]</span>
+        }
+    </header>
+    @if (Charts.Count > 1)
+    {
+        <div class="selector">
+            @foreach (var option in Enumerable.Range(0, Charts.Count))
+            {
+                <AppButton Label="@Charts[option].Center.Label" ButtonStyle="@(option == _chart ? AppButtonStyle.Filled : AppButtonStyle.Text)"
+                           OnClick="@(() => ChangeChart(option))" />
+            }
+        </div>
+    }
+    @if (Map && _mode == 2)
+    {
+        <UniversePlaceMap Places="@(Places!)" Qid="@Qid" Orbit="true" />
+    }
+    else
+    {
+        <div class="split">
+            <div class="sky" data-map="@(Map ? "true" : null)">
+                <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    @if (Map)
+                    {
+                        @if (nodes.Any(n => n.Body is "Asteroid Belt" or "Kuiper belt"))
+                        {
+                            @for (var i = 0; i < 210; i++)
+                            {
+                                var angle = (i * 2.4) % 6.28;
+                                var distance = 82 + Math.Sin(i * 23.1) * 3.5;
+                                <circle cx="@Num(9 + Math.Cos(angle) * distance)" cy="@Num(68 + Math.Sin(angle) * distance / .7)" r=".19" />
+                            }
+                        }
+                        @foreach (var point in nodes)
+                        {
+                            var radius = Math.Sqrt(Math.Pow(point.X - 9, 2) + Math.Pow((point.Y - 68) * 0.7, 2));
+                            <ellipse cx="9" cy="68" rx="@Num(radius)" ry="@Num(radius / .7)" />
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var point in nodes)
+                        {
+                            <line x1="50" y1="48" x2="@point.X" y2="@point.Y" class="@(picked.Id == point.Node.Tile.Id ? "active" : "")"
+                                  stroke-dasharray="@(point.Node.Reciprocal ? null : "5 5")" />
+                        }
+                    }
+                </svg>
+                <AppRowButton Css="@(Map ? Anchor(9, 68) : Anchor(50, 48))" aria-pressed="@Pressed(picked, chart.Center)" OnClick="@(() => _selected = chart.Center)">
+                    <span class="face hub">
+                        @if (!Map)
+                        {
+                            <svg viewBox="0 0 80 30" aria-hidden="true">
+                                <path d="M4 11h8l4-5h35l7 4h11l8 5-8 5H58l-7 4H16l-4-5H4m17-13v18m7-18v18m23-18v18M2 15h10m22-3h10m-10 5h6" />
+                            </svg>
+                        }
+                        <span>@chart.Center.Label</span>
+                    </span>
+                </AppRowButton>
+                @foreach (var point in nodes)
+                {
+                    var tile = point.Node.Tile;
+                    <AppRowButton Css="@Anchor(point.X, point.Y)"
+                                  aria-pressed="@Pressed(picked, tile)" OnClick="@(() => _selected = tile)" @key="tile.Id">
+                        <span class="face point" data-body="@point.Body">
+                            <i aria-hidden="true">@(Map ? "" : Initials(tile.Label))</i>
+                            <span data-overflow-tooltip>@tile.Label</span>
+                        </span>
+                    </AppRowButton>
+                }
+                @if (Map || nodes.Any(n => !n.Node.Reciprocal))
+                {
+                    <small>@L[Map ? "Diagram_Schematic" : "Diagram_Dashed"]</small>
+                }
+            </div>
+            <UniverseGraphDetail Qid="@Qid" Universe="@Universe" Tile="picked" Map="Map" @key="picked.Id" />
+        </div>
+        @if (!Map && chart.Nodes.Count > 5)
+        {
+            <div class="selector">
+                @foreach (var member in chart.Nodes)
+                {
+                    <AppButton Label="@member.Tile.Label" OnClick="@(() => _selected = member.Tile)" ButtonStyle="AppButtonStyle.Text" />
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Universe { get; set; } = "";
+    [Parameter, EditorRequired] public string Qid { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ExplorerDiagram> Charts { get; set; } = [];
+    [Parameter] public UniverseContentsSectionDto? Places { get; set; }
+
+    private bool Map => Places != null;
+    private int _chart;
+    private int _mode;
+    private UniverseContentsTileDto? _selected;
+    private static string Anchor(int x, int y) => $"position:absolute;left:{x}%;top:{y}%;transform:translate(-50%,-50%)";
+    private static string Num(double n) => n.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Pressed(UniverseContentsTileDto a, UniverseContentsTileDto b) => a.Id == b.Id ? "true" : "false";
+    private static string Initials(string label) => string.Concat(label.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2).Select(word => System.Globalization.StringInfo.GetNextTextElement(word).ToUpperInvariant()));
+
+    private sealed record Point(ExplorerDiagram.Node Node, int X, int Y, string? Body = null);
+    private static readonly (int X, int Y)[] CrewSlots = [(50, 14), (83, 37), (73, 74), (17, 37), (27, 74)];
+    private static readonly string[][] Bands =
+    [
+        ["Mercury", "Venus", "Earth", "Mars", "Asteroid Belt"],
+        ["Jupiter", "Saturn", "Uranus", "Neptune", "Kuiper belt"],
+    ];
+    private static readonly (int X, int Y)[] BodySlots = [(24, 40), (39, 64), (57, 29), (72, 56), (84, 18)];
+
+    private static IEnumerable<int> AvailableModes(ExplorerDiagram chart) =>
+        Enumerable.Range(0, Bands.Length).Where(i => chart.Nodes.Any(n => Bands[i].Contains(n.Tile.Label))).Append(2);
+
+    protected override void OnInitialized()
+    {
+        if (Map)
+        {
+            _mode = AvailableModes(Charts[0]).First();
+        }
+    }
+
+    private void ChangeMode(int mode)
+    {
+        _selected = null;
+        _mode = mode;
+    }
+
+    private void ChangeChart(int index)
+    {
+        _selected = null;
+        _chart = index;
+    }
+
+    private List<Point> Nodes(ExplorerDiagram chart)
+    {
+        if (Map)
+        {
+            if (_mode == 2)
+            {
+                return [];
+            }
+
+            return chart.Nodes.Where(n => Bands[_mode].Contains(n.Tile.Label)).Select(n =>
+            {
+                var slot = BodySlots[Array.IndexOf(Bands[_mode], n.Tile.Label)];
+                return new Point(n, slot.X, slot.Y, n.Tile.Label);
+            }).OrderBy(n => n.X).ToList();
+        }
+
+        var members = chart.Nodes.Take(5).ToList();
+        if (_selected is not null && !members.Any(m => m.Tile.Id == _selected.Id)
+            && chart.Nodes.FirstOrDefault(m => m.Tile.Id == _selected.Id) is { } extra)
+        {
+            members[^1] = extra;
+        }
+
+        return members.Select((n, i) => new Point(n, CrewSlots[i].X, CrewSlots[i].Y)).ToList();
+    }
+}

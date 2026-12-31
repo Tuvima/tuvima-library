@@ -127,9 +127,36 @@ public sealed partial class UniverseContentsReadService(
         return new UniverseContentsDto
         {
             Sections = sections,
+            Links = await LoadLinksAsync(sections, classified.View, ct).ConfigureAwait(false),
             Timeline = UniverseTimelineBuilder.Build(candidates),
             HiddenCount = hiddenCount,
         };
+    }
+
+    private async Task<IReadOnlyList<UniverseLinkDto>> LoadLinksAsync(
+        List<UniverseContentsSectionDto> sections, CharacterSpoilerView view, CancellationToken ct)
+    {
+        var tiles = sections.Where(s => s.Key is "characters" or "objects" or "places")
+            .SelectMany(s => s.Tiles)
+            .Where(t => !t.NoPlotDetails && !t.AddedByUser && !string.IsNullOrWhiteSpace(t.Qid))
+            .DistinctBy(t => t.Qid, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(t => t.Qid!, t => t.Id, StringComparer.OrdinalIgnoreCase);
+        if (tiles.Count < 2)
+        {
+            return [];
+        }
+
+        // One bounded local read. Match the detail view's work and spoiler gates on both endpoints.
+        var facts = await relationships.GetByUniverseAsync(tiles.Keys,
+            [RelationshipType.Crew, RelationshipType.CrewOf, RelationshipType.Orbits,
+                RelationshipType.LocatedIn, RelationshipType.PartOf], ct).ConfigureAwait(false);
+        return facts.Where(edge => tiles.ContainsKey(edge.SubjectQid) && tiles.ContainsKey(edge.ObjectQid)
+                && edge.SubjectQid != edge.ObjectQid
+                && (string.IsNullOrEmpty(edge.ContextWorkQid) || view.Story.VisibleQids.Contains(edge.ContextWorkQid))
+                && (view.Level == SpoilerLevel.Everything
+                    || !edge.Qualifiers.Any(q => q.QualifierType == GraphQualifierType.SpoilerForWork)))
+            .Select(edge => new UniverseLinkDto(tiles[edge.SubjectQid], tiles[edge.ObjectQid], edge.RelationshipTypeValue))
+            .Distinct().ToList();
     }
 
     /// <summary>What a profile may see of a Universe's things: the ones shown (some by name only), how many are held back, and their visible appearances.</summary>

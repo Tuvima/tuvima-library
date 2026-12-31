@@ -55,6 +55,10 @@ public static class RelationshipType
     /// <summary>P131 — Located in the administrative territorial entity.</summary>
     public const string LocatedIn = "located_in";
 
+    public const string Crew = "crew";
+    public const string CrewOf = "crew_of";
+    public const string Orbits = "orbits";
+
     /// <summary>P361 — Part-of relationship (sub-location or sub-organization).</summary>
     public const string PartOf = "part_of";
 

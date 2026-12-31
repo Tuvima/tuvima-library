@@ -20121,4 +20121,13 @@
   <data name="Explorer_Characters" xml:space="preserve"><value>{0} characters</value></data>
   <data name="Explorer_Place" xml:space="preserve"><value>{0} place</value></data>
   <data name="Explorer_Places" xml:space="preserve"><value>{0} places</value></data>
+  <data name="Diagram_All" xml:space="preserve"><value>All {0}</value></data>
+  <data name="Diagram_Inner" xml:space="preserve"><value>Inner</value></data>
+  <data name="Diagram_Outer" xml:space="preserve"><value>Outer</value></data>
+  <data name="Diagram_OneCrew" xml:space="preserve"><value>Ship &amp; crew · {0} link</value></data>
+  <data name="Diagram_Crew" xml:space="preserve"><value>Ship &amp; crew · {0} links</value></data>
+  <data name="Diagram_Explore" xml:space="preserve"><value>Explore {0}</value></data>
+  <data name="Diagram_Dashed" xml:space="preserve"><value>Dashed line · Listed in one direction only</value></data>
+  <data name="Diagram_Schematic" xml:space="preserve"><value>Schematic · Not to scale</value></data>
+  <data name="Diagram_Wikidata" xml:space="preserve"><value>Wikidata ↗</value></data>
 </root>

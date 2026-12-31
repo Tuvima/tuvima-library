@@ -11,6 +11,33 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed partial class CollectionClientEndpointsTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UniverseDiagram_OnlyLinksVisibleCrew(bool unrestricted)
+    {
+        var show = SeedSpoilerShow();
+        SetSpoilerLevel(unrestricted ? SpoilerLevels.Everything : SpoilerLevels.UpToProgress);
+        WatchFully(show.Episode1);
+        var vessel = AddEntity(UniverseQid, "Q9471", "Dawn", "Object");
+        var pilot = AddEntity(UniverseQid, "Q9472", "Pilot", "Character");
+        var later = AddEntity(UniverseQid, "Q9473", "Passenger", "Character");
+        LinkEntityTyped(vessel, Episode1Qid, "first_appearance");
+        LinkEntityTyped(pilot, Episode1Qid, "first_appearance");
+        LinkEntityTyped(later, Episode3Qid, "first_appearance");
+        AddRelationship("Q9471", "crew", "Q9472");
+        AddRelationship("Q9472", "crew_of", "Q9471");
+        AddRelationship("Q9471", "crew", "Q9473");
+        await using var app = await StartAsync(mapGraphActions: true);
+
+        var page = await GetJsonAsync(app, $"{GraphActions}/universe/{UniverseQid}/overview");
+        var links = page["contents"]!["links"]!.AsArray();
+        Assert.Equal(unrestricted ? 3 : 2, links.Count);
+        Assert.Equal(unrestricted, links.Any(l => l!["to"]!.GetValue<Guid>() == later));
+        var item = await GetJsonAsync(app, $"{GraphActions}/universe/{UniverseQid}/things/{vessel:D}");
+        Assert.Equal(unrestricted ? 2 : 1, Group(item, "crew")["things"]!.AsArray().Count);
+    }
+
     [Fact]
     public async Task UniverseThing_ShowsTheWorksItAppearsIn_AndTheThingsItIsConnectedTo_BothWays()
     {

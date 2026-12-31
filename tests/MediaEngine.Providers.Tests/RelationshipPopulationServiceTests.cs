@@ -30,6 +30,41 @@ public sealed class RelationshipPopulationServiceTests : IDisposable
         _relationships = new EntityRelationshipRepository(_database);
     }
 
+    [Theory]
+    [InlineData("Object", "P1029", "crew", "Character")]
+    [InlineData("Character", "P5096", "crew_of", "Object")]
+    [InlineData("Location", "P397", "orbits", "Location")]
+    [InlineData("Location", "P276", "located_in", "Location")]
+    public async Task ExplorerLinks_RoundTripThroughShippedMapping(string kind, string property, string relation, string target)
+    {
+        var config = JsonSerializer.Deserialize<ReconciliationProviderConfig>(
+            await File.ReadAllTextAsync(Path.Combine(FindRepoRoot(), "config", "providers", "wikidata_reconciliation.json")),
+            new JsonSerializerOptions { AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip });
+        Assert.NotNull(config);
+        var properties = kind switch
+        {
+            "Object" => config.DataExtension.ObjectProperties,
+            "Character" => config.DataExtension.CharacterProperties,
+            _ => config.DataExtension.LocationProperties,
+        };
+        var source = await CreateEntityAsync("Q101", kind);
+        var entity = new WikidataEntityInfo
+        {
+            Id = source.WikidataQid,
+            Claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+            {
+                [property] = [EntityClaim(property, "Q102")],
+            },
+        };
+        var evidence = ReconciliationAdapter.BuildFictionalEntityGraphEvidence(entity, properties, config.DataExtension.PropertyLabels);
+        await CreateService().PopulateAsync(source.WikidataQid, new Dictionary<string, string>(), "Q-universe", "Universe",
+            statementEvidence: evidence.Statements, maxDepth: 0);
+
+        var fact = Assert.Single(await _relationships.GetBySubjectAsync(source.WikidataQid));
+        Assert.Equal(relation, fact.RelationshipTypeValue);
+        Assert.Equal(target, (await _entities.FindByQidAsync("Q102"))!.EntitySubType);
+    }
+
     [Fact]
     public async Task TargetsRetainNamesAtDepthLimitAndRepairOldIdsWithoutChangingUserEdits()
     {

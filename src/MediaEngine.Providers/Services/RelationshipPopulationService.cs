@@ -81,6 +81,9 @@ internal static class RelationshipClaimMap
             ["partner_qid"] = (RelationshipType.Partner, FictionalEntityType.Character),
 
             // Character → Organization
+            ["crew_qid"] = (RelationshipType.Crew, FictionalEntityType.Character),
+            ["crew_of_qid"] = (RelationshipType.CrewOf, FictionalEntityType.Object),
+            ["orbits_qid"] = (RelationshipType.Orbits, FictionalEntityType.Location),
             ["member_of_qid"] = (RelationshipType.MemberOf, FictionalEntityType.Organization),
 
             // Character → Organization (allegiance)
@@ -227,7 +230,8 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
                     await _relRepo.CreateAsync(new EntityRelationship
                     {
                         SubjectQid = entityQid,
-                        RelationshipTypeValue = relType,
+                        RelationshipTypeValue = relType == RelationshipType.OccursAt && sourceEntity?.EntitySubType == FictionalEntityType.Location
+                            ? RelationshipType.LocatedIn : relType,
                         ObjectQid = targetQid,
                         Confidence = statement.Confidence,
                         ContextWorkQid = GetQualifierValue(statement, "P10663") ?? contextWorkQid,
