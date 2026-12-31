@@ -92,7 +92,7 @@ private val Accent = TuvimaTokens.accentPrimaryHover
 internal val LocalInlinePlayer = compositionLocalOf { false }
 internal val LocalChapterReveal = compositionLocalOf { 0 }
 
-private enum class AudioSheet { None, Details, Queue, Lyrics, Chapters, Speed, SleepTimer, Bookmarks, Settings, SkipBack, SkipForward }
+private enum class AudioSheet { None, Details, Queue, History, Lyrics, Chapters, Speed, SleepTimer, Bookmarks, Settings, SkipBack, SkipForward }
 
 // ---- the collapsed bar ----
 
@@ -269,13 +269,11 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
         NowPlayingLogic.hasNextSong(host.currentIndex, host.queue.size, host.repeat),
         now.chapters,
     )
-    val transport = PhonePlayerLogic.transport(now.kind, skip, host.isPlaying, canPrevious, canNext)
+    val transport = PhonePlayerLogic.transport(now.kind, skip, host.isPlaying, canPrevious, canNext, shuffle, host.repeat)
     val tools = PhonePlayerLogic.tools(
         kind = now.kind,
         hasChapters = now.chapters.isNotEmpty(),
         canBookmark = canBookmark,
-        shuffleOn = shuffle,
-        repeat = host.repeat,
         speed = host.speed.toDouble(),
     )
     val menu = PhonePlayerLogic.menu(now.kind)
@@ -292,7 +290,7 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
     val context = LocalContext.current
     val accessibility = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
     fun closeInline() {
-        inlinePanel = if (inlinePanel == AudioSheet.Queue && returnToLyrics) AudioSheet.Lyrics else AudioSheet.None
+        inlinePanel = if ((inlinePanel == AudioSheet.Queue || inlinePanel == AudioSheet.History) && returnToLyrics) AudioSheet.Lyrics else AudioSheet.None
         hidden = false
     }
     BackHandler {
@@ -305,7 +303,6 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
             if (accessibility?.isEnabled != true) hidden = true
         }
     }
-    val queueModes = tools.filter { it.key == "shuffle" || it.key == "repeat" }
     val inter = remember { FontFamily(Font(R.font.inter_player)) }
     val type = MaterialTheme.typography
     MaterialTheme(typography = type.copy(
@@ -367,17 +364,10 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
 
             if (inlinePanel != AudioSheet.None) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    if (inlinePanel == AudioSheet.Queue) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            queueModes.forEach { mode ->
-                                ToolButton(mode, host.repeat, Modifier.weight(1f)) {
-                                    if (mode.key == "repeat") host.cycleRepeat() else host.setShuffle(!shuffle)
-                                }
-                            }
-                        }
-                    }
                     CompositionLocalProvider(LocalInlinePlayer provides true, LocalChapterReveal provides reveal) {
-                        AudioSheets(host, client, now, inlinePanel, timer, skip.back, skip.forward) { closeInline() }
+                        AudioSheets(host, client, now, inlinePanel, timer, skip.back, skip.forward) { target ->
+                            if (target == AudioSheet.None) closeInline() else inlinePanel = target
+                        }
                     }
                 }
             } else {
@@ -460,14 +450,18 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
                     }
                 }
 
-                // The transport with a large Play: three buttons for a song, five for an audiobook.
+                // The transport with a large Play: five buttons for music and audiobooks.
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     transport.forEach { control ->
-                        TransportGlyphButton(control, skip.back, skip.forward, size = if (control.key == "play-pause") 64 else 48) {
+                        if (control.key == "shuffle" || control.key == "repeat") {
+                            ToolButton(PhoneTool(control.key, control.label, selected = control.selected), host.repeat, Modifier.size(48.dp)) {
+                                if (control.key == "repeat") host.cycleRepeat() else host.setShuffle(!shuffle)
+                            }
+                        } else TransportGlyphButton(control, skip.back, skip.forward, size = if (control.key == "play-pause") 64 else 48) {
                             when (control.key) {
                                 "play-pause" -> host.togglePlay()
                                 "previous" -> host.previous(now)
@@ -479,12 +473,13 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
                     }
                 }
 
-                // One row of at most four tools. Shuffle and Repeat are lit while on; Playback speed shows the speed ("1.25×").
+                // One row of at most four tools. Playback speed shows the speed ("1.25×").
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    tools.filterNot { inlinePanel == AudioSheet.Queue && it in queueModes }.forEach { definition ->
+                    tools.forEach { definition ->
                         val tool = when (definition.key) {
                             "lyrics" -> definition.copy(selected = inlinePanel == AudioSheet.Lyrics)
                             "queue" -> definition.copy(selected = inlinePanel == AudioSheet.Queue)
+                            "history" -> definition.copy(selected = inlinePanel == AudioSheet.History)
                             "chapters" -> definition.copy(
                                 selected = inlinePanel == AudioSheet.Chapters,
                                 badge = "${TvChapters.indexAt(now.chapters, positionSeconds) + 1}/${now.chapters.size}",
@@ -494,12 +489,15 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
                         }
                         ToolButton(tool, host.repeat, Modifier.weight(1f)) {
                             when (tool.key) {
-                                "shuffle" -> host.setShuffle(!shuffle)
-                                "repeat" -> host.cycleRepeat()
                                 "lyrics" -> inlinePanel = if (inlinePanel == AudioSheet.Lyrics) AudioSheet.None else AudioSheet.Lyrics
-                                "queue" -> if (inlinePanel == AudioSheet.Queue) closeInline() else {
-                                    returnToLyrics = inlinePanel == AudioSheet.Lyrics
-                                    inlinePanel = AudioSheet.Queue
+                                "queue", "history" -> {
+                                    val target = if (tool.key == "history") AudioSheet.History else AudioSheet.Queue
+                                    if (inlinePanel == target) closeInline() else {
+                                        if (inlinePanel != AudioSheet.Queue && inlinePanel != AudioSheet.History) {
+                                            returnToLyrics = inlinePanel == AudioSheet.Lyrics
+                                        }
+                                        inlinePanel = target
+                                    }
                                 }
                                 "chapters" -> {
                                     inlinePanel = AudioSheet.Chapters
@@ -541,6 +539,7 @@ private fun ToolButton(tool: PhoneTool, repeat: TvRepeatMode, modifier: Modifier
     val icon = when (tool.key) {
         "lyrics" -> R.drawable.player_lyrics
         "queue" -> R.drawable.player_queue
+        "history" -> R.drawable.player_history
         "shuffle" -> R.drawable.player_shuffle
         "repeat" -> if (repeat == TvRepeatMode.One) R.drawable.player_repeat_one else R.drawable.player_repeat
         "sleep-timer" -> R.drawable.player_sleep_timer
@@ -553,7 +552,7 @@ private fun ToolButton(tool: PhoneTool, repeat: TvRepeatMode, modifier: Modifier
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = 48.dp).semantics {
             contentDescription = description
-            if (tool.key in listOf("shuffle", "repeat", "lyrics", "queue", "chapters")) {
+            if (tool.key in listOf("shuffle", "repeat", "lyrics", "queue", "history", "chapters")) {
                 stateDescription = if (tool.selected) "On" else "Off"
             }
         },
@@ -605,7 +604,9 @@ private fun AudioSheets(
                 NowPlayingLogic.chapterName(now.chapters, host.positionSeconds())?.let { Text(it) }
             }
         }
-        AudioSheet.Queue -> QueueSheet(
+        AudioSheet.Queue, AudioSheet.History -> QueueSheet(
+            history = sheet == AudioSheet.History,
+            selectHistory = { setSheet(if (it) AudioSheet.History else AudioSheet.Queue) },
             client = client,
             tracks = host.queue,
             currentIndex = host.currentIndex,

@@ -84,7 +84,9 @@ private extension View {
 struct QueuePanel: View {
     @State private var confirmShare = false
     @EnvironmentObject private var playback: PlaybackCoordinator
-    @State private var history = false
+    @State private var localHistory = false
+    var selection: Binding<Bool>? = nil
+    private var history: Bool { selection?.wrappedValue ?? localHistory }
 
     var body: some View {
         let queue = playback.playQueue
@@ -96,12 +98,12 @@ struct QueuePanel: View {
                     }
                 if let message = playback.queueNotice { Text(message).font(.caption) }
             }
-            Picker("List", selection: $history) {
+            Picker("List", selection: selection ?? $localHistory) {
                 Text(queue.upNextLabel).tag(false)
                 Text(QueueWords.history).tag(true)
             }
             .pickerStyle(.segmented)
-            if !history {
+            if !history && selection == nil {
                 HStack {
                     Button { playback.setShuffle(!queue.isShuffled) } label: {
                         Image(systemName: "shuffle").frame(maxWidth: .infinity, minHeight: 48)

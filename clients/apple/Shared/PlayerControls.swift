@@ -162,7 +162,7 @@ public enum PlayerControls {
     ) -> [PlayerControl] {
         switch kind {
         case .music:
-            return [PlayerControl("lyrics", "Lyrics"), PlayerControl("queue", "Queue")]
+            return [PlayerControl("lyrics", "Lyrics"), PlayerControl("queue", "Queue"), PlayerControl("history", "History")]
         case .audiobook:
             var list: [PlayerControl] = []
             if hasChapters { list.append(PlayerControl("chapters", "Chapters")) }

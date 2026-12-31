@@ -18,6 +18,8 @@ struct NowPlayingView: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @State private var panel: PlayerPanel?
     @State private var inlinePanel: PlayerPanel?
+    @State private var showHistory = false
+    private var selectedTool: String? { inlinePanel == .queue && showHistory ? "history" : inlinePanel?.rawValue }
     @State private var showingDetails = false
     @State private var returnToLyrics = false
     @State private var chapterReveal = 0
@@ -86,10 +88,11 @@ struct NowPlayingView: View {
     private func select(_ key: String) {
         wake()
         switch key {
-        case "queue":
-            if inlinePanel == .queue { closePanelOrPlayer() }
+        case "queue", "history":
+            if selectedTool == key { closePanelOrPlayer() }
             else {
-                returnToLyrics = inlinePanel == .lyrics
+                if inlinePanel != .queue { returnToLyrics = inlinePanel == .lyrics }
+                showHistory = key == "history"
                 inlinePanel = .queue
             }
         case "lyrics": inlinePanel = inlinePanel == .lyrics ? nil : .lyrics
@@ -106,7 +109,7 @@ struct NowPlayingView: View {
             if inlinePanel != nil { titleLine(item) }
             switch inlinePanel {
             case .lyrics: LyricsPanel()
-            case .queue: QueuePanel()
+            case .queue: QueuePanel(selection: $showHistory)
             case .chapters: ChaptersPanel(reveal: chapterReveal)
             default:
                 GeometryReader { proxy in
@@ -122,7 +125,7 @@ struct NowPlayingView: View {
             }
             if !controlsHidden {
                 PlayerTimelineView(touched: wake)
-                NowPlayingTransport(kind: item.kind, inQueue: inlinePanel == .queue)
+                NowPlayingTransport(kind: item.kind)
                 if item.kind == .music {
                     HStack {
                         Image(systemName: "speaker.fill").accessibilityHidden(true)
@@ -258,7 +261,7 @@ struct NowPlayingView: View {
                 Button { select(control.key) } label: {
                     ToolLabel(control: control, iconOnly: true, position: control.key == "chapters"
                         ? "\(playback.chapterIndex + 1)/\(playback.chapters.count)" : nil)
-                        .background(inlinePanel?.rawValue == control.key ? TuvimaTokens.bgSurfaceHover : Color.clear, in: Capsule())
+                        .background(selectedTool == control.key ? TuvimaTokens.bgSurfaceHover : Color.clear, in: Capsule())
                 }
                     .buttonStyle(.plain)
                     .accessibilityLabel(control.badge.map { "\(control.label) \($0)" } ?? control.label)
@@ -285,7 +288,6 @@ private struct NowPlayingTransport: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @EnvironmentObject private var clock: PlayerClock
     let kind: PlaybackKind
-    let inQueue: Bool
 
     var body: some View {
         let controls = PlayerControls.transport(
@@ -294,7 +296,7 @@ private struct NowPlayingTransport: View {
             shuffle: playback.playQueue.isShuffled, repeatChoice: playback.repeatChoice
         )
         HStack(spacing: 0) {
-            ForEach(controls.filter { !inQueue || !["shuffle", "repeat"].contains($0.key) }) { control in
+            ForEach(controls) { control in
                 let isPlay = control.key == "play-pause"
                 TransportButton(
                     control: control, repeatChoice: playback.repeatChoice,

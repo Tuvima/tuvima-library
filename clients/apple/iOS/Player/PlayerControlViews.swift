@@ -13,6 +13,7 @@ func playerSymbol(_ control: PlayerControl, repeatChoice: RepeatChoice = .off) -
     case "repeat": repeatChoice == .one ? "repeat.1" : "repeat"
     case "lyrics": "quote.bubble"
     case "queue": "list.bullet"
+    case "history": "clock.arrow.circlepath"
     case "chapters": "list.bullet.indent"
     case "speed": "speedometer"
     case "sleep-timer": "moon.zzz"
