@@ -65,7 +65,7 @@ button:focus-visible .face { outline: 2px solid var(--ice); outline-offset: 2px;
     box-shadow: 0 0 36px var(--tl-accent-secondary-soft);
 }
 .sky:not([data-map]) .face.hub > span { position: static; max-width: 100%; background: transparent; font-size: var(--tl-type-body-size); }
-.hub svg { width: 4rem; fill: none; stroke: var(--ice); stroke-width: 1.5; }
+.hub svg { width: var(--tl-icon-size-2xl); fill: none; stroke: var(--ice); stroke-width: 1.5; }
 .point i {
     display: grid;
     place-items: center;
