@@ -53,8 +53,8 @@ public sealed partial class ConfigDrivenAdapter
             && IsbnValidation.NormalizeValid(request.Isbn) is { } requested
             && claims.Any(c => c.Key == "apple_books_id") && !claims.Any(c => c.Key == "isbn"))
         {
-            var returned = ExtractFirstString(resultNode, ["isbn", "isbn13", "isbn10"]);
-            if (returned is not null && IsbnValidation.EditionNumbers(returned) != IsbnValidation.EditionNumbers(requested))
+            var returned = IsbnValidation.EditionEvidence(key => ExtractFirstString(resultNode, [key]), out var conflict);
+            if (conflict || (returned.HasValue && returned != IsbnValidation.EditionNumbers(requested)))
             {
                 return [];
             }

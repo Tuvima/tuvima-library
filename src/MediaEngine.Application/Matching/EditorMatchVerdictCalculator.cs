@@ -1,6 +1,7 @@
 using System.Globalization;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Application.Matching;
 
@@ -45,7 +46,8 @@ public sealed class EditorMatchVerdictCalculator(MatchVerdictSettings settings)
     private static readonly string[] LeadingArticles = ["the", "a", "an"];
 
     // The identifiers a record can carry, the one a person recognizes first listed first.
-    private static readonly string[] IdentifierKeys = ["isbn", "imdb_id", "tmdb_id", "isrc", "musicbrainz_id", "youtube_id"];
+    private static readonly string[] IsbnKeys = ["isbn", "isbn_13", "isbn_10", "isbn13", "isbn10"];
+    private static readonly string[] IdentifierKeys = [.. IsbnKeys, "imdb_id", "tmdb_id", "isrc", "musicbrainz_id", "youtube_id"];
 
     /// <summary>The verdict for a set of compared facts.</summary>
     public string Verdict(IReadOnlyCollection<MatchFactCheck> facts)
@@ -279,6 +281,30 @@ public sealed class EditorMatchVerdictCalculator(MatchVerdictSettings settings)
     {
         ArgumentNullException.ThrowIfNull(found);
         ArgumentNullException.ThrowIfNull(recordIds);
+        if (found.FirstOrDefault(item => item.Kind == EditorMatchIdentifierKinds.Isbn) is { } fileIsbn)
+        {
+            // A retailer's own ID can look like an ISBN. Compare only ISBN fields and
+            // keep both original spellings visible when the ten and thirteen digit forms agree.
+            var shown = IsbnKeys.Select(key => recordIds.GetValueOrDefault(key)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+            var remote = IsbnValidation.EditionEvidence(key => recordIds.GetValueOrDefault(key), out var conflict);
+            var local = IsbnValidation.EditionNumbers(fileIsbn.Value);
+            if (conflict || (remote.HasValue && local.HasValue && local != remote))
+            {
+                return new MatchFactCheck(MatchFactNames.Identifier, EditorMatchEvidenceStates.Differs,
+                    fileIsbn.Value, shown, conflict ? "Conflicting ISBN evidence" : "ISBN differs");
+            }
+            if (remote.HasValue && local == remote)
+            {
+                return new MatchFactCheck(MatchFactNames.Identifier, EditorMatchEvidenceStates.Agrees,
+                    fileIsbn.Value, shown, "ISBN matches");
+            }
+            found = found.Where(item => item.Kind != EditorMatchIdentifierKinds.Isbn).ToArray();
+            if (found.All(item => item.Kind == EditorMatchIdentifierKinds.EmbeddedTitle))
+            {
+                return new MatchFactCheck(MatchFactNames.Identifier, EditorMatchEvidenceStates.NotChecked,
+                    fileIsbn.Value, shown, "Identifier not checked");
+            }
+        }
         var recordValues = recordIds.Values.Select(Compact).Where(value => value.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var comparable = found.Where(item => item.Kind != EditorMatchIdentifierKinds.EmbeddedTitle && recordIds.ContainsKey(KeyFor(item.Kind))).ToList();
         var anyCarried = found.Where(item => item.Kind != EditorMatchIdentifierKinds.EmbeddedTitle)

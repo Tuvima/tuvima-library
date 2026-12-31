@@ -223,7 +223,7 @@ public sealed partial class EditorMatchLocalEvidenceReader(
 
     private sealed record TagFacts(
         string? Title, string? Creator, string? Artist, string? Album, string? Year, string? Series, int? Issue, string? Narrator, string? Isbn,
-        string? Isrc, int? Track = null, int? Disc = null);
+        string? Isrc, int? Track = null, int? Disc = null, bool IsbnConflict = false);
 
     // The embedded tags the scan read from the file (a claim from the local file reader), the newest of each.
     private async Task<TagFacts> ReadTagsAsync(Guid assetId, CancellationToken ct)
@@ -234,6 +234,7 @@ public sealed partial class EditorMatchLocalEvidenceReader(
             .ToDictionary(group => group.Key, group => group.OrderByDescending(claim => claim.ClaimedAt).First().ClaimValue.Trim(), StringComparer.OrdinalIgnoreCase);
 
         string? Get(string key) => current.GetValueOrDefault(key);
+        var edition = IsbnValidation.EditionEvidence(Get, out var isbnConflict);
         var year = Get(MetadataFieldConstants.Year);
         return new TagFacts(
             Get(MetadataFieldConstants.Title),
@@ -244,10 +245,11 @@ public sealed partial class EditorMatchLocalEvidenceReader(
             Get(MetadataFieldConstants.Series),
             int.TryParse(Get(MetadataFieldConstants.SeriesPosition) ?? Get(MetadataFieldConstants.IssueNumber), NumberStyles.Integer, CultureInfo.InvariantCulture, out var issue) ? issue : null,
             Get(MetadataFieldConstants.Narrator),
-            Get(BridgeIdKeys.Isbn13) ?? Get(BridgeIdKeys.Isbn),
+            edition.HasValue ? Get(BridgeIdKeys.Isbn13) ?? Get(BridgeIdKeys.Isbn) ?? Get(BridgeIdKeys.Isbn10)
+                ?? Get("isbn13") ?? Get("isbn10") : null,
             Get(BridgeIdKeys.Isrc),
             WholeNumber(Get(MetadataFieldConstants.TrackNumber)),
-            WholeNumber(Get(MetadataFieldConstants.DiscNumber)));
+            WholeNumber(Get(MetadataFieldConstants.DiscNumber)), isbnConflict);
     }
 
     // A track or disc number a tag carries as "4" or "4/12"; null when it is not above zero.
@@ -265,7 +267,10 @@ public sealed partial class EditorMatchLocalEvidenceReader(
             }
         }
 
-        Add(EditorMatchIdentifierKinds.Isbn, IsbnOf(tags.Isbn) ?? (EditorMatchKinds.HasEditions(kind) ? IsbnIn(fileName) : null));
+        if (!tags.IsbnConflict)
+        {
+            Add(EditorMatchIdentifierKinds.Isbn, IsbnOf(tags.Isbn) ?? (EditorMatchKinds.HasEditions(kind) ? IsbnIn(fileName) : null));
+        }
         Add(EditorMatchIdentifierKinds.Isrc, tags.Isrc);
         if (!string.IsNullOrWhiteSpace(path))
         {
@@ -335,19 +340,7 @@ public sealed partial class EditorMatchLocalEvidenceReader(
     private static string? IsbnIn(string? text) =>
         text is not null && IsbnPattern().Match(text) is { Success: true } hit ? IsbnOf(hit.Value) : null;
 
-    // Digits only, and only when they make a 10 or 13 digit ISBN.
-    internal static string? IsbnOf(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        var compact = new string(text.Where(ch => char.IsAsciiDigit(ch) || ch is 'X' or 'x').ToArray());
-        return compact.Length == 13 && compact.All(char.IsAsciiDigit) && compact.StartsWith("97", StringComparison.Ordinal)
-            ? compact
-            : compact.Length == 10 && compact[..9].All(char.IsAsciiDigit) ? compact.ToUpperInvariant() : null;
-    }
+    internal static string? IsbnOf(string? text) => IsbnValidation.NormalizeValid(text);
 
     private static string? ImdbIn(string text) => ImdbPattern().Match(text) is { Success: true } hit ? hit.Groups["id"].Value : null;
 

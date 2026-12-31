@@ -82,7 +82,7 @@ internal static class BridgeResolutionRules
         if (localEdition.HasValue)
         {
             foreach (var file in canonicals.Where(c => c.Key == BridgeIdKeys.Isbn && c.EntityId == jobEntityId
-                && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
+                && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted && !c.NeedsReview))
             {
                 var id = BookEvidence.TypedIsbn(IsbnValidation.NormalizeValid(file.Value) ?? "");
                 if (id is null || IsbnValidation.EditionNumbers(id.Value.Number) != localEdition)
@@ -111,7 +111,7 @@ internal static class BridgeResolutionRules
 
         foreach (var canonical in canonicals)
         {
-            if (mediaType is MediaType.Books or MediaType.Audiobooks && canonical.IsConflicted && IsBookNumber(canonical.Key))
+            if (mediaType is MediaType.Books or MediaType.Audiobooks && (canonical.IsConflicted || canonical.NeedsReview) && IsBookNumber(canonical.Key))
             {
                 continue;
             }
@@ -144,7 +144,7 @@ internal static class BridgeResolutionRules
         {
             // A retained bridge can predate a replacement. Apply the same checks to all aliases.
             var conflicted = canonicals.Any(c => c.EntityId == jobEntityId && IsBookNumber(c.Key) &&
-                c.IsConflicted && c.WinningProviderId != WellKnownProviders.Wikidata);
+                (c.IsConflicted || c.NeedsReview) && c.WinningProviderId != WellKnownProviders.Wikidata);
             entries.RemoveAll(e => IsBookNumber(e.IdType) &&
                 (IsWikidataEvidence(e.ProviderId) || !ValidBookNumber(e.IdType, e.IdValue) ||
                 (localEdition.HasValue ? IsbnValidation.EditionNumbers(e.IdValue) != localEdition : conflicted)));
@@ -167,7 +167,7 @@ internal static class BridgeResolutionRules
     internal static string? LocalIsbn(IReadOnlyList<CanonicalValue> canonicals, Guid entityId)
     {
         var values = canonicals.Where(c => c.EntityId == entityId && IsBookNumber(c.Key)
-            && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted && ValidBookNumber(c.Key, c.Value))
+            && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted && !c.NeedsReview && ValidBookNumber(c.Key, c.Value))
             .ToArray();
         // An edition number actually found in the file wins over a retailer's alias.
         // Two disagreeing local numbers are not enough to select either printing.

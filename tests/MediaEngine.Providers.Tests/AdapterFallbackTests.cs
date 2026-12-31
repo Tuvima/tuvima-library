@@ -110,6 +110,36 @@ public sealed class AdapterFallbackTests
     }
 
     [Theory]
+    [InlineData("0441172717", true)]
+    [InlineData("0441013597", false)]
+    [InlineData("0441172718", false)]
+    public async Task AppleBooksChecksAllReturnedNumbersBeforeAcceptingTheLanguage(string isbn10, bool accepted)
+    {
+        var config = LoadExampleConfig("apple_api");
+        var payload = JsonSerializer.Serialize(new
+        {
+            resultCount = 1,
+            results = new[] { new { trackId = 123, trackName = "Dune", artistName = "Frank Herbert", language = "en", isbn13 = "9780441172719", isbn10 } },
+        });
+        var adapter = new ConfigDrivenAdapter(config,
+            BuildFactory(config.Name, new RoutingStubHttpMessageHandler(_ => JsonResponse(payload))),
+            NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
+        var claims = await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityId = Guid.NewGuid(),
+            EntityType = EntityType.Work,
+            MediaType = MediaType.Books,
+            Title = "Dune",
+            Author = "Frank Herbert",
+            Isbn = "9780441172719",
+            FileLanguage = "en",
+            Language = "en",
+            BaseUrl = "https://itunes.apple.com",
+        });
+        Assert.Equal(accepted, claims.Any(c => c.Key == "apple_books_id"));
+    }
+
+    [Theory]
     [InlineData("English", true)]
     [InlineData("eng", true)]
     [InlineData(null, true)]

@@ -123,6 +123,12 @@ public sealed class ProviderCoverageTests
         values[0].IsConflicted = true;
         Assert.Null(BridgeResolutionRules.LocalIsbn([values[0]], id));
         Assert.Empty(BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, type, null, [], [values[0]]));
+        values[0].IsConflicted = false;
+        values[0].NeedsReview = true;
+        var retained = new BridgeIdEntry { EntityId = id, IdType = "isbn_13", IdValue = values[0].Value };
+        Assert.Null(BridgeResolutionRules.LocalIsbn([values[0]], id));
+        Assert.Same(other, Assert.Single(BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(
+            id, type, null, [retained, other], [values[0]])));
     }
 
     [Fact]

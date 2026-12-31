@@ -34,6 +34,27 @@ public sealed class RetailMatrixPersistenceTests
         Assert.Equal(accepted, decision.Outcome == "AutoAccepted");
     }
 
+    [Theory]
+    [InlineData("1501143824", true)]
+    [InlineData("0441172717", false)]
+    [InlineData("9781501143823", false)]
+    [InlineData("1501143825", false)]
+    public void EverySuppliedIsbnMustDescribeTheSameEdition(string isbn10, bool accepted)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "config", "pipelines.json")))
+        {
+            root = root.Parent;
+        }
+        var scoring = new RetailMatchScoringService(new FuzzyMatchingService(), new ConfigurationDirectoryLoader(Path.Combine(root!.FullName, "config")));
+        var hints = new Dictionary<string, string> { ["title"] = "The Long Walk", ["isbn"] = "9781501143823", ["author"] = "Richard Bachman" };
+        var remote = new Dictionary<string, string> { ["isbn"] = hints["isbn"], ["isbn_10"] = isbn10 };
+        var score = scoring.ScoreCandidate(hints, hints["title"], hints["author"], "2016", MediaType.Books,
+            extendedMetadata: new() { Kind = MediaType.Books, Signals = remote });
+        Assert.Equal(accepted, score.VerifiedBookEdition);
+        Assert.Equal(!accepted, score.AutoAcceptBlockReasons.Contains("isbn_conflict"));
+    }
+
     [Fact]
     public async Task FullMatrixBreakdownRoundTripsThroughTheCurrentCandidateTable()
     {

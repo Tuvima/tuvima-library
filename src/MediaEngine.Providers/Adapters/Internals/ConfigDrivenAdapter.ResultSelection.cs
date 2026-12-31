@@ -231,6 +231,20 @@ public sealed partial class ConfigDrivenAdapter
         ProviderLookupRequest request,
         string? expectedLanguage)
     {
+        var appleBook = request.MediaType == MediaType.Books &&
+            string.Equals(Name, "apple_api", StringComparison.OrdinalIgnoreCase);
+        var source = appleBook ? IsbnValidation.EditionNumbers(request.Isbn) : null;
+        var explicitMatch = false;
+        if (source.HasValue)
+        {
+            // Check every supplied alias before language or ranking can select a different printing.
+            var supplied = IsbnValidation.EditionEvidence(key => ExtractFirstString(node, [key]), out var conflict);
+            if (conflict || (supplied.HasValue && supplied != source))
+            {
+                return false;
+            }
+            explicitMatch = supplied.HasValue;
+        }
         var candidateLanguage = ExtractFirstString(node, ["language", "languageCode", "language_code"]);
         static string NormalizeLanguage(string value) =>
             LanguageCodeNormalizer.ToIso6391(value) ?? value.Trim().ToLowerInvariant();
@@ -239,17 +253,14 @@ public sealed partial class ConfigDrivenAdapter
             return NormalizeLanguage(candidateLanguage) == NormalizeLanguage(expectedLanguage);
         }
 
-        if (!string.Equals(Name, "apple_api", StringComparison.OrdinalIgnoreCase)
-            || request.MediaType != MediaType.Books)
+        if (!appleBook)
         {
             return true;
         }
 
-        var sourceIsbn = IsbnValidation.NormalizeValid(request.Isbn);
-
         // A strategy keyed on the ISBN (e.g. isbn_lookup) returns ISBN-exact editions by
         // definition, even though Apple's payload carries no isbn or language field.
-        if (sourceIsbn is not null
+        if (source.HasValue
             && strategy.RequiredFields.Any(field => string.Equals(field, "isbn", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
@@ -264,8 +275,7 @@ public sealed partial class ConfigDrivenAdapter
             return true;
         }
 
-        var editionIsbn = IsbnValidation.NormalizeValid(ExtractFirstString(node, ["isbn", "isbn13", "isbn10"]));
-        return sourceIsbn is not null && sourceIsbn == editionIsbn;
+        return explicitMatch;
     }
 
     private JsonNode? TrySelectConfiguredCandidate(

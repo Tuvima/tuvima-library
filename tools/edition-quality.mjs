@@ -43,13 +43,39 @@ function assess(value, expected) {
 }
 
 const formats = { epub: 'Books', pdf: 'Books', cbz: 'Comics', mp3: 'Audiobooks', mp4: 'Movies' };
+
+// Published labels use ISBN-13. Accept an equivalent ISBN-10 only after checking its own
+// check digit. In particular, a 979 publication has no ten-digit representation.
+function editionNumber(raw, key) {
+  const number = String(raw).trim().replace(/^(?:urn:)?isbn:/i, '').replace(/[\s-]/g, '').toUpperCase();
+  if (key.endsWith('10') && number.length !== 10 || key.endsWith('13') && number.length !== 13) return null;
+  if (/^97[89]\d{10}$/.test(number)) {
+    return [...number].reduce((sum, n, i) => sum + Number(n) * (i % 2 ? 3 : 1), 0) % 10 ? null : number;
+  }
+  if (!/^\d{9}[\dX]$/.test(number) ||
+      [...number].reduce((sum, n, i) => sum + (n === 'X' ? 10 : Number(n)) * (10 - i), 0) % 11) return null;
+  const prefix = '978' + number.slice(0, 9);
+  const sum = [...prefix].reduce((total, n, i) => total + Number(n) * (i % 2 ? 3 : 1), 0);
+  return prefix + (10 - sum % 10) % 10;
+}
+
+function assessIsbn(asset, work, expected) {
+  const read = scope => ['isbn', 'isbn_13', 'isbn_10'].map(key => [key, scope.scalars[key]])
+    .filter(([, claim]) => claim?.value || claim?.conflicted || claim?.needs_review);
+  const file = read(asset);
+  const claims = file.length ? file : read(work);
+  if (claims.some(([, c]) => c.conflicted || c.needs_review)) return 'uncertain';
+  const numbers = new Set(claims.map(([key, c]) => editionNumber(c.value, key)));
+  if (numbers.size > 1) return 'uncertain';
+  if (numbers.has(null)) return 'wrong';
+  return assess([...numbers][0], expected);
+}
+
 function measure(sample, item) {
   const file = item.values.asset;
   const work = item.values.work;
   const field = name => file.scalars[name] ?? work.scalars[name];
   const format = sample.path.split('.').at(-1);
-  // Use the winning ISBN, not external_ids. The latter pools all claims, including other scopes.
-  const isbn = field('isbn') ?? field('isbn_13') ?? field('isbn_10');
   const qid = item.work.qid ?? item.identity.wikidata_qid ?? item.identity.resolved_qid;
   const artwork = item.artwork['asset/Primary'] ?? item.artwork['work/Primary'];
   const synopsis = field('description') ?? field('short_description') ?? field('synopsis');
@@ -65,8 +91,7 @@ function measure(sample, item) {
     synopsis: assess(synopsis?.value),
   };
   if ('isbn' in sample) {
-    fields.isbn = isbn?.conflicted || isbn?.needs_review
-      ? 'uncertain' : assess(isbn?.value?.replace(/[\s-]/g, ''), sample.isbn);
+    fields.isbn = assessIsbn(file, work, sample.isbn);
   }
   if (editionClaim?.conflicted || editionClaim?.needs_review ||
       (item.edition.qid && editionClaim?.value && item.edition.qid !== editionClaim.value)) {
@@ -104,12 +129,23 @@ export function score(record, settled) {
     for (const [key, status] of Object.entries(row.fields)) {
       const counts = fieldCounts[key] ??= {};
       counts[status] = (counts[status] ?? 0) + 1;
-      if (status === 'wrong' || (key === 'edition' && status === 'uncertain')) blocked.push(row.id + '/' + key);
+      if (status === 'wrong' || (['edition', 'isbn'].includes(key) && status === 'uncertain')) blocked.push(row.id + '/' + key);
     }
   }
   const times = Object.values(record.timings.start_to_ready_seconds).sort((a, b) => a - b);
   const reviews = record.items.flatMap(item => item.review).concat(record.unattached_review);
+  // Preserve the raw field counts. An absent external ID is a different question
+  // from losing a known link or failing to identify the ebook from its ISBN.
+  const editionCoverage = suite === published ? {
+    workAndIsbn: rows.filter(r => r.fields.work === 'correct' && r.fields.isbn === 'correct').length,
+    labelled: published.filter(s => s.edition).length,
+    verifiedLinks: rows.filter(r => r.fields.edition === 'correct' && r.fields.work === 'correct' && r.fields.isbn === 'correct').length,
+    missingKnownLinks: rows.filter((r, i) => published[i].edition && r.fields.edition === 'missing').map(r => r.id),
+    withoutReference: rows.filter((r, i) => !published[i].edition && r.fields.edition === 'missing').map(r => r.id),
+    newLinksToReview: rows.filter(r => r.fields.edition === 'unverified').map(r => r.id),
+  } : undefined;
   return {
+    editionCoverage,
     readyWithoutUniverse: rows.filter(row => row.withoutUniverse).length,
     files: rows.length, ready: times.length, readyP95Seconds: times[Math.ceil(times.length * .95) - 1] ?? null,
     totalSeconds: record.timings.total_seconds ?? null, unrecordedRequests: misses,

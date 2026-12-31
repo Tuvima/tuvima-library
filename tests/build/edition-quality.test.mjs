@@ -58,6 +58,36 @@ test('public labels have distinct works and valid format-specific ISBNs', () => 
   }
 });
 
+test('edition coverage separates lost links from missing reference labels and unreviewed additions', () => {
+  const input = baseline(published);
+  for (const [i, sample] of published.entries()) input.items[i].edition.qid = sample.edition;
+  const report = score(input, true);
+  assert.deepEqual(report.editionCoverage, {
+    workAndIsbn: 10, labelled: 5, verifiedLinks: 5, missingKnownLinks: [],
+    withoutReference: ['messiah', 'children', 'wood', 'kafka', 'darkness'], newLinksToReview: [],
+  });
+  input.items[0].edition.qid = 'Q123';
+  delete input.items[2].edition.qid;
+  const changed = score(input, true).editionCoverage;
+  assert.deepEqual(changed.missingKnownLinks, ['foundation']);
+  assert.deepEqual(changed.newLinksToReview, ['messiah']);
+  assert.equal(changed.verifiedLinks, 4);
+});
+
+test('an equivalent ISBN-10 counts once and conflicting or invalid aliases cannot pass', () => {
+  const input = baseline();
+  const fields = item(input, 'clean').values.asset.scalars;
+  fields.isbn_10 = { value: '0-441-01359-7' };
+  assert.deepEqual(score(input, true).blocked, []);
+  delete fields.isbn;
+  assert.equal(score(input, true).rows[0].fields.isbn, 'correct');
+  fields.isbn_13 = { value: '9780441172719' };
+  assert.deepEqual(score(input, true).blocked, ['clean/isbn']);
+  delete fields.isbn_13;
+  fields.isbn_10.value = '0441013598';
+  assert.equal(score(input, true).rows[0].fields.isbn, 'wrong');
+});
+
 test('published inventory checks ebook numbers and distinct work and edition evidence', () => {
   const input = baseline(published);
   const hail = published.find(s => s.id === 'hail');
