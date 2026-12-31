@@ -8,7 +8,7 @@
 @inject IStringLocalizer<SharedStrings> L
 @implements IDisposable
 
-@if (Services.GetService<IEngineApiClient>() != null)
+@if (!HideTrigger && Services.GetService<IEngineApiClient>() != null)
 {
     <AppButton Label="@L["Lens_Title"].Value" OnClick="Open" />
 }
@@ -17,166 +17,177 @@
     <AppDialogShell Framed="true" Title="@L["Lens_Title"].Value" Subtitle="@_view?.Source" OnClose="Close">
         <ChildContent>
             <div class="app-dialog-shell__pad app-dialog-shell__pad--flow lens">
-                <LensPositionPicker Media="@_media" Value="_positionSource" Position="_view?.Position" Busy="_loading" Changed="ChangeSource" />
-                @if (LookupKind != null && _positionSource == null)
+                @if (LookupKind == null && _view?.Scene is { } scene)
                 {
-                    <p>@L["Lens_Temporary"]</p>
+                    <SceneCard Scene="scene" />
+                    <details>
+                        <summary>@L["Common_MoreActions"]</summary>
+                        @LensTools
+                    </details>
                 }
-                else if (_view is { } view)
+                else
                 {
-                    @if (_positionSource == null)
-                    {
-                        <MediaEngine.Web.Components.Reader.TimeLeft Remaining="Remaining" />
-                    }
-                    @if (LibraryNotebook && _positionSource == null)
-                    {
-                        <MediaEngine.Web.Components.Reader.NotebookButton Asset="Asset" Cfi="@Locator" Page="Page" Seconds="Seconds" FromLens="true" />
-                        @if (Selection is { Length: > 0 } selectedText && Locator is { Length: > 0 } location)
-                        {
-                            <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, location, selectedText)"
-                                Profile="Profile" Asset="Asset" Text="@selectedText"
-                                Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Cfi: location))" />
-                        }
-                        else if (_caption is { Length: > 0 } line && _captionAt is double timestamp)
-                        {
-                            <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, timestamp, line)"
-                                Profile="Profile" Asset="Asset" Text="@line"
-                                Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Seconds: timestamp))" />
-                        }
-                    }
-                    @if (view.Scene is { } scene)
-                    {
-                        <SceneCard Scene="scene" />
-                    }
-                    <div class="lens-nav">
-                        @foreach (var mode in new[] { "Quick", "Moment", "World" })
-                        {
-                            <AppButton Label="@L[mode switch { "Quick" => "Lens_Quick", "Moment" => "Lens_Moment", _ => "Lens_World" }].Value" OnClick="@(() => _mode = mode)"
-                                ButtonStyle="@(_mode == mode ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
-                        }
-                    </div>
-                    <small>@L[view.Mode switch { SpoilerLevels.Strict => "Lens_Strict", SpoilerLevels.Everything => "Lens_Unrestricted", _ => "Lens_Balanced" }]</small>
-                    @if ((_positionSource == null ? Percent : view.Position?.Percent) == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
-                    @if (_mode != "World")
-                    {
-                        @if (view.OfferRecap && !_dismissed && !_recap)
-                        {
-                            <aside>
-                                <p>@L["Lens_Returning"]</p>
-                                <AppButton Label="@L["Lens_Dismiss"].Value" OnClick="@(() => _dismissed = true)" data-lens-dismiss />
-                            </aside>
-                        }
-                        <div class="lens-nav">
-                            <AppButton Label="@L["Lens_Remind"].Value" OnClick="@(() => Recall(false))" Disabled="_loading" data-lens-remember />
-                            <AppButton Label="@L["Lens_Recap"].Value" OnClick="@(() => Recall(true))" Disabled="_loading" data-lens-recap />
-                        </div>
-                        @if (_recall)
-                        {
-                            <LensMemoryPanel Memory="view.Memory" Caption="@_caption" Term="@_term" Recap="_recap" Busy="_loading"
-                                             Hidden="_off" Find="Find" Jump="Jump" JumpKind="@JumpKind" />
-                        }
-                    }
-                    @if (_positionSource == null && _mode != "World" &&
-                        (Recording != null || Seconds >= 0 && (view.Media == "Audiobooks" || CanReview && view.Media is "Movies" or "TV")))
-                    {
-                        <LensVersions @key="(Profile, Asset, view.Work, view.Mode, Recording)" Profile="Profile"
-                            Asset="Asset" Work="view.Work" Seconds="@(Seconds ?? 0)" Selected="Recording" Continue="ContinueRecording"
-                            LibraryNotebook="LibraryNotebook" />
-                    }
-                    @if (view.Guides is { Length: > 0 } guides)
-                    {
-                        <AppSelect Label="@L["Lens_Guides"].Value" Options="GuideOptions(guides)" @bind-Value="_guide" />
-                        @foreach (var link in guides.Where(x => x.Collection.ToString() == _guide))
-                        {
-                            <article>
-                                <strong>@L["Lens_Reason"]</strong>
-                                <p>@link.Note</p>
-                                <PrivateWorldPanel @key="link.Target" TitleId="link.Target" Caption="@link.Title" />
-                            </article>
-                        }
-                        @if (_guide != null) { <AppButton Label="@L["Lens_Return"].Value" OnClick="@(() => _guide = null)" /> }
-                    }
-                    @if (_mode == "World")
-                    {
-                        <WorldExplore Links="view.Links" />
-                    }
-                    else
-                    {
-                        @if (_cast.Length > 0) { <h3>@L["Lens_Credits"]</h3><p>@string.Join(", ", _cast)</p> }
-                        @if (view.Links.Any(x => x.Forward && x.Placement is null)) { <small>@L["Lens_General"]</small> }
-                        @foreach (var fact in view.Links.Where(x => x.Forward).OrderByDescending(x => x.Reveal).Take(_mode == "Quick" ? 3 : int.MaxValue))
-                        {
-                            <article>
-                                <strong>@fact.Name · @fact.Label @fact.Target</strong>
-                                @if (_mode == "Moment")
-                                {
-                                    <p>@fact.Reference · @(fact.Reveal == null ? L["Lens_Intro"].Value : L["Lens_At", fact.Reveal].Value)</p>
-                                }
-                            </article>
-                        }
-                    }
-                    @if (_positionSource == null && _mode == "Moment" && CanReview && Seconds is double time && double.IsFinite(time) && time >= 0)
-                    {
-                        <KeptScene @key="(Profile, Asset, view.Work, view.Mode)" Profile="Profile" Work="view.Work" Asset="Asset" Seconds="time" />
-                    }
-                    @if (view.Links.Length == 0) { <p>@L["Lens_Sparse"]</p> }
-                    @if (view.Hidden.Length > 0)
-                    {
-                        <details>
-                            <summary>@L["Lens_Hidden"]</summary>
-                            @foreach (var id in view.Hidden)
-                            {
-                                @if (view.Detail is { } item && item.Id == id)
-                                {
-                                    <p>@item.Name · @item.Label @item.Target · @item.Reference</p>
-                                    <AppButton Label="@L["Lens_Hide"].Value" OnClick="Hide" />
-                                }
-                                else
-                                {
-                                    <AppButton Label="@L["Lens_Reveal"].Value" OnClick="@(() => Load(id))" />
-                                }
-                            }
-                        </details>
-                    }
-                    <h3>@L["Glossary_Bookmarks"]</h3>
-                    <div class="lens-nav">
-                        @foreach (var category in Categories)
-                        {
-                            <AppCheckbox Value="@(!_off.Contains(category))" ValueChanged="@(_ => Toggle(category))" Label="@Category(category)" />
-                        }
-                    </div>
-                    @foreach (var mark in view.Marks ?? [])
-                    {
-                        @if (!_off.Contains(mark.Category))
-                        {
-                            <p>@Category(mark.Category) · @mark.Label</p>
-                            @if (mark.Personal is Guid personal)
-                            {
-                                <AppButton Label="@L["Lens_Copy"].Value" OnClick="@(() => Choose(personal))" />
-                            }
-                        }
-                    }
-                    @if (_bookmark is Guid selected && !_off.Contains("Personal") && view.Marks?.Any(x => x.Personal == selected) == true)
-                    {
-                        @if (_positionSource == null && Percent is >= 0 and <= 100)
-                        {
-                            <WorldEventPanel @key="selected" Bookmark="selected" Asset="Asset" Percent="Percent.Value" Saved="@(() => Load(null))" />
-                        }
-                        <p>@L["Lens_CopyHint"]</p>
-                        <AppSelect Label="@L["Lens_Audience"].Value" Options="_profiles" Value="@_recipient" ValueChanged="@(v => _recipient = v)" />
-                        <AppTextField Label="@L["Lens_Label"].Value" @bind-Value="_label" MaxLength="80" />
-                        <AppButton Label="@L["Lens_Placement"].Value" Disabled="@(_recipient == null || string.IsNullOrWhiteSpace(_label))" OnClick="@(() => Copy(false))" />
-                        <AppButton Label="@L["Lens_Remove"].Value" Disabled="@(_recipient == null)" OnClick="@(() => Copy(true))" />
-                    }
-                    <p role="status">@_notice</p>
+                    @LensTools
                 }
-                else { <p role="status">@L[_loading ? "Lens_Reading" : "Lens_UnavailableTitle"]</p> }
             </div>
         </ChildContent>
     </AppDialogShell>
 }
 
 @code {
+    private RenderFragment LensTools => @<div class="lens-tools">
+        <LensPositionPicker Media="@_media" Value="_positionSource" Position="_view?.Position" Busy="_loading" Changed="ChangeSource" />
+        @if (LookupKind != null && _positionSource == null)
+        {
+            <p>@L["Lens_Temporary"]</p>
+        }
+        else if (_view is { } view)
+        {
+            @if (_positionSource == null)
+            {
+                <MediaEngine.Web.Components.Reader.TimeLeft Remaining="Remaining" />
+            }
+            @if (LibraryNotebook && _positionSource == null)
+            {
+                <MediaEngine.Web.Components.Reader.NotebookButton Asset="Asset" Cfi="@Locator" Page="Page" Seconds="Seconds" FromLens="true" />
+                @if (Selection is { Length: > 0 } selectedText && Locator is { Length: > 0 } location)
+                {
+                    <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, location, selectedText)"
+                        Profile="Profile" Asset="Asset" Text="@selectedText"
+                        Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Cfi: location))" />
+                }
+                else if (_caption is { Length: > 0 } line && _captionAt is double timestamp)
+                {
+                    <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, timestamp, line)"
+                        Profile="Profile" Asset="Asset" Text="@line"
+                        Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Seconds: timestamp))" />
+                }
+            }
+            <div class="lens-nav">
+                @foreach (var mode in new[] { "Quick", "Moment", "World" })
+                {
+                    <AppButton Label="@L[mode switch { "Quick" => "Lens_Quick", "Moment" => "Lens_Moment", _ => "Lens_World" }].Value" OnClick="@(() => _mode = mode)"
+                        ButtonStyle="@(_mode == mode ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
+                }
+            </div>
+            <small>@L[view.Mode switch { SpoilerLevels.Strict => "Lens_Strict", SpoilerLevels.Everything => "Lens_Unrestricted", _ => "Lens_Balanced" }]</small>
+            @if ((_positionSource == null ? Percent : view.Position?.Percent) == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
+            @if (_mode != "World")
+            {
+                @if (view.OfferRecap && !_dismissed && !_recap)
+                {
+                    <aside>
+                        <p>@L["Lens_Returning"]</p>
+                        <AppButton Label="@L["Lens_Dismiss"].Value" OnClick="@(() => _dismissed = true)" data-lens-dismiss />
+                    </aside>
+                }
+                <div class="lens-nav">
+                    <AppButton Label="@L["Lens_Remind"].Value" OnClick="@(() => Recall(false))" Disabled="_loading" data-lens-remember />
+                    <AppButton Label="@L["Lens_Recap"].Value" OnClick="@(() => Recall(true))" Disabled="_loading" data-lens-recap />
+                </div>
+                @if (_recall)
+                {
+                    <LensMemoryPanel Memory="view.Memory" Caption="@_caption" Term="@_term" Recap="_recap" Busy="_loading"
+                                     Hidden="_off" Find="Find" Jump="Jump" JumpKind="@JumpKind" />
+                }
+            }
+            @if (_positionSource == null && _mode != "World" &&
+                (Recording != null || Seconds >= 0 && (view.Media == "Audiobooks" || CanReview && view.Media is "Movies" or "TV")))
+            {
+                <LensVersions @key="(Profile, Asset, view.Work, view.Mode, Recording)" Profile="Profile"
+                    Asset="Asset" Work="view.Work" Seconds="@(Seconds ?? 0)" Selected="Recording" Continue="ContinueRecording"
+                    LibraryNotebook="LibraryNotebook" />
+            }
+            @if (view.Guides is { Length: > 0 } guides)
+            {
+                <AppSelect Label="@L["Lens_Guides"].Value" Options="GuideOptions(guides)" @bind-Value="_guide" />
+                @foreach (var link in guides.Where(x => x.Collection.ToString() == _guide))
+                {
+                    <article>
+                        <strong>@L["Lens_Reason"]</strong>
+                        <p>@link.Note</p>
+                        <PrivateWorldPanel @key="link.Target" TitleId="link.Target" Caption="@link.Title" />
+                    </article>
+                }
+                @if (_guide != null) { <AppButton Label="@L["Lens_Return"].Value" OnClick="@(() => _guide = null)" /> }
+            }
+            @if (_mode == "World")
+            {
+                <WorldExplore Links="view.Links" />
+            }
+            else
+            {
+                @if (_cast.Length > 0) { <h3>@L["Lens_Credits"]</h3><p>@string.Join(", ", _cast)</p> }
+                @if (view.Links.Any(x => x.Forward && x.Placement is null)) { <small>@L["Lens_General"]</small> }
+                @foreach (var fact in view.Links.Where(x => x.Forward).OrderByDescending(x => x.Reveal).Take(_mode == "Quick" ? 3 : int.MaxValue))
+                {
+                    <article>
+                        <strong>@fact.Name · @fact.Label @fact.Target</strong>
+                        @if (_mode == "Moment")
+                        {
+                            <p>@fact.Reference · @(fact.Reveal == null ? L["Lens_Intro"].Value : L["Lens_At", fact.Reveal].Value)</p>
+                        }
+                    </article>
+                }
+            }
+            @if (_positionSource == null && _mode == "Moment" && CanReview && Seconds is double time && double.IsFinite(time) && time >= 0)
+            {
+                <KeptScene @key="(Profile, Asset, view.Work, view.Mode)" Profile="Profile" Work="view.Work" Asset="Asset" Seconds="time" />
+            }
+            @if (view.Links.Length == 0) { <p>@L["Lens_Sparse"]</p> }
+            @if (view.Hidden.Length > 0)
+            {
+                <details>
+                    <summary>@L["Lens_Hidden"]</summary>
+                    @foreach (var id in view.Hidden)
+                    {
+                        @if (view.Detail is { } item && item.Id == id)
+                        {
+                            <p>@item.Name · @item.Label @item.Target · @item.Reference</p>
+                            <AppButton Label="@L["Lens_Hide"].Value" OnClick="Hide" />
+                        }
+                        else
+                        {
+                            <AppButton Label="@L["Lens_Reveal"].Value" OnClick="@(() => Load(id))" />
+                        }
+                    }
+                </details>
+            }
+            <h3>@L["Glossary_Bookmarks"]</h3>
+            <div class="lens-nav">
+                @foreach (var category in Categories)
+                {
+                    <AppCheckbox Value="@(!_off.Contains(category))" ValueChanged="@(_ => Toggle(category))" Label="@Category(category)" />
+                }
+            </div>
+            @foreach (var mark in view.Marks ?? [])
+            {
+                @if (!_off.Contains(mark.Category))
+                {
+                    <p>@Category(mark.Category) · @mark.Label</p>
+                    @if (mark.Personal is Guid personal)
+                    {
+                        <AppButton Label="@L["Lens_Copy"].Value" OnClick="@(() => Choose(personal))" />
+                    }
+                }
+            }
+            @if (_bookmark is Guid selected && !_off.Contains("Personal") && view.Marks?.Any(x => x.Personal == selected) == true)
+            {
+                @if (_positionSource == null && Percent is >= 0 and <= 100)
+                {
+                    <WorldEventPanel @key="selected" Bookmark="selected" Asset="Asset" Percent="Percent.Value" Saved="@(() => Load(null))" />
+                }
+                <p>@L["Lens_CopyHint"]</p>
+                <AppSelect Label="@L["Lens_Audience"].Value" Options="_profiles" Value="@_recipient" ValueChanged="@(v => _recipient = v)" />
+                <AppTextField Label="@L["Lens_Label"].Value" @bind-Value="_label" MaxLength="80" />
+                <AppButton Label="@L["Lens_Placement"].Value" Disabled="@(_recipient == null || string.IsNullOrWhiteSpace(_label))" OnClick="@(() => Copy(false))" />
+                <AppButton Label="@L["Lens_Remove"].Value" Disabled="@(_recipient == null)" OnClick="@(() => Copy(true))" />
+            }
+            <p role="status">@_notice</p>
+        }
+        else { <p role="status">@L[_loading ? "Lens_Reading" : "Lens_UnavailableTitle"]</p> }
+    </div>;
+
     [Parameter] public bool CanReview { get; set; }
     [Parameter] public MediaEngine.Web.Services.Playback.TimeRemaining? Remaining { get; set; }
     [Parameter] public bool LibraryNotebook { get; set; }
@@ -241,6 +252,9 @@
     private string? _label, _recipient, _notice;
     private IReadOnlyList<AppSelectOption> _profiles = [];
     private CancellationTokenSource? _life;
+    [Parameter] public bool HideTrigger { get; set; }
+    public async Task ShowAsync() { await Open(); await InvokeAsync(StateHasChanged); }
+
     private async Task Open()
     {
         if (_open) return;

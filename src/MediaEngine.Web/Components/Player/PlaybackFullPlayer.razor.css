@@ -4,7 +4,7 @@
    .playback-full-owner is the scope root for the rules that reach the components this view draws (the passed-class transfer is documented per rule), and it holds the
    few spacings that a short or narrow phone tightens, as custom properties that the media rules below reset, so those rules need no ::deep of their own. */
 .playback-full-owner { display:contents; --playback-full-pad-y:16px; --playback-full-pad-x:16px; --playback-full-art-gap:20px; --playback-full-transport-gap:20px; --playback-full-transport-top:8px; --playback-full-tools-gap:18px; }
-::deep .playback-full { position:fixed; inset:0; height:100dvh; width:100%; box-sizing:border-box; display:flex; flex-direction:column; overflow:auto; isolation:isolate; pointer-events:auto; color:var(--playback-text); background:var(--playback-popover-surface); z-index:1352; padding:max(var(--playback-full-pad-y),env(safe-area-inset-top,0px)) var(--playback-full-pad-x) max(var(--playback-full-pad-y),env(safe-area-inset-bottom,0px)); }
+::deep .playback-full { position:fixed; inset:0; height:100dvh; width:100%; box-sizing:border-box; display:flex; flex-direction:column; overflow:auto; isolation:isolate; pointer-events:auto; color:var(--playback-text); background:var(--tl-bg-root); z-index:1352; padding:max(var(--playback-full-pad-y),env(safe-area-inset-top,0px)) var(--playback-full-pad-x) max(var(--playback-full-pad-y),env(safe-area-inset-bottom,0px)); }
 /* The mockup's top line is 24 px tall with 24 px icons at the 16 px padding. Its two buttons are 44 px targets, so the row reaches 10 px past the padding on every side and
    the icons still sit where the mockup draws them. */
 .playback-full__top { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; margin:-10px; --playback-glyph-size:24px; --playback-glyph-stroke:1.8; }
@@ -15,10 +15,10 @@
 /* The collapse button's pressed state (the Play disc carries its own in PlaybackPrimaryButton). */
 .playback-full-owner ::deep .playback-full__collapse:not(:disabled):active { background:var(--phone-full-pressed); }
 /* The artwork is 260 px with 20 px above and below it, as the mockup draws it; only a window too short for the controls takes room from it (down to 96 px), and it keeps its shape. */
-.playback-full__art { flex:0 1 auto; min-height:96px; display:flex; justify-content:center; align-items:center; margin:var(--playback-full-art-gap) auto; width:100%; overflow:hidden; }
-.playback-full__art img,.playback-full__art-placeholder { display:block; width:auto; height:auto; max-width:min(84vw,100%,44dvh); max-height:min(84vw,100%,44dvh); aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--playback-track); }
+.playback-full__art { flex:0 1 auto; min-height:96px; max-height:min(45dvh,calc(100vw - 40px)); aspect-ratio:1; display:flex; justify-content:center; align-items:center; margin:var(--playback-full-art-gap) auto; width:100%; overflow:visible; }
+.playback-full__art img,.playback-full__art-placeholder { display:block; width:min(100%,45dvh); height:auto; max-width:100%; max-height:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--playback-track); }
 .playback-full__art-placeholder { width:260px; height:260px; }
-.playback-full--audiobook .playback-full__art img { aspect-ratio:auto; object-fit:contain; }
+.playback-full--audiobook .playback-full__art img { aspect-ratio:1; object-fit:contain; background:transparent; }
 .playback-full__identity { flex:none; min-width:0; display:flex; align-items:center; gap:4px; }
 .playback-full__text { flex:1; min-width:0; }
 .playback-full__title { font-size:18px; font-weight:600; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -33,8 +33,8 @@
 /* Transfer: the transport buttons are sized by --playback-control-target (48 px with 28 px glyphs here, video player follow-ups D1); the Play button is 56 px with the 40 px Play glyph. */
 .playback-full__transport { flex:none; display:flex; align-items:center; justify-content:center; gap:var(--playback-full-transport-gap); margin-top:var(--playback-full-transport-top); --playback-control-target:48px; --playback-control-glyph:28px; --playback-play-target:56px; --playback-play-glyph:40px; }
 /* Transfer: the Play button is a PlaybackPrimaryButton, which draws the white disc itself; here the disc and its shell are 56 px with the 40 px play glyph (video player follow-ups D1), so the row centers the disc. */
-.playback-full__transport ::deep .playback-primary-button-shell--phone { --playback-primary-size:56px; }
-.playback-full-owner ::deep .playback-tool-row { margin-top:var(--playback-full-tools-gap); --playback-control-target:48px; --playback-control-glyph:28px; }
+.playback-full__transport ::deep .playback-primary-button-shell--phone { --playback-primary-size:clamp(56px, 8.3dvh, 70px); }
+.playback-full-owner ::deep .playback-tool-row { margin-top:var(--playback-full-tools-gap); padding: .6rem 0 0; border-top:1px solid var(--playback-hairline); --playback-control-target:48px; --playback-control-glyph:28px; }
 /* A window too short for the full stack tightens the spacing; below 600 px tall the mockup's 640 px phone still fits whole. */
 @media (max-height:600px) {
     .playback-full-owner { --playback-full-pad-y:8px; --playback-full-art-gap:8px; --playback-full-transport-gap:12px; --playback-full-transport-top:4px; --playback-full-tools-gap:8px; }
@@ -73,8 +73,21 @@
 
 .playback-full__tint {
     position: absolute; inset: 0; z-index: -1; height: 100%; width: 100%; object-fit: cover;
-    pointer-events: none; opacity: .32; filter: blur(64px) saturate(1.4);
+    pointer-events: none; opacity: .64; mask-image: linear-gradient(var(--tl-text-primary),transparent 88%); filter: blur(64px) saturate(1.4);
 }
 .playback-full__art img { box-shadow: 0 1rem 2rem var(--tl-scrim-dark-4); }
 
-.playback-full__tools { display: flex; justify-content: center; align-items: center; gap: .75rem; }
+.playback-full__tools { display: contents; }
+.playback-full__from { font: 700 var(--tl-type-secondary-size)/1.3 var(--font-ui); letter-spacing: .13em; font-variant-caps: all-small-caps; }
+.playback-full__title { font: 700 clamp(1.45rem, 7.1vw, 2.1rem)/1.22 var(--font-ui); letter-spacing: -.035em; }
+.playback-full__secondary { color: inherit; font-size: var(--tl-type-body-size); }
+.playback-full__byline { font-size: var(--tl-type-secondary-size); opacity: .82; margin-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playback-full__transport { justify-content: space-between; gap: 0; }
+.playback-full__book-progress { display: flex; align-items: center; justify-content: space-between; margin-top: .6rem; --playback-glyph-size: 1rem; }
+.playback-full__book-progress small { margin-left: auto; }
+.playback-full__art img { border-radius: var(--tl-radius-lg); }
+@media (min-height: 700px) {
+    .playback-full-owner { --playback-full-pad-x: 20px; --playback-full-pad-y: 22px; --playback-full-art-gap: 26px; }
+    .playback-full__timeline { margin-top: .5rem; }
+    .playback-full__identity { margin-bottom: auto; }
+}

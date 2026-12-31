@@ -83,7 +83,9 @@
             && Playback.CurrentItem.AssetId is Guid pausedAsset)
         {
             <div class="video-playback-host__lens">
-                <MediaEngine.Web.Components.Companion.ScenePreview Compact="true" Asset="pausedAsset" Profile="pausedProfile" Seconds="Playback.CurrentTimeSeconds" />
+                <div class="video-playback-host__preview">
+                    <MediaEngine.Web.Components.Companion.ScenePreview Compact="true" Asset="pausedAsset" Profile="pausedProfile" Seconds="Playback.CurrentTimeSeconds" />
+                </div>
                 <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Seek="SeekOnHostAsync" ReadCaption="ReadLensCaptionAsync" CanReview="CanShareBookmarks" @key="VideoInstanceKey" Profile="pausedProfile" Asset="pausedAsset"
                     Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" Remaining="VideoRemaining" />
             </div>

@@ -1,0 +1,90 @@
+@namespace MediaEngine.Web.Components.Universe
+@using MediaEngine.Contracts.Universe
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<section class="place-map" aria-label="@L["Scene_Map"]">
+    <h2>@Places.Label</h2>
+    <div class="place-map__picker">
+        @foreach (var place in Places.Tiles.Where(x => !x.NoPlotDetails))
+        {
+            <AppButton Label="@place.Label" OnClick="@(() => Select(place.Id))"
+                       ButtonStyle="@(place.Id == _selected ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
+        }
+    </div>
+    @if (_thing is { DetailsHidden: false } center)
+    {
+        var neighbors = center.Related.SelectMany(group => group.Things
+            .Where(x => x.KindKey == "places" && Places.Tiles.Any(p => p.Id == x.Id && !p.NoPlotDetails && p.Id != center.Id))
+            .Select(x => (Place: x, Relation: group.Label))).DistinctBy(x => x.Place.Id).ToList();
+        @if (neighbors.Count != 0)
+        {
+            <div class="place-map__diagram">
+                <strong>@center.Label</strong>
+                @foreach (var node in neighbors.Take(4))
+                {
+                    <div class="place-map__node">
+                        <small>@node.Relation</small>
+                        <AppButton Label="@node.Place.Label" ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Select(node.Place.Id))" />
+                    </div>
+                }
+            </div>
+            <small>@L["Scene_Diagram"]</small>
+        }
+        <div class="place-map__detail">
+            <h3><a href="@($"/universe/{Uri.EscapeDataString(Qid)}/things/{center.Id:D}")">@center.Label</a></h3>
+            @foreach (var node in neighbors)
+            {
+                <div class="place-map__link">
+                    <span>@node.Relation</span>
+                    <AppButton Label="@node.Place.Label" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => Select(node.Place.Id))" />
+                </div>
+            }
+        </div>
+    }
+    else if (_loading)
+    {
+        <AppSkeleton Height="12rem" Width="100%" />
+    }
+    else
+    {
+        <p>@L["UniversePage_ThisUniverseIsnTAvailable"]</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public UniverseContentsSectionDto Places { get; set; } = default!;
+    [Parameter, EditorRequired] public string Qid { get; set; } = "";
+    private readonly CancellationTokenSource _lifetime = new();
+    private UniverseThingDto? _thing;
+    private Guid _selected;
+    private bool _loading;
+    private int _generation;
+
+    protected override Task OnInitializedAsync() =>
+        Places.Tiles.FirstOrDefault(x => !x.NoPlotDetails) is { } first ? Select(first.Id) : Task.CompletedTask;
+
+    private async Task Select(Guid id)
+    {
+        var attempt = ++_generation;
+        _selected = id;
+        _loading = true;
+        _thing = null;
+        try
+        {
+            var result = await Api.GetUniverseThingAsync(Qid, id, _lifetime.Token);
+            if (attempt == _generation && result.Thing is { } thing && thing.Id == id && thing.UniverseQid == Qid)
+                _thing = thing;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
+        finally { if (attempt == _generation) _loading = false; }
+    }
+
+    public void Dispose()
+    {
+        _generation++;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

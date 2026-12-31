@@ -23,34 +23,22 @@ public static partial class PlaybackControlCatalog
         return BuildBarTransport(media, state).Where(control => keep.Contains(control.Key)).ToList();
     }
 
-    /// <summary>
-    /// The transport of the phone's expanded player (unified player v2 D26): the bar's transport in the same order, except that music's Shuffle and Repeat
-    /// leave it for the tool row, so a song has Previous, Play/pause and Next with a large Play.
-    /// </summary>
+    /// <summary>Expanded playback keeps the complete transport directly below the scrubber.</summary>
     public static IReadOnlyList<PlaybackControlDefinition> BuildPhoneTransport(PlaybackBarMedia media, PlaybackBarState state) =>
-        BuildBarTransport(media, state)
-            .Where(control => control.Key is not (PlaybackControlKey.Shuffle or PlaybackControlKey.Repeat))
-            .ToList();
+        BuildBarTransport(media, state);
 
-    /// <summary>
-    /// The one row of at most four tools under the phone's transport (unified player v2 D26; mockup screen 15). Music: Shuffle, Lyrics, Queue, Repeat.
-    /// Audiobooks: Chapters (when the book has them), Speed, Sleep timer, Bookmarks. Video keeps its overlay and its row is Audio &amp; subtitles, Episodes
-    /// (Lessons for a folder video; only when there is a list), Bookmarks and Fullscreen. There is no Volume (the phone's own buttons) and nothing else:
-    /// music Bookmarks, Playback settings and the item actions live in the "..." menu at the top. A tool that cannot act is left out, never a dead button.
-    /// </summary>
     public static IReadOnlyList<PlaybackControlDefinition> BuildPhoneTools(PlaybackBarMedia media, PlaybackBarState state)
     {
         var tools = new List<PlaybackControlDefinition>();
         switch (media)
         {
             case PlaybackBarMedia.Music:
-                tools.Add(BuildBarTransport(media, state).Single(control => control.Key == PlaybackControlKey.Shuffle));
                 tools.Add(BarTool(PlaybackControlKey.Lyrics, "Lyrics", "lyrics", state));
                 if (state.HasQueue)
                 {
                     tools.Add(BarTool(PlaybackControlKey.Queue, "Queue", "queue", state));
                 }
-                tools.Add(BuildBarTransport(media, state).Single(control => control.Key == PlaybackControlKey.Repeat));
+                tools.Add(BarTool(PlaybackControlKey.History, "History", "history", state));
                 break;
             case PlaybackBarMedia.Audiobook:
                 // A book with no chapters has no Chapters slot, and History does not stand in for it (unified player v2 D26, screen 15).

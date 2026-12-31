@@ -3,3 +3,4 @@
 .lens-nav label { display:flex; gap:.4rem; align-items:center; min-height:2.75rem; padding-inline:.45rem; }
 .lens article { border-inline-start:3px solid rgba(var(--tl-accent-primary-rgb),.7); padding:.5rem 1rem; }
 .lens summary { cursor:pointer; padding-block:.8rem; }
+.lens-tools { display:flex; flex-direction:column; align-items:stretch; gap:.75rem; }

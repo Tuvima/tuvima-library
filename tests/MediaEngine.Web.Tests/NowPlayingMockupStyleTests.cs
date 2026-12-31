@@ -21,11 +21,10 @@ public sealed class NowPlayingMockupStyleTests
         var css = Read(PageCss);
 
         // 6 + 44 + 6 = 56 px; 14 px of padding plus the button's 10 px of inner room puts the 24 px icons 24 px from each side.
+        Assert.DoesNotContain(".np__back", css);
         Assert.Contains("padding:6px14px;", Rule(css, ".np__top"));
         Assert.Contains("--playback-glyph-size:24px;", Rule(css, ".np__top"));
-        Assert.Contains("padding:012px010px;", Rule(css, ".np__top ::deep .np__back"));
         Assert.Contains("min-height:44px;", Rule(css, ".np__top ::deep button"));
-        Assert.Contains("--playback-glyph-size:16px;", Rule(css, ".np__top ::deep .np__back"));
         Assert.Contains("font:400var(--np-artist-size)/1.45var(--font-ui);", Rule(css, ".np__top"));
     }
 
@@ -139,14 +138,14 @@ public sealed class NowPlayingMockupStyleTests
     }
 
     [Fact]
-    public void PhoneArtwork_IsTwoHundredSixtyPixelsWithTwentyAboveAndBelow_NotStretchedToFillTheWindow()
+    public void PhoneArtwork_RespondsToAvailableWidthAndHeight()
     {
         var css = Read(PhoneCss);
         var art = Rule(css, ".playback-full__art");
 
         Assert.Contains("flex:01auto;", art);
         Assert.Contains("margin:var(--playback-full-art-gap)auto;", art);
-        Assert.Contains("max-width:min(260px,100%);", Rule(css, ".playback-full__art img,.playback-full__art-placeholder"));
+        Assert.Contains("width:min(100%,45dvh);", Rule(css, ".playback-full__art img,.playback-full__art-placeholder"));
         Assert.Contains("width:260px;", Rule(css, ".playback-full__art-placeholder"));
         Assert.Contains("height:260px;", Rule(css, ".playback-full__art-placeholder"));
     }
@@ -180,7 +179,7 @@ public sealed class NowPlayingMockupStyleTests
         Assert.Contains("margin-top:var(--playback-full-transport-top);", transport);
         Assert.Contains("--playback-control-target:48px;", transport);
         Assert.Contains("--playback-control-glyph:28px;--playback-play-target:56px;--playback-play-glyph:40px;", transport);
-        Assert.Contains("--playback-primary-size:56px;", Rule(css, ".playback-full__transport ::deep .playback-primary-button-shell--phone"));
+        Assert.Contains("--playback-primary-size:clamp(56px,8.3dvh,70px);", Rule(css, ".playback-full__transport ::deep .playback-primary-button-shell--phone"));
         Assert.Contains("width:var(--playback-primary-size);", play);
         Assert.Contains("height:var(--playback-primary-size);", play);
         Assert.DoesNotContain(".playback-phone-play {", css, StringComparison.Ordinal);

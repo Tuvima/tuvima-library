@@ -1,45 +1,48 @@
+@using MediaEngine.Web.Services.MediaTiles
 @namespace MediaEngine.Web.Components.Companion
 @using MediaEngine.Contracts.Details
 @using MediaEngine.Web.Services.Integration
 @inject IStringLocalizer<SharedStrings> L
 
-<section class="scene" data-lens-scene data-compact="@Compact" aria-label="@L["Lens_Title"].Value">
+<section class="scene" data-lens-scene data-compact="@(Compact ? "true" : null)" aria-label="@L["Lens_Title"].Value">
+    <div class="scene__profile">
     <div class="scene__identity">
         @if (Scene.Portrait is Guid id)
         {
-            <img src="@EngineImageProxyPath.ToBrowserUrl($"/persons/{id:D}/headshot", null)" alt="" loading="lazy" />
+            var portrait = EngineImageProxyPath.ToBrowserUrl($"/persons/{id:D}/headshot", null);
+            <img src="@MediaTileArtworkUrl.ForDrawnSize(portrait, 80)" alt="" loading="lazy" />
         }
         <div>
             <small>@L[Scene.Speaker == Scene.Name ? "Scene_Speaking" : "Scene_Mentioned"]</small>
             <h3>@Scene.Name</h3>
             @if (Scene.Performer is { } actor) { <span>@actor</span> }
         </div>
-        <time>@Clock(Scene.Seconds)</time>
+
     </div>
-    @if (Scene.Speaker != Scene.Name)
-    {
-        <div class="scene__row"><small>@L["Scene_Speaking"]</small><strong>@(Scene.Speaker ?? L["Scene_Unknown"].Value)</strong></div>
-    }
     @if (Scene.Connections.FirstOrDefault(x => x.Kind == "Family") is { } family)
     {
-        <div class="scene__row"><small>@L["Scene_Family"]</small><strong>@family.Name</strong></div>
+        <p class="scene__family">@family.Name</p>
     }
+    <div class="scene__row"><small>@L["Scene_Speaking"]</small><strong>@(Scene.Speaker ?? L["Scene_Unknown"].Value)</strong></div>
+    </div>
     @if (!Compact)
     {
         <div class="scene__tabs">
             @foreach (var tab in Tabs)
             {
-                <AppButton Label="@L[tab].Value" ButtonStyle="@(_tab == tab ? AppButtonStyle.Filled : AppButtonStyle.Text)"
-                           OnClick="@(() => _tab = tab)" />
+                <span class="scene__tab" data-active="@(_tab == tab ? "true" : null)">
+                    <AppRowButton Type="button" aria-pressed="@(_tab == tab ? "true" : "false")" OnClick="@(() => _tab = tab)">@L[tab]</AppRowButton>
+                </span>
             }
         </div>
         @if (_tab == Tabs[0])
         {
-            <blockquote>@Scene.Line</blockquote>
+            <small class="scene__heading">@L["Scene_Line"]</small>
+            <blockquote><time>@Clock(Scene.Seconds)</time> @Scene.Line</blockquote>
             @if (Scene.Earlier.FirstOrDefault() is { } last)
             {
-                <small>@L["Scene_Earlier"] · @Clock(last.Seconds)</small>
-                <blockquote>@last.Line</blockquote>
+                <small class="scene__heading">@L["Scene_EarlierStory"]</small>
+                <blockquote><time>@Clock(last.Seconds)</time> @last.Line</blockquote>
             }
         }
         else

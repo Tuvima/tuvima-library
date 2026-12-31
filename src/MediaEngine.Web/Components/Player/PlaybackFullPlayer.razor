@@ -1,3 +1,4 @@
+@using MediaEngine.Web.Services.MediaTiles
 @namespace MediaEngine.Web.Components.Player
 @using MediaEngine.Contracts.Playback
 @using MediaEngine.Web.Components.Shared
@@ -19,7 +20,7 @@
                    data-playback-full data-playback-media="@MediaName" @onkeydown="HandleKeyDown" @ref="_section">
         @if (PlaybackArtworkUrl.ForItem(item) is { } tint)
         {
-            <img class="playback-full__tint" src="@tint" alt="" aria-hidden="true" decoding="async" />
+            <img class="playback-full__tint" src="@MediaTileArtworkUrl.ForDrawnSize(tint, 320)" alt="" aria-hidden="true" decoding="async" />
         }
         <now-playing-view hidden playing="@(State.IsPlaying ? "yes" : "no")" subject="@Subject"
                           reveal="@(_inline == PlaybackControlKey.Chapters ? _reveal.ToString() : null)"></now-playing-view>
@@ -29,7 +30,7 @@
                     <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronDown" />
                 </AppRowButton>
             </AppTooltip>
-            <span class="playback-full__from" data-playback-full-from data-overflow-tooltip="@PlayingFrom">@PlayingFrom</span>
+            <span class="playback-full__from" data-playback-full-from data-overflow-tooltip="@PlayingFrom">@L[IsBook ? "NeedsReviewKind_Audiobook" : "Common_NowPlaying"]</span>
             @if (_remote is { } remote && PlaybackRemoteRules.IsEnabled(PlaybackRemoteRules.Evaluate(
                 remote.Support, remote.Mode, item.AssetId is Guid asset && asset != Guid.Empty, item.IsVault, remote.LastAttemptFailed)))
             {
@@ -65,13 +66,17 @@
                 @if (IdentityLine.Secondary.Count > 0)
                 {
                     <div class="playback-full__secondary" data-overflow-tooltip="@IdentityLine.SecondaryText">
-                        @for (var index = 0; index < IdentityLine.Secondary.Count; index++)
+                        @for (var index = 0; index < (IsBook ? 1 : IdentityLine.Secondary.Count); index++)
                         {
                             var part = IdentityLine.Secondary[index];
                             @if (index > 0) { <span>@part.Separator</span> }
                             @RenderLink(part.Text, part.LinkKind, part.LinkId)
                         }
                     </div>
+                }
+                @if ((IsBook ? item.NarratorName : item.Album) is { Length: > 0 } byline)
+                {
+                    <div class="playback-full__byline">@(IsBook ? L["NowPlayingPage_NarratedBy", byline].Value : byline)</div>
                 }
                 @if (RemoteLine is { } remoteLine)
                 {
@@ -96,8 +101,11 @@
                     case PlaybackControlKey.Lyrics:
                         <PlaybackLyrics Snapshot="@Snapshot" Commands="@Commands" LargeLines="true" ShowFollowingNote="true" />
                         break;
+                    case PlaybackControlKey.History:
+                        <QueuePanel ShowModes="false" Snapshot="@Snapshot" Commands="@Commands" ShowTabs="false" ActiveTab="history" />
+                        break;
                     case PlaybackControlKey.Queue:
-                        <QueuePanel Snapshot="@Snapshot" Commands="@Commands" />
+                        <QueuePanel ShowModes="false" Snapshot="@Snapshot" Commands="@Commands" />
                         break;
                     case PlaybackControlKey.Chapters:
                         <ChaptersPanel Snapshot="@Snapshot" Commands="@Commands" ShowIdentity="false" />
@@ -110,10 +118,10 @@
             <div class="playback-full__tools">
                 @if (IsBook)
                 {
-                    <MediaEngine.Web.Components.Companion.LocalLens Seek="SeekNotebookAsync" LibraryNotebook="true" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Duration="Snapshot.DurationSeconds"
+                    <MediaEngine.Web.Components.Companion.LocalLens @ref="_lens" HideTrigger="true" Seek="SeekNotebookAsync" LibraryNotebook="true" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Duration="Snapshot.DurationSeconds"
                     Remaining="@MediaEngine.Web.Services.Playback.TimeRemaining.Timed(Snapshot.CurrentTimeSeconds, Snapshot.DurationSeconds, State.PlaybackRate, ChapterEnd)" />
                 }
-                <MediaEngine.Web.Components.Reader.NotebookButton Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Music="@(!IsBook)" Seek="SeekNotebookAsync" />
+                <MediaEngine.Web.Components.Reader.NotebookButton @ref="_notebook" HideTrigger="true" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Music="@(!IsBook)" Seek="SeekNotebookAsync" />
             </div>
         }
         @if (IsBook && _inline is null && item.AssetId is Guid audio && Snapshot.ProfileId is Guid profile &&
@@ -121,11 +129,20 @@
         {
             <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" />
         }
-        <div class="playback-full__timeline" data-playback-full-timeline aria-label="@L["PlaybackFullPlayer_PlaybackProgress"].Value">@TimelineContent</div>
         @if (IsBook && Snapshot.DurationSeconds > 0 && State.PlaybackRate > 0)
         {
-            <small class="playback-full__remaining">@PlaybackTimelineLabels.TimeLeft(L, ((ChapterEnd ?? Snapshot.DurationSeconds) - Snapshot.CurrentTimeSeconds) / State.PlaybackRate)</small>
+            <div class="playback-full__book-progress">
+                @if (AudiobookChapterWindow.Find(item.Chapters, Snapshot.CurrentTimeSeconds, Snapshot.DurationSeconds) is { } chapter)
+                {
+                    <AppRowButton Type="button" OnClick="@(() => SelectInline(PlaybackControlKey.Chapters))">
+                        @L["NowPlayingPage_ChapterOf", chapter.Number, chapter.Count]
+                        <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronDown" />
+                    </AppRowButton>
+                }
+                <small class="playback-full__remaining">@PlaybackTimelineLabels.TimeLeft(L, (Snapshot.DurationSeconds - Snapshot.CurrentTimeSeconds) / State.PlaybackRate)</small>
+            </div>
         }
+        <div class="playback-full__timeline" data-playback-full-timeline aria-label="@L["PlaybackFullPlayer_PlaybackProgress"].Value">@TimelineContent</div>
         <div class="playback-full__transport" role="group" aria-label="@(IsBook ? L["Common_AudiobookControls"].Value : L["PlaybackFullPlayer_MusicPlayer"].Value)" data-playback-full-transport>
             @foreach (var control in TransportControls)
             {
@@ -148,7 +165,7 @@
                 }
             }
         </div>
-        <PlaybackToolRow Tools="@ToolControls" AriaLabel="@L["PlaybackFullPlayer_PhoneTools"].Value" HostedTools="@HostedTools" ToolContent="@FullTool"
+        <PlaybackToolRow ShowLabels="true" Tools="@ToolControls" AriaLabel="@L["PlaybackFullPlayer_PhoneTools"].Value" HostedTools="@FullHostedTools" ToolContent="@FullTool"
                          OnTransport="@OnTransport" OnTool="@OnTool" />
     </AppCssElement>
     </div>
@@ -211,11 +228,19 @@
     private PlaybackControlDefinition ChapterCloseControl => PlaybackControlCatalog.BuildBarTools(Media, State)
         .Single(control => control.Key == PlaybackControlKey.Close) with { AriaLabel = L["Common_Close"].Value };
 
+    [Parameter] public RenderFragment? VolumeContent { get; set; }
+    private IReadOnlySet<PlaybackControlKey> FullHostedTools => new HashSet<PlaybackControlKey>(HostedTools)
+        { PlaybackControlKey.History, PlaybackControlKey.Volume };
+
     private RenderFragment<PlaybackControlDefinition> FullTool => control => @<text>
-        @if (control.Key is PlaybackControlKey.Lyrics or PlaybackControlKey.Queue or PlaybackControlKey.Chapters)
+        @if (control.Key is PlaybackControlKey.Lyrics or PlaybackControlKey.Queue or PlaybackControlKey.History or PlaybackControlKey.Chapters)
         {
             <PlaybackIconButton Control="@(control with { IsSelected = _inline == control.Key })"
                                 Surface="phone" Appearance="bare" OnClick="@(() => SelectInline(control.Key))" />
+        }
+        else if (control.Key == PlaybackControlKey.Volume)
+        {
+            @VolumeContent
         }
         else if (ToolContent is not null)
         {
@@ -284,14 +309,35 @@
         get
         {
             var tools = PlaybackControlCatalog.BuildPhoneTools(Media, State);
-            return _inline == PlaybackControlKey.Queue
-                ? tools.Where(tool => tool.Key is not (PlaybackControlKey.Shuffle or PlaybackControlKey.Repeat)).ToArray()
-                : tools;
+            if (!IsBook && VolumeContent is not null && _remote?.IsRemote != true)
+                return [.. tools, PlaybackControlCatalog.BuildBarTools(Media, State).Single(x => x.Key == PlaybackControlKey.Volume)];
+            return tools;
         }
     }
 
     // Music Bookmarks live in the "..." menu on a phone (the audiobook row has its own Bookmarks tool).
-    private RenderFragment MenuRows => builder =>
+    private MediaEngine.Web.Components.Companion.LocalLens? _lens;
+    private MediaEngine.Web.Components.Reader.NotebookButton? _notebook;
+    private RenderFragment MenuRows => @<text>
+        @if (_lens != null && IsBook)
+        {
+            <PlaybackFullPlayerMenuRow Action="lens" Label="@L["Lens_Title"].Value" Glyph="PlaybackUtilityGlyphKind.Search" Activated="@(() => OpenNotesAsync(true))" />
+        }
+        @if (_notebook != null)
+        {
+            <PlaybackFullPlayerMenuRow Action="notebook" Label="@L["Notebook_Title"].Value" Glyph="PlaybackUtilityGlyphKind.Bookmark" Activated="@(() => OpenNotesAsync(false))" />
+        }
+        @BookmarkRow
+    </text>;
+
+    private async Task OpenNotesAsync(bool lens)
+    {
+        Services.GetService<PlaybackTransientToolCoordinator>()?.Close();
+        if (lens && _lens != null) await _lens.ShowAsync();
+        else if (_notebook != null) await _notebook.ShowAsync();
+    }
+
+    private RenderFragment BookmarkRow => builder =>
     {
         if (IsBook || !State.CanBookmark) return;
         var bookmarks = PlaybackControlCatalog.BuildBarTools(Media, State).FirstOrDefault(control => control.Key == PlaybackControlKey.Bookmarks);

@@ -50,3 +50,7 @@
 .playback-seek-rail__name { font-weight:600; }
 .playback-seek-rail__when { color:var(--playback-text-secondary); }
 .playback-seek-rail__more { justify-self:start; min-height:32px; padding:0 8px 0 0; border:0; background:none; color:var(--tl-accent-primary); font:inherit; cursor:pointer; }
+
+.playback-seek-rail[data-expanded] { display:grid; grid-template-columns:auto 1fr auto; gap:0 10px; height:auto; text-align:center; }
+.playback-seek-rail[data-expanded] .playback-seek-rail__track { grid-column:1/-1; grid-row:1; width:100%; }
+.playback-seek-rail[data-expanded] .playback-seek-rail__end { grid-column:3; }

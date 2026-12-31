@@ -1,3 +1,4 @@
+@using MediaEngine.Web.Services.MediaTiles
 @namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
 @inject IStringLocalizer<SharedStrings> L
@@ -21,7 +22,7 @@ else if (Model.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisod
                         <article>
                             @if (actor.ImageUrl is { Length: > 0 } image)
                             {
-                                <img src="@image" alt="" loading="lazy" />
+                                <img src="@MediaTileArtworkUrl.ForDrawnSize(image, 80)" alt="" loading="lazy" />
                             }
                             <div>
                                 <strong>@(string.IsNullOrWhiteSpace(actor.CharacterName) ? actor.DisplayName : actor.CharacterName)</strong>

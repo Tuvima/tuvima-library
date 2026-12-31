@@ -71,3 +71,8 @@
 }
 
 [data-idle-player] .playback-tool-row { display: none; }
+
+.playback-tool-row__slot:has(> span[aria-hidden]) {
+    flex: 1; flex-direction: column; min-width: 0; text-align: center;
+    font: 600 var(--tl-type-secondary-size)/1.25 var(--font-ui);
+}

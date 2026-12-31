@@ -221,15 +221,40 @@
     .np[data-idle-player] .np__cover { width: min(100%, 62dvh); }
 }
 
-.np { position: relative; isolation: isolate; border-radius: var(--tl-radius-lg); }
-.np__tint {
-    position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
-    pointer-events: none; object-fit: cover; filter: blur(72px) saturate(1.4); opacity: .28;
+
+.np {
+    position: fixed;
+    inset: 0;
+    z-index: var(--tl-z-details-backdrop);
+    margin: auto;
+    width: min(92vw, 1440px);
+    height: min(89dvh, 920px);
+    isolation: isolate;
+    border-radius: 1.6rem;
+    background: var(--tl-bg-root);
+    box-shadow: 0 0 0 100vmax var(--tl-scrim-dark-5);
+    --np-title-size: clamp(1.5rem, 2.25vw, 2.4rem);
+    --np-artist-size: 1.15rem;
 }
-.np__top { justify-content: space-between; align-items: center; }
-.np__cover { border-radius: var(--tl-radius-lg); }
+.np__tint {
+    position: absolute; inset: 0; z-index: -1; width: 66%; height: 90%;
+    pointer-events: none; object-fit: cover; filter: blur(85px) saturate(1.5);
+    opacity: .48; mask-image: radial-gradient(ellipse at top left, var(--tl-text-primary), transparent 80%);
+}
+.np__top { padding: 10px 3%; gap: 1rem; }
+.np__top strong { font-variant-caps: all-small-caps; letter-spacing: .15em; font-size: var(--tl-type-secondary-size); }
+.np__outputs { margin-inline-start: auto; }
+.np__body { padding: 0 3.5% 3%; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 5%; }
+.np__facts { width: min(100%, max(298px, calc(89dvh - 330px)), 560px); justify-self: center; }
+.np .np__cover { width: 100%; border-radius: var(--tl-radius-lg); }
+.np[data-now-playing-media="audiobook"] .np__cover { background: transparent; box-shadow: none; }
 .np[data-now-playing-media="audiobook"] .np__cover img { object-fit: contain; }
-@media (min-width: 841px) {
-    .np__cover { width: min(100%, 56dvh); }
-    .np__tabs-column { border-radius: var(--tl-radius-lg); background: color-mix(in srgb, var(--playback-bg) 64%, transparent); padding: 1rem; }
+.np__actions { float: right; margin-top: .4rem; }
+.np__meta { display: flow-root; }
+.np__title, .np__line, .np__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np__artist { color: inherit; }
+.np__tabs-column { min-width: 0; }
+@media (max-width: 840px) {
+    .np { width: 100%; height: 100dvh; border-radius: 0; overflow: auto; }
+    .np__body { grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 1fr); gap: 1.5rem; }
 }

@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Player
 @using System.Linq
+@inject IStringLocalizer<SharedStrings> L
 
 @* The one row of at most four tools under the phone's transport (unified player v2 D26; mockup screen 15): 44 px targets spread across the width. A tool
    whose panel the host owns (Lyrics, Queue, Chapters, Speed, Sleep timer) is drawn by the host's ToolContent, so it opens the same bottom sheet as on the
@@ -22,11 +23,21 @@
                 <PlaybackIconButton Control="@tool" Surface="phone" Appearance="bare"
                                     OnActivated="@(trigger => OnTool.InvokeAsync(new PlaybackControlActivation(tool, trigger)))" />
             }
+            @if (ShowLabels)
+            {
+                <span aria-hidden="true">@(tool.Key switch
+                {
+                    PlaybackControlKey.Speed => L["Player_SpeedShort"].Value,
+                    PlaybackControlKey.SleepTimer => L["Player_SleepShort"].Value,
+                    _ => tool.Label
+                })</span>
+            }
         </div>
     }
 </div>
 
 @code {
+    [Parameter] public bool ShowLabels { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<PlaybackControlDefinition> Tools { get; set; } = [];
     [Parameter] public string AriaLabel { get; set; } = "Playback tools";
 
