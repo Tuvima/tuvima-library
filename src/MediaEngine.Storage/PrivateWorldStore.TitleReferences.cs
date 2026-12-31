@@ -3,7 +3,12 @@ using MediaEngine.Domain;
 
 namespace MediaEngine.Storage;
 
-public sealed record TitleReference(string Field, string Item, string Label);
+public sealed record TitleReference(string Field, string Item, string Label)
+{
+    // SQLite reports the computed QID as a blob on an empty result. Let Dapper
+    // map actual rows by name without inferring constructor types from that schema.
+    private TitleReference() : this("", "", "") { }
+}
 
 public sealed partial class PrivateWorldStore
 {
