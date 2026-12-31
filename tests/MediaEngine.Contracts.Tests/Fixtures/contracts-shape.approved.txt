@@ -10578,6 +10578,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionComparison
   BookAsset: System.Guid? | nullability=nullable | accessors=get,init
   ScreenAsset: System.Guid? | nullability=nullable | accessors=get,init
   ScreenWork: System.Guid? | nullability=nullable | accessors=get,init
+  Reordered: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionSide
   Kind: System.String | nullability=not-null | accessors=get,init

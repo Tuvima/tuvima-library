@@ -19,6 +19,7 @@ public partial class EditorAdaptationReview
     private PassagePreview? _preview;
     private CancellationTokenSource? _operation;
     private int _index;
+    private AlignmentDecision? _confirmAbsence;
     private AdaptationCandidate? Current => _result?.Candidates.ElementAtOrDefault(_index);
     private bool Adjusted => _preview != null && _preview.Position != Current?.Book;
     private ElementReference _video;
@@ -57,6 +58,8 @@ public partial class EditorAdaptationReview
     private string T(string key) => L[key].Value;
     private string Status(AlignmentDecision decision) => T(decision switch
     {
+        AlignmentDecision.PassageOmitted => "Versions_OmittedTitle",
+        AlignmentDecision.ScreenOnly => "Versions_OnlyTitle",
         AlignmentDecision.Keep => "Adaptation_Kept",
         AlignmentDecision.Reject => "Adaptation_Rejected",
         AlignmentDecision.RelatedOnly => "Adaptation_RelatedOnly",
@@ -105,6 +108,7 @@ public partial class EditorAdaptationReview
 
     private void Clear()
     {
+        _confirmAbsence = null;
         _book = null;
         _result = null;
         _preview = null;
@@ -133,6 +137,7 @@ public partial class EditorAdaptationReview
         {
             return;
         }
+        _confirmAbsence = null;
         using var source = new CancellationTokenSource();
         _operation = source;
         _busy = true;

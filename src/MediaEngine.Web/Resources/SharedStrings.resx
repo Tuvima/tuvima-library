@@ -20065,6 +20065,23 @@
   <data name="Versions_Reviewed" xml:space="preserve"><value>Reviewed scene</value></data>
   <data name="Versions_Read" xml:space="preserve"><value>Read from this passage</value></data>
   <data name="Versions_Watch" xml:space="preserve"><value>Watch from this scene</value></data>
+  <data name="Versions_Reordered" xml:space="preserve"><value>This scene and another scene you reviewed appear in the opposite order in the book.</value></data>
+  <data name="Versions_Changes" xml:space="preserve"><value>Wording changes</value></data>
+  <data name="Versions_CutChanges" xml:space="preserve"><value>Caption changes between cuts</value></data>
+  <data name="Versions_Between" xml:space="preserve"><value>Between “{0}” and “{1}”</value></data>
+  <data name="Versions_NoWords" xml:space="preserve"><value>No words here</value></data>
+  <data name="Versions_Caption" xml:space="preserve"><value>Caption</value></data>
+  <data name="Versions_ExcerptScope" xml:space="preserve"><value>Only the wording in these excerpts is compared. A scene can show more than the captions say.</value></data>
+  <data name="Versions_OmittedTitle" xml:space="preserve"><value>Passage omitted</value></data>
+  <data name="Versions_OnlyTitle" xml:space="preserve"><value>Screen-only scene</value></data>
+  <data name="Versions_Omitted" xml:space="preserve"><value>You confirmed this passage is absent from this film or episode.</value></data>
+  <data name="Versions_ScreenOnly" xml:space="preserve"><value>You confirmed this scene is absent from this book edition.</value></data>
+  <data name="Versions_Absence" xml:space="preserve"><value>Your review applies to these versions. There is no matching place to jump to.</value></data>
+  <data name="Adaptation_Omit" xml:space="preserve"><value>Mark passage as omitted</value></data>
+  <data name="Adaptation_Only" xml:space="preserve"><value>Mark scene as screen-only</value></data>
+  <data name="Adaptation_ConfirmAbsence" xml:space="preserve"><value>Confirm absence</value></data>
+  <data name="Adaptation_CheckCut" xml:space="preserve"><value>Have you verified that this entire passage is absent from this film or episode, even elsewhere in this cut? Confirming replaces your decision for this pair. If only the match is wrong, reject it instead.</value></data>
+  <data name="Adaptation_CheckBook" xml:space="preserve"><value>Have you verified that this scene is absent throughout this book edition? Confirming replaces your decision for this pair. If only the match is wrong, reject it instead.</value></data>
   <data name="Versions_Hide" xml:space="preserve"><value>Close comparison</value></data>
   <data name="Versions_Passage" xml:space="preserve"><value>Passage</value></data>
   <data name="Versions_Narration" xml:space="preserve"><value>Narration</value></data>

@@ -19,9 +19,33 @@
                     @if (side.Chapter is int chapter) { <p>@L["ProgressChoices_Chapter", chapter]</p> }
                     @if (side.AtMs is long at) { <p>@L["ProgressChoices_Seconds", at / 1000d]</p> }
                     @if (side.Text != null) { <p>@side.Text</p> }
+                    @if (side.Kind is "omitted" or "screenOnly")
+                    {
+                        <p>@L[side.Kind == "omitted" ? "Versions_Omitted" : "Versions_ScreenOnly"]</p>
+                    }
                 </article>
             }
         </div>
+        @if (result.Reordered)
+        {
+            <p>@L["Versions_Reordered"]</p>
+        }
+        @foreach (var pair in WordingPairs(result))
+        {
+            @if (AdaptationWording.Find(pair.Original, pair.Adapted).Take(3).ToArray() is { Length: > 0 } changes)
+            {
+                <strong data-lens-wording>@L[pair.Cuts ? "Versions_CutChanges" : "Versions_Changes"]</strong>
+                @foreach (var change in changes)
+                {
+                    <article>
+                        <small>@L["Versions_Between", change.Before, change.After]</small>
+                        <p><b>@L[pair.Cuts ? "Versions_Screen" : "Versions_Passage"]</b> @(change.Original ?? L["Versions_NoWords"].Value)</p>
+                        <p><b>@L[pair.Cuts ? "Versions_Cut" : "Versions_Caption"]</b> @(change.Adapted ?? L["Versions_NoWords"].Value)</p>
+                    </article>
+                }
+                <small>@L["Versions_ExcerptScope"]</small>
+            }
+        }
         @if (LibraryNotebook && result.Narration is { } spoken && spoken.AudioId == Asset && result.Second.Text is { Length: > 0 } transcript)
         {
             <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, spoken)" Profile="Profile" Asset="Asset"
@@ -32,7 +56,8 @@
             var timing = other > start ? "Versions_Later" : "Versions_Earlier";
             <p>@L[timing, Math.Abs(other - start) / 1000d]</p>
         }
-        <small>@L[result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
+        <small>@L[result.Second.Kind is "omitted" or "screenOnly" ? "Versions_Absence" :
+            result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
         @if (result.Passage != null && result.BookAsset != null && result.ScreenAsset != null && result.ScreenWork != null &&
             Services.GetService<ReadingSyncTransfer>() != null && LibraryNotebook)
         {
@@ -69,12 +94,24 @@
         yield return result.Second;
         if (result.OtherCut != null) yield return result.OtherCut;
     }
+    private static IEnumerable<(string Original, string Adapted, bool Cuts)> WordingPairs(VersionComparison result)
+    {
+        if (result.Narration == null && result.First.Text is { } first && result.Second.Text is { } second)
+        {
+            yield return result.First.Kind == "text" ? (first, second, false) : (second, first, false);
+            if (result.OtherCut?.Text is { } alternate)
+            {
+                yield return (first, alternate, true);
+            }
+        }
+    }
     private static string Key(string kind) => kind switch
     {
+        "omitted" => "Versions_OmittedTitle", "screenOnly" => "Versions_OnlyTitle",
         "text" => "Versions_Passage", "screen" => "Versions_Screen", "cut" => "Versions_Cut", _ => "Versions_Narration"
     };
     private bool Current(VersionComparison result) => !_life.IsCancellationRequested && Seconds >= _requested &&
-        (BookPoint != null ? result.BookAsset == Asset && result.Second.AtMs >= 0 && result.Passage != null :
+        (BookPoint != null ? result.BookAsset == Asset && (result.Second.Kind == "omitted" || result.Second.AtMs >= 0) && result.Passage != null :
             result.Narration is { } match ? Selected == match || match.AudioId == Asset &&
             ReadingSyncTransfer.Near([match], Asset, Seconds) == match :
             Seconds * 1000 - result.First.AtMs is >= 0 and < 45000);

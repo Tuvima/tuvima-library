@@ -278,6 +278,60 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
         return found;
     }
 
+    // An absence is a separate assertion about a particular pair of files. Never turn
+    // an unreviewed gap, a rejected candidate or a different cut into that assertion.
+    public (AdaptationSource Source, AdaptationCandidate Item)? ConfirmedAbsence(Guid asset, Guid profile,
+        IReadOnlySet<Guid> counterparts, int? spine, long position, CancellationToken ct)
+    {
+        if (profile == Guid.Empty || position < 0 || spine < 0 || counterparts.Count == 0)
+        {
+            return null;
+        }
+        var reading = spine != null;
+        var decision = reading ? AlignmentDecision.PassageOmitted : AlignmentDecision.ScreenOnly;
+        using var db = database.CreateConnection();
+        var ids = db.Query<Guid>(new CommandDefinition(reading
+            ? "SELECT DISTINCT screen_id FROM adaptation_reviews WHERE book_id=@asset AND profile_id=@profile"
+            : "SELECT DISTINCT book_id FROM adaptation_reviews WHERE screen_id=@asset AND profile_id=@profile",
+            new { asset, profile }, cancellationToken: ct));
+        (AdaptationSource Source, AdaptationCandidate Item)? found = null;
+        foreach (var id in ids.Where(counterparts.Contains))
+        {
+            foreach (var (speech, ai) in new[] { (false, false), (false, true), (true, false), (true, true) })
+            {
+                ct.ThrowIfCancellationRequested();
+                var source = Resolve(db, null, reading ? id : asset, reading ? asset : id, null, speech, ai);
+                if (source == null || Read(source, profile) is not { } result)
+                {
+                    continue;
+                }
+                foreach (var item in result.Candidates)
+                {
+                    var span = reading ? item.Book : item.Screen;
+                    if (!span.IsValid() || span.SpineIndex != spine || span.End is not long end ||
+                        position < span.Start || position > end || !reading && position - span.Start >= 45000)
+                    {
+                        continue;
+                    }
+                    if (item.Decision == AlignmentDecision.Keep)
+                    {
+                        return null;
+                    }
+                    if (item.Decision != decision || !reading && source.Track == null)
+                    {
+                        continue;
+                    }
+                    if (found != null)
+                    {
+                        return null;
+                    }
+                    found = (source, item);
+                }
+            }
+        }
+        return found;
+    }
+
     // Different cuts can place the same passage at unrelated clocks. Only the same kept
     // book span in both cuts is evidence. Never interpolate between scenes.
     public (AdaptationSource Source, long Start)? SamePassage(Guid screen, Guid profile, Guid book, EditionPosition passage)
@@ -329,7 +383,7 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
     public Task<bool> ReviewAsync(Guid screen, AdaptationReview edit, CancellationToken ct) =>
         database.ExecuteWriteAsync((db, tx, _) =>
         {
-            if (edit.Replacement != null && (edit.Decision != AlignmentDecision.Keep ||
+            if (edit.Replacement != null && (edit.Decision is not (AlignmentDecision.Keep or AlignmentDecision.PassageOmitted) ||
                 edit.Replacement.Kind != PlacementKind.Passage || !edit.Replacement.IsValid()) ||
                 edit.Index < 0 || !Enum.IsDefined(edit.Decision) || edit.ExpectedVersion < 0)
             {

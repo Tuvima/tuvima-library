@@ -11,6 +11,46 @@ namespace MediaEngine.Web.Tests;
 public sealed class StoryBookmarkTests : AsyncBunitContext
 {
     [Theory]
+    [InlineData("a red", "the blue")]
+    [InlineData("a red", null)]
+    [InlineData(null, "two")]
+    public void WordingChangesNeedUniqueContextOnBothSides(string? book, string? screen)
+    {
+        static string Line(string? words) => $"At the shore {words} ships arrived safely.";
+        var change = Assert.Single(AdaptationWording.Find(Line(book), Line(screen)));
+        Assert.Equal(book, change.Original);
+        Assert.Equal(screen, change.Adapted);
+        Assert.Empty(AdaptationWording.Find(Line(book), "At the shore"));
+        Assert.Empty(AdaptationWording.Find(Line(book) + " At the shore", Line(screen)));
+        Assert.Empty(AdaptationWording.Find(Line(book), Line(book).ToUpperInvariant()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ConfirmedAbsenceHasNoDestination(bool reading)
+    {
+        Services.AddScoped<ReadingSyncTransfer>();
+        var book = Guid.NewGuid();
+        var text = new VersionSide("text", "At sea", 2, Text: "The crew watched a ship appear in the harbour.");
+        var scene = new VersionSide("screen", "The crossing", AtMs: 10000, Text: "A ship on the horizon.");
+        var match = reading
+            ? new VersionComparison(text, new("omitted", scene.Title), Passage: new(PlacementKind.Passage, 0, 8, 1, 53), BookAsset: book)
+            : new VersionComparison(scene, new("screenOnly", text.Title));
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), _ =>
+                Task.FromResult(new StoryMoments([], [], null, [], Comparison: match)))));
+        var view = Render<LensVersions>(p => p.Add(x => x.Profile, Guid.NewGuid()).Add(x => x.Work, Guid.NewGuid())
+            .Add(x => x.Asset, reading ? book : Guid.NewGuid()).Add(x => x.Seconds, reading ? 0d : 12d)
+            .Add(x => x.LibraryNotebook, true).Add(x => x.Locator, "point")
+            .Add(x => x.BookPoint, reading ? (_, _) => Task.FromResult<int[]?>([1, 4]) : null));
+        view.Find("button").Click();
+        Assert.Contains("You confirmed", view.Markup);
+        Assert.Empty(view.FindAll("[data-lens-adaptation]"));
+        Assert.Empty(view.FindAll("[data-lens-wording]"));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void AdaptationPreviewRequiresAnExplicitRecheckedJump(bool reading)
@@ -21,7 +61,7 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         var book = Guid.NewGuid();
         var work = Guid.NewGuid();
         var text = new VersionSide("text", "At sea", 2, Text: "The crew watched a ship appear in the harbour.");
-        var scene = new VersionSide("screen", "At sea · The crossing", AtMs: 10000, Text: "A ship on the horizon.");
+        var scene = new VersionSide("screen", "At sea · The crossing", AtMs: 10000, Text: "The crew watched a boat appear in the harbour.");
         var passage = new EditionPosition(PlacementKind.Passage, 0, 8, 1, 53);
         var match = new VersionComparison(reading ? text : scene, reading ? scene : text,
             Passage: passage, BookAsset: book, ScreenAsset: screen, ScreenWork: work);
@@ -43,7 +83,8 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
         var target = reading ? work : book;
         view.Find("button").Click();
         Assert.Contains("ship appear", view.Markup);
-        Assert.Contains("horizon", view.Markup);
+        Assert.Contains("boat", view.Markup);
+        Assert.Contains("Wording changes", view.Markup);
         Assert.Null(transfer.TakeAdaptation(profile, target));
         view.Find("[data-lens-adaptation]").Click();
         Assert.Equal(2, reads);
