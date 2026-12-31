@@ -286,4 +286,16 @@ public sealed class CompanionScreenTests : AsyncBunitContext
         var compact = Render<SceneCard>(p => p.Add(c => c.Scene, card).Add(c => c.Compact, true));
         Assert.Empty(compact.FindAll("blockquote"));
     }
+
+    [Fact]
+    public void UnavailablePortraitLeavesTheCreditAndAllowsTheNextPortrait()
+    {
+        var scene = new MediaEngine.Contracts.Details.LensScene("Don", null, "Actor", Guid.NewGuid(), 45, "Hi Don.", [], []);
+        var cut = Render<SceneCard>(p => p.Add(c => c.Scene, scene));
+        cut.Find("img").TriggerEvent("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
+        Assert.Empty(cut.FindAll("img"));
+        Assert.Contains("Actor", cut.Markup);
+        cut.Render(p => p.Add(c => c.Scene, scene with { Portrait = Guid.NewGuid() }));
+        Assert.Single(cut.FindAll("img"));
+    }
 }
