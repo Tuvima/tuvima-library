@@ -65,10 +65,19 @@ public sealed partial class AdaptationRepository
                 SELECT positions FROM adaptation_alignments
                 WHERE screen_id=@Screen AND book_id=@Book AND revision=@Revision
                 """, new { source.Screen, source.Book, source.Revision }, tx);
-            if (json == null) return false;
+            if (json == null)
+            {
+                return false;
+            }
             var items = JsonSerializer.Deserialize<List<AdaptationCandidate>>(json)!;
-            if (items.Any(c => c.Book == item.Book && c.Screen == item.Screen)) return true;
-            if (items.Count >= 60) return false;
+            if (items.Any(c => c.Book == item.Book && c.Screen == item.Screen))
+            {
+                return true;
+            }
+            if (items.Count >= 60)
+            {
+                return false;
+            }
             items.Add(item with { Index = items.Count });
             return db.Execute("""
                 UPDATE adaptation_alignments SET positions=@positions

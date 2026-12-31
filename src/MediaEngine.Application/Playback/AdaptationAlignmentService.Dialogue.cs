@@ -203,17 +203,26 @@ public sealed partial class AdaptationAlignmentService
     {
         var source = match.Source;
         var result = await MatchAsync(source.Screen, new(profile, source.Book), ct);
-        if (result?.Revision != source.Revision) return null;
+        if (result?.Revision != source.Revision)
+        {
+            return null;
+        }
         var item = match.Candidate;
         bool Same(AdaptationCandidate c) => c.Book == item.Book && c.Screen == item.Screen;
         if (!result.Candidates.Any(Same))
         {
-            if (!await store.AppendSuggestionAsync(source, item, ct)) return null;
+            if (!await store.AppendSuggestionAsync(source, item, ct))
+            {
+                return null;
+            }
             result = store.Read(source, profile);
         }
         if (result == null || result.Candidates.FirstOrDefault(Same) is not
             { Decision: AlignmentDecision.Pending, Corrected: false } current ||
-            !store.CanSuggest(source, profile, current)) return null;
+            !store.CanSuggest(source, profile, current))
+        {
+            return null;
+        }
         return new(profile, source.Book, source.Revision, current.Index, AlignmentDecision.Pending,
             result.Version, SubtitleTrackId: source.Track);
     }

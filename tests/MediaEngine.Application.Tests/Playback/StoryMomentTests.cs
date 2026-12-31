@@ -239,7 +239,7 @@ public sealed class StoryMomentTests
                     Assert.Null(match.ScreenWork);
                     var keep = kind == "TV";
                     Assert.True(await repo.ReviewAsync(film.AssetId, proposal with
-                        { Decision = keep ? AlignmentDecision.Keep : AlignmentDecision.Reject }, default));
+                    { Decision = keep ? AlignmentDecision.Keep : AlignmentDecision.Reject }, default));
                     Assert.Equal(keep, (await Read(book.AssetId, page))?.ScreenWork == film.WorkId);
                     Assert.Equal(keep, (await Read(film.AssetId, scene))?.ScreenWork == film.WorkId);
                     Assert.Null((await Read(book.AssetId, page))?.Suggestion);

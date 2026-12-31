@@ -89,7 +89,8 @@ public sealed class StoryBookmarkTests : AsyncBunitContext
                 reads++;
                 return Task.FromResult(new StoryMoments([], [], null, [], Comparison: pending ? match with
                 {
-                    Suggestion = review, ScreenWork = null,
+                    Suggestion = review,
+                    ScreenWork = null,
                     First = match.First with { Text = reading ? "Mara rescued the sailor at the lighthouse at sunrise." : "At dawn near the lighthouse Mara saved the sailor." },
                     Second = match.Second with { Text = reading ? "At dawn near the lighthouse Mara saved the sailor." : "Mara rescued the sailor at the lighthouse at sunrise." }
                 } : match));

@@ -108,7 +108,10 @@ public sealed partial class StoryMomentReader
             if (match.Possible)
             {
                 suggestion = await alignment.PrepareReviewAsync(match, profile, ct);
-                if (suggestion == null || level != await settings.GetSpoilerLevelAsync(profile, ct)) return null;
+                if (suggestion == null || level != await settings.GetSpoilerLevelAsync(profile, ct))
+                {
+                    return null;
+                }
             }
             var screen = files[source.Screen];
             var text = new VersionSide("text", files[source.Book].Title, chapter + 1, Text: match.Passage);
