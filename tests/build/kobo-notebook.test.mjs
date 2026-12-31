@@ -40,6 +40,21 @@ test('native snapshot is per book, preserves distinct highlights, active shelves
   assert.notEqual(view.entries[0].id,view.entries[1].id);
 });
 
+test('review and staging respect the original device copy even if the selected Library file changed', async t => {
+  const {args, output} = fixture(t);
+  const before = await snapshot(...args);
+  const edits = edited(before.entries[0].id);
+  edits[0].originalHash = '0'.repeat(64);
+  edits[0].original.contentHash = edits[0].originalHash;
+  assert.throws(() => review(before, before, edits));
+  await assert.rejects(stage(...args, edits, output));
+  edits[0].original.contentHash = before.sha;
+  edits[0].originalHash = before.sha;
+  assert.equal(review(before, before, edits).notes.outgoing, 1);
+  assert.equal(await stage(...args, edits, output), 1);
+  assert.deepEqual(before, await snapshot(...args));
+});
+
 test('Notebook returns a selected edit to a new copy only, preserving all other records', async t => {
   const {args, output} = fixture(t);
   const before = await snapshot(...args);

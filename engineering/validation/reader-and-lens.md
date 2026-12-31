@@ -18,6 +18,12 @@ Use a disposable Library, two profiles and generated media. Pair directly. No Tu
 
 Revocation blocks future requests. The paired stream also rechecks the device on first read, after seeks and after each 256 KiB of source data. Bytes already buffered or saved on a reader cannot be recalled. Use a large generated file, revoke during transfer and confirm the client cannot resume or obtain a receipt. Repeat through the public edge. Record device model, version, format and visible outcome only.
 
+## Books without a Wikidata edition ID
+
+Run `LocalEditionsKeepNotebookLensAndPairedProgressWithoutAnEditionQid` in the Debug API tests. It takes every title without an edition ID in `tools/published-editions.json` through a loopback reader using generated EPUBs. The work supplies context for Lens. The local copy and its fingerprint identify the source for saved passages and paired progress. Check search, full download, a device update, private note retrieval, recall at the confirmed position and a return to an earlier location in Library. Opening Lens must leave the saved revision alone.
+
+Repeat with a replaced file and a Kobo snapshot. The original fingerprint must survive import and export. A foreign location stays unplaced until corrected. Only reached passages from the current copy can appear in private Library recall, without the accompanying notes. Verify that changing a placement also removes the passage from its previous location. A work match alone cannot establish that two copies have equivalent locations.
+
 ## Cross-media checks
 
 1. Repair one field, then undo a group after a concurrent edit. Confirm manual corrections survive. Keep unapproved provider images out of new delivery copies. Compare the original and generated EPUB, including spine order, and repeat the position round trip. No format conversion is qualified by this check.

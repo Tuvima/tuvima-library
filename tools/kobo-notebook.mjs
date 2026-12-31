@@ -11,6 +11,14 @@ const visible = "lower(coalesce(cast(Hidden as text),'false')) in ('false','0')"
 const prefix = 'file:///mnt/onboard/';
 const max = 2 * 1024 * 1024;
 
+// Older exports have only the versioned external ID. New imports also carry the
+// original device file's digest, even if Library now has a different copy.
+function noteId(item, sha) {
+  const { contentHash, externalId } = item.original;
+  if (contentHash != null) check(typeof contentHash === 'string' && contentHash.toLowerCase() === sha);
+  return externalId;
+}
+
 async function fileHash(file) {
   check(statSync(file).isFile());
   const hash = createHash('sha256');
@@ -72,7 +80,7 @@ export function review(previous, current, notebook) {
   const edits = new Map();
   for (const item of notebook) {
     if (item?.original?.source !== 'Kobo') continue;
-    const id = item.original.externalId;
+    const id = noteId(item, previous.sha);
     check(typeof id === 'string' && before.get(id.slice(0,64))?.id === id && !edits.has(id));
     edits.set(id,item.details?.note ?? '');
   }
@@ -100,7 +108,7 @@ export async function stage(source, relative, book, exported, output) {
   const edits = new Map();
   for (const item of exported) {
     if (item?.original?.source !== 'Kobo') continue;
-    const id = item.original.externalId;
+    const id = noteId(item, original.sha);
     const note = item.details?.note;
     if (note == null || note === original.entries.find(e => e.id === id)?.note) continue;
     check(typeof note === 'string' && note.trim() && note.length <= 4000 && !edits.has(id));

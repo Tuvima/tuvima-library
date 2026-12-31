@@ -196,8 +196,8 @@ internal static partial class PrivateWorldEndpoints
                 await services.GetRequiredService<CatalogueResourceAuthorizationService>()
                     .EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.PlaybackRead, ct) == CatalogueResourceAccess.Allowed;
         }
-        // Native private highlights stay on the signed-in Library dashboard. Neither the Beacon request
-        // nor the followed-device path can opt into these, even if a caller supplies additional fields.
+        // Private passages stay on the signed-in Library dashboard. Neither Beacon nor
+        // followed devices can opt in, even if a caller supplies additional fields.
         if (request.IncludePassages && !(await services.GetRequiredService<IAuthorizationService>()
                 .AuthorizeAsync(http.User, http, AuthPolicies.DashboardInteractive)).Succeeded)
         {

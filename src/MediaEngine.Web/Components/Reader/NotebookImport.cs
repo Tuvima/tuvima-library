@@ -46,7 +46,8 @@ public static class NotebookImport
         }
 
         var kobo = Field(root, "format") == "tuvima-kobo-1";
-        if (kobo && (Field(root, "sha") is not { Length: 64 } sha || !sha.All(Uri.IsHexDigit) ||
+        var originalHash = kobo ? Field(root, "sha")?.ToLowerInvariant() : null;
+        if (kobo && (originalHash is not { Length: 64 } || !originalHash.All(Uri.IsHexDigit) ||
             root.TryGetProperty("booknotes", out _)))
         {
             throw new JsonException();
@@ -90,8 +91,10 @@ public static class NotebookImport
             {
                 throw new JsonException();
             }
+            // The selected Library file may have been replaced since the device received it.
+            // Preserve the source fingerprint without treating foreign locators as verified positions.
             saves.Add(new("text", Label: Field(root, "title"), Excerpt: text, Source: kobo ? "Kobo" : readest ? "Readest" : "KOReader",
-                ExternalId: id, Reference: reference, Details: new(Note: note)));
+                ExternalId: id, Reference: reference, ContentHash: originalHash, Details: new(Note: note)));
         }
 
         return saves.Count == 0 ? throw new JsonException() : saves.ToArray();
