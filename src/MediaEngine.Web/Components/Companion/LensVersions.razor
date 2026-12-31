@@ -15,7 +15,7 @@
             @foreach (var side in Sides(result))
             {
                 <article>
-                    <strong>@L[BookPoint != null && side.Kind == "screen" ? (result.Automatic ? "Versions_MatchedScene" : "Versions_Reviewed") : Key(side.Kind)] · @side.Title</strong>
+                    <strong>@L[BookPoint != null && side.Kind == "screen" ? (result.Suggestion != null ? "Versions_Possible" : result.Automatic ? "Versions_MatchedScene" : "Versions_Reviewed") : Key(side.Kind)] · @side.Title</strong>
                     @if (side.Chapter is int chapter) { <p>@L["ProgressChoices_Chapter", chapter]</p> }
                     @if (side.AtMs is long at) { <p>@L["ProgressChoices_Seconds", at / 1000d]</p> }
                     @if (side.Text != null) { <p>@side.Text</p> }
@@ -56,9 +56,15 @@
             var timing = other > start ? "Versions_Later" : "Versions_Earlier";
             <p>@L[timing, Math.Abs(other - start) / 1000d]</p>
         }
-        <small>@L[result.Second.Kind is "omitted" or "screenOnly" ? "Versions_Absence" :
+        <small>@L[result.Suggestion != null ? "Versions_Suggested" : result.Second.Kind is "omitted" or "screenOnly" ? "Versions_Absence" :
             result.Automatic ? "Versions_Automatic" : result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
-        @if (result.Passage != null && result.BookAsset != null && result.ScreenAsset != null && result.ScreenWork != null &&
+        @if (result.Suggestion != null && LibraryNotebook)
+        {
+            <AppButton Label="@L["Versions_Keep"].Value" Disabled="_busy" OnClick="Keep" data-lens-keep />
+            <AppButton Label="@L["Versions_Reject"].Value" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined"
+                       OnClick="Reject" data-lens-reject />
+        }
+        else if (result.Suggestion == null && result.Passage != null && result.BookAsset != null && result.ScreenAsset != null && result.ScreenWork != null &&
             Services.GetService<ReadingSyncTransfer>() != null && LibraryNotebook)
         {
             <AppButton Label="@L[BookPoint == null ? "Versions_Read" : "Versions_Watch"].Value"
@@ -70,6 +76,7 @@
                        Disabled="_busy" OnClick="Choose" />
         }
     }
+    @if (_reviewFailed) { <p role="status">@L["Versions_ReviewFailed"]</p> }
     @if (_missing) { <p role="status">@L["Versions_Missing"]</p> }
 </section>
 
@@ -86,7 +93,7 @@
 
     private readonly CancellationTokenSource _life = new();
     private VersionComparison? _result;
-    private bool _busy, _missing;
+    private bool _busy, _missing, _reviewFailed;
     private double _requested;
     private static IEnumerable<VersionSide> Sides(VersionComparison result)
     {
@@ -96,7 +103,7 @@
     }
     private static IEnumerable<(string Original, string Adapted, bool Cuts)> WordingPairs(VersionComparison result)
     {
-        if (result.Narration == null && result.First.Text is { } first && result.Second.Text is { } second)
+        if (result.Suggestion == null && result.Narration == null && result.First.Text is { } first && result.Second.Text is { } second)
         {
             yield return result.First.Kind == "text" ? (first, second, false) : (second, first, false);
             if (result.OtherCut?.Text is { } alternate)
@@ -129,6 +136,29 @@
         await ReadAsync(false);
     }
 
+    private Task Keep() => ReviewAsync(AlignmentDecision.Keep);
+    private Task Reject() => ReviewAsync(AlignmentDecision.Reject);
+    private async Task ReviewAsync(AlignmentDecision decision)
+    {
+        if (_busy || !LibraryNotebook || _result is not { Suggestion: { } review, ScreenAsset: Guid screen } result ||
+            review.ProfileId != Profile || !Current(result)) return;
+        _busy = true;
+        try
+        {
+            _reviewFailed = !await Api.ReviewAdaptationAsync(screen, review with { Decision = decision }, _life.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _reviewFailed = true;
+        }
+        finally
+        {
+            _busy = false;
+            _result = null;
+        }
+        if (!_reviewFailed && decision == AlignmentDecision.Keep && Current(result)) await ReadAsync(false);
+    }
+
     private Task Choose() => ReadAsync(true);
     private async Task ReadAsync(bool proceed)
     {
@@ -136,6 +166,7 @@
         var before = _result;
         _busy = true;
         _missing = false;
+        _reviewFailed = false;
         try
         {
             var point = BookPoint != null && Locator != null ? await BookPoint(Locator, null) : null;
@@ -148,7 +179,7 @@
             var reply = await Api.GetStoryMomentsAsync(Asset,
                 new(Profile, Work, _requested, CompareVersions: true, SelectedRecording: Selected,
                     BookSpine: point?[0], BookWord: point?[1]), _life.Token);
-            if (reply?.Comparison is not { } verified || proceed && verified != before ||
+            if (reply?.Comparison is not { } verified || proceed && (verified.Suggestion != null || verified != before) ||
                 BookPoint != null && (verified.Passage == null || await BookPoint(Locator!, verified.Passage) is not { } checkedPoint ||
                     !checkedPoint.SequenceEqual(point!)) || !Current(verified))
             {

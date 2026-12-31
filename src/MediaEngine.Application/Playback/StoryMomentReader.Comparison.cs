@@ -104,11 +104,21 @@ public sealed partial class StoryMomentReader
                 return null;
             }
 
+            AdaptationReview? suggestion = null;
+            if (match.Possible)
+            {
+                suggestion = await alignment.PrepareReviewAsync(match, profile, ct);
+                if (suggestion == null || level != await settings.GetSpoilerLevelAsync(profile, ct))
+                {
+                    return null;
+                }
+            }
             var screen = files[source.Screen];
             var text = new VersionSide("text", files[source.Book].Title, chapter + 1, Text: match.Passage);
             var video = new VersionSide("screen", screen.Title, AtMs: match.Start, Text: match.Caption);
             return new(reading ? text : video, reading ? video : text, Passage: passage, BookAsset: source.Book,
-                ScreenAsset: source.Screen, ScreenWork: screen.WorkId, Automatic: true);
+                ScreenAsset: source.Screen, ScreenWork: match.Possible ? null : screen.WorkId,
+                Automatic: !match.Possible, Suggestion: suggestion);
         }
 
         var kind = MediaTypeClassifier.Classify(current.MediaType);

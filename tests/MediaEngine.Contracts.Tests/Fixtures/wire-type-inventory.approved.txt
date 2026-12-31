@@ -12335,6 +12335,7 @@
   ScreenWork: System.Guid? | json=screenWork | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Reordered: System.Boolean | json=reordered | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Automatic: System.Boolean | json=automatic | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Suggestion: MediaEngine.Contracts.Playback.AdaptationReview | json=suggestion | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.VersionSide
   kind=class | converter=default | number-handling=default | unmapped=default
