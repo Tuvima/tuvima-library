@@ -692,10 +692,10 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task OnAPhoneMusicStartedFromADetailsWindowLeavesTheWindowAloneBecauseTheBarNeverCoversThePage()
+    public async Task OnAPhoneMusicKeepsTheDetailsWindowUntilExpandedAndRestoresItOnCollapse()
     {
         var playback = AddServices(Song("Current", "Artist"), Song("Next", "Artist"));
-        Services.AddSingleton(provider => NewOverlay(provider.GetRequiredService<NavigationManager>(), "/listen/music"));
+        Services.AddSingleton(provider => NewOverlayWithBack(provider.GetRequiredService<NavigationManager>(), "/listen/music"));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/listen/music");
         var overlay = Services.GetRequiredService<DetailsOverlayState>();

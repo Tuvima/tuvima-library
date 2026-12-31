@@ -90,4 +90,5 @@
     .playback-full-owner { --playback-full-pad-x: 20px; --playback-full-pad-y: 22px; --playback-full-art-gap: 26px; }
     .playback-full__timeline { margin-top: .5rem; }
     .playback-full__identity { margin-bottom: auto; }
+    .playback-full--audiobook .playback-full__identity { margin-top: 0; }
 }

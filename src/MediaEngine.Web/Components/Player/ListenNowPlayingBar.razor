@@ -158,7 +158,7 @@
         @if (ChapterScope is { } scope)
         {
             <PlaybackSeekRail Expanded="@ExpandedAudio" Position="@scope.Elapsed(Playback.CurrentTimeSeconds)" Duration="@scope.Length" ValueChanged="@(seconds => SeekOnHostAsync(scope.ToAbsolute(seconds)))" Surface="dock"
-                              Label="@PlaybackTimelineLabels.ChapterLabel(L, scope.Number)" LabelClick="@(() => SetBarScopeAsync(true))" LabelActionText="@L["ListenNowPlayingBar_ShowWholeBook"].Value"
+                              Label="@(ExpandedAudio ? L["ChaptersPanel_ScopeChapter"].Value : PlaybackTimelineLabels.ChapterLabel(L, scope.Number))" LabelClick="@(() => SetBarScopeAsync(true))" LabelActionText="@L["ListenNowPlayingBar_ShowWholeBook"].Value"
                               Summary="@PlaybackTimelineLabels.ChapterSummary(L, scope.Number, scope.Elapsed(Playback.CurrentTimeSeconds), Math.Max(0, scope.Length - scope.Elapsed(Playback.CurrentTimeSeconds)))"
                               Bookmarks="@BarMarkers(scope)" BookmarkJump="@(marker => SeekOnHostAsync(AudiobookBarMarkers.ToAbsolute(marker, scope)))" />
         }
