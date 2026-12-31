@@ -345,6 +345,11 @@ public sealed class PrivateWorldTests
                 INSERT INTO subtitle_name_tags(track_id,entity_id,window_start_ms,window_end_ms,first_line_index,last_line_index,mention_count,matched_text)
                     VALUES(@track,@entity,5000,40000,0,3,4,'James Holden');
                 """, new { owner = _owner, asset, entity = Guid.NewGuid(), track = Guid.NewGuid() });
+            sql.Execute("""
+                UPDATE works SET wikidata_qid='Q456' WHERE id=@work;
+                INSERT INTO fictional_entity_work_links(id,appearance_key,entity_id,work_qid)
+                    SELECT @id,'test',id,'Q456' FROM fictional_entities WHERE wikidata_qid='Q123';
+                """, new { work = _work, id = Guid.NewGuid() });
             var recall = new LensRequest(_owner, 35, Seconds: 30, Recall: true, Selection: "James Holden");
             foreach (var level in new[] { SpoilerLevel.Strict, SpoilerLevel.UpToProgress, SpoilerLevel.Everything })
             {
@@ -357,6 +362,8 @@ public sealed class PrivateWorldTests
                 var rewind = await service.LensAsync(asset, recall with { Seconds = 7 }, Allow, () => Task.FromResult(level), default);
                 Assert.Equal("Mention", Assert.Single(rewind!.Memory!.Encounters).Kind);
                 Assert.Empty(rewind.Memory.Timeline);
+                Assert.Equal("James", rewind.Scene?.Name);
+                Assert.Null(rewind.Scene?.Speaker);
             }
             var otherProfile = await service.LensAsync(asset, recall with { Profile = reader }, Allow,
                 () => Task.FromResult(SpoilerLevel.Strict), default);

@@ -5,7 +5,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 @inject IStringLocalizer<SharedStrings> L
-<div class="playback-seek-rail playback-seek-rail--@Surface" @ref="_root" data-playback-seek-rail data-duration="@Duration.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-chapters="@ChapterJson" data-scrub-index-url="@(HasPreview ? PreviewIndexUrl : null)" data-scrub-index="@PreviewJson"
+<div class="playback-seek-rail playback-seek-rail--@Surface" @ref="_root" data-playback-seek-rail data-expanded="@(Expanded ? "true" : null)" data-duration="@Duration.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-chapters="@ChapterJson" data-scrub-index-url="@(HasPreview ? PreviewIndexUrl : null)" data-scrub-index="@PreviewJson"
      role="@(string.IsNullOrWhiteSpace(Summary) ? null : "group")" aria-label="@(string.IsNullOrWhiteSpace(Summary) ? null : Summary)">
     <output class="playback-seek-rail__start" aria-live="off" aria-label="@L["PlaybackSeekRail_ElapsedTime", Time(Position)].Value">@Time(Position)</output>
     @if (!string.IsNullOrWhiteSpace(Label))
@@ -82,6 +82,7 @@
     <output class="playback-seek-rail__end" aria-live="off" aria-label="@EndAriaLabel">@EndTime</output>
 </div>
 @code {
+    [Parameter] public bool Expanded { get; set; }
     [Parameter] public double Position { get; set; }
     [Parameter] public double Duration { get; set; }
     [Parameter] public EventCallback<double> ValueChanged { get; set; }

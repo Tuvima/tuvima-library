@@ -1,0 +1,52 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Details
+@implements IDisposable
+@inject IServiceProvider Services
+
+@if (_scene is { } scene && Seconds >= scene.Seconds)
+{
+    <SceneCard Scene="scene" Compact="Compact" />
+}
+
+@code {
+    [Parameter] public Guid Asset { get; set; }
+    [Parameter] public Guid Profile { get; set; }
+    [Parameter] public double? Seconds { get; set; }
+    [Parameter] public string? Device { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    private LensScene? _scene;
+    private (Guid, Guid, string?) _scope;
+    private double? _last;
+    private int _generation;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var scope = (Asset, Profile, Device);
+        if (scope != _scope || Seconds < _last || Seconds == null)
+        {
+            _scope = scope;
+            _scene = null;
+            _last = null;
+            _generation++;
+        }
+        if (Seconds is not double at || !double.IsFinite(at) || at < 0 ||
+            at - _last < (Compact ? 1 : 4) || Services.GetService<IEngineApiClient>() is not { } api) return;
+        var generation = ++_generation;
+        if (_last == null || at - _last > 6) _scene = null;
+        _last = at;
+        try
+        {
+            // Collapse rapid scrubs. The Engine resolves a followed device's confirmed position.
+            await Task.Delay(160);
+            if (_generation != generation) return;
+            var result = await api.ReadLensAsync(Asset, new(Profile, Seconds: at, FollowDevice: Device));
+            if (_generation == generation) _scene = result?.Scene;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            if (_generation == generation) _scene = null;
+        }
+    }
+
+    public void Dispose() => _generation++;
+}

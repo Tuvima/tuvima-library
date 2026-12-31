@@ -73,6 +73,8 @@ A single series can also open a Universe when your library has linked characters
 
 Learn more in [How Universes and Series work](https://docs.tuvima.com/products/library/explanation/how-universes-work/).
 
+Open Universe Explorer beside My List to see connections in your library. For a film or episode with indexed subtitles, pause on desktop or follow along in Companion. Lens can show who was mentioned and what was said earlier. A speaker needs a matching caption label and an earlier introduction.
+
 ## Quick start
 
 The recommended way to run Tuvima Library is Docker Compose. Download the maintained configuration:

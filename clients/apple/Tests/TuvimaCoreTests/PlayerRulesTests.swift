@@ -61,7 +61,7 @@ final class PlayerContractTests: XCTestCase {
         // Music's Shuffle and Repeat sit in the transport row on iPhone (mock sheet screen 2).
         XCTAssertEqual(
             written(PlayerControls.tools(kind: .music)),
-            rows["Music"]?.filter { !$0.hasPrefix("shuffle") && !$0.hasPrefix("repeat") }
+            rows["Music"]
         )
         // The phone's video screen is already full screen, so Fullscreen is absent.
         for (name, kind) in [("TV episode", PlaybackKind.episode), ("Film", .film), ("Folder video or lesson", .lesson)] {

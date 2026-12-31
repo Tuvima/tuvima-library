@@ -1,0 +1,17 @@
+@namespace MediaEngine.Web.Components.Player
+@using Microsoft.AspNetCore.Components.Sections
+
+@if (Project)
+{
+    <SectionContent SectionName="@Name">@ChildContent</SectionContent>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public bool Project { get; set; }
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

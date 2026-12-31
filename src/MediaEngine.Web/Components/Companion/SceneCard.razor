@@ -1,0 +1,71 @@
+@using MediaEngine.Web.Services.MediaTiles
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Integration
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="scene" data-lens-scene data-compact="@(Compact ? "true" : null)" aria-label="@L["Lens_Title"].Value">
+    <div class="scene__profile">
+    <div class="scene__identity">
+        @if (Scene.Portrait is Guid id && id != _failedPortrait)
+        {
+            var portrait = EngineImageProxyPath.ToBrowserUrl($"/persons/{id:D}/headshot", null);
+            <img src="@MediaTileArtworkUrl.ForDrawnSize(portrait, 80)" alt="" loading="lazy" @onerror="() => _failedPortrait = id" />
+        }
+        <div>
+            <small>@L[Scene.Speaker == Scene.Name ? "Scene_Speaking" : "Scene_Mentioned"]</small>
+            <h3>@Scene.Name</h3>
+            @if (Scene.Performer is { } actor) { <span>@actor</span> }
+        </div>
+
+    </div>
+    @if (Scene.Connections.FirstOrDefault(x => x.Kind == "Family") is { } family)
+    {
+        <p class="scene__family">@family.Name</p>
+    }
+    <div class="scene__row"><small>@L["Scene_Speaking"]</small><strong>@(Scene.Speaker ?? L["Scene_Unknown"].Value)</strong></div>
+    </div>
+    @if (!Compact)
+    {
+        <div class="scene__tabs">
+            @foreach (var tab in Tabs)
+            {
+                <span class="scene__tab" data-active="@(_tab == tab ? "true" : null)">
+                    <AppRowButton Type="button" aria-pressed="@(_tab == tab ? "true" : "false")" OnClick="@(() => _tab = tab)">@L[tab]</AppRowButton>
+                </span>
+            }
+        </div>
+        @if (_tab == Tabs[0])
+        {
+            <small class="scene__heading">@L["Scene_Line"]</small>
+            <blockquote><time>@Clock(Scene.Seconds)</time> @Scene.Line</blockquote>
+            @if (Scene.Earlier.FirstOrDefault() is { } last)
+            {
+                <small class="scene__heading">@L["Scene_EarlierStory"]</small>
+                <blockquote><time>@Clock(last.Seconds)</time> @last.Line</blockquote>
+            }
+        }
+        else
+        {
+            var rows = _tab == Tabs[1] ? Scene.Connections : Scene.Earlier;
+            @if (rows.Length == 0) { <p>@L["Scene_NoEvidence"]</p> }
+            @foreach (var row in rows)
+            {
+                <div class="scene__row">
+                    <small>@L[row.Kind switch { "Family" => "Scene_Family", "Mention" => "Scene_Mentioned", _ => "Scene_Speaking" }] · @row.Name</small>
+                    <time>@Clock(row.Seconds)</time>
+                </div>
+                <blockquote>@row.Line</blockquote>
+            }
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public LensScene Scene { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    private static readonly string[] Tabs = ["Scene_Profile", "Scene_Connections", "Scene_Earlier"];
+    private Guid? _failedPortrait;
+    private string _tab = Tabs[0];
+    private static string Clock(double seconds) => TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss");
+}

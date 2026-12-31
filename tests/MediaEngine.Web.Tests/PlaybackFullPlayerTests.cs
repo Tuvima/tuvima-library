@@ -55,7 +55,7 @@ public sealed class PlaybackFullPlayerTests : AsyncBunitContext
 
         var top = cut.Find(".playback-full__top");
         Assert.NotNull(top.QuerySelector("button[aria-label='Collapse player']"));
-        Assert.Equal("Playing from Northern Lights", cut.Find("[data-playback-full-from]").TextContent.Trim());
+        Assert.Equal("Now playing", cut.Find("[data-playback-full-from]").TextContent.Trim());
         Assert.NotNull(top.QuerySelector("button.playback-item-more"));
     }
 
@@ -66,7 +66,7 @@ public sealed class PlaybackFullPlayerTests : AsyncBunitContext
         var withAlbum = RenderPlayer(snapshot with { Queue = [snapshot.Queue[0] with { Album = "Northern Lights" }] });
         var bare = RenderPlayer(snapshot);
 
-        Assert.Equal("Playing from Northern Lights", withAlbum.Find("[data-playback-full-from]").TextContent.Trim());
+        Assert.Equal("Now playing", withAlbum.Find("[data-playback-full-from]").TextContent.Trim());
         Assert.Equal("Now playing", bare.Find("[data-playback-full-from]").TextContent.Trim());
     }
 
@@ -115,13 +115,13 @@ public sealed class PlaybackFullPlayerTests : AsyncBunitContext
     }
 
     [Fact]
-    public void Music_TransportIsPreviousPlayNextWithTheLargePlayAndTheToolRowIsShuffleLyricsQueueRepeat()
+    public void Music_KeepsShuffleAndRepeatWithTransportAndHistoryBesideQueue()
     {
         var cut = RenderPlayer(Snapshot());
 
-        Assert.Equal(["Previous track", "Play", "Next track"], Transport(cut));
+        Assert.Equal(["Shuffle off", "Previous track", "Play", "Next track", "Repeat off"], Transport(cut));
         Assert.NotNull(cut.Find("[data-playback-full-transport] .playback-phone-play"));
-        Assert.Equal(["Shuffle", "Lyrics", "Queue", "Repeat"], Tools(cut));
+        Assert.Equal(["Lyrics", "Queue", "History"], Tools(cut));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class PlaybackFullPlayerTests : AsyncBunitContext
         Assert.Equal(["toggle-play"], transport);
 
         var music = RenderPlayer(Snapshot(), more: p => p.Add(x => x.OnTransport, control => transport.Add(control.Command)));
-        await music.Find("[data-playback-tool='Shuffle'] button").ClickAsync();
+        await music.Find("[data-playback-full-transport] button[aria-label='Shuffle off']").ClickAsync();
         Assert.Equal("shuffle", transport.Last());
     }
 

@@ -2989,6 +2989,12 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensCopy
   Label: System.String | nullability=not-null | accessors=get,init
   Remove: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensEvidence
+  Seconds: System.Double | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Line: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensMark
   Category: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
@@ -3029,6 +3035,16 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensRequest
   IncludePassages: System.Boolean | nullability=not-null | accessors=get,init
   Source: MediaEngine.Contracts.Details.LensSource | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensScene
+  Name: System.String | nullability=not-null | accessors=get,init
+  Speaker: System.String | nullability=nullable | accessors=get,init
+  Performer: System.String | nullability=nullable | accessors=get,init
+  Portrait: System.Guid? | nullability=nullable | accessors=get,init
+  Seconds: System.Double | nullability=not-null | accessors=get,init
+  Line: System.String | nullability=not-null | accessors=get,init
+  Earlier: MediaEngine.Contracts.Details.LensEvidence[] | nullability=not-null | accessors=get,init
+  Connections: MediaEngine.Contracts.Details.LensEvidence[] | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensSource
   Kind: System.String | nullability=not-null | accessors=get,init
   Number: System.Int32? | nullability=nullable | accessors=get,init
@@ -3049,6 +3065,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   OfferRecap: System.Boolean | nullability=not-null | accessors=get,init
   Position: MediaEngine.Contracts.Details.LensPosition | nullability=nullable | accessors=get,init
   Media: System.String | nullability=nullable | accessors=get,init
+  Scene: MediaEngine.Contracts.Details.LensScene | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 

@@ -10,7 +10,7 @@
    tools of D4 on the right. The shell draws the bar from PlaybackControlCatalog and the playing item; the two hosts (ListenNowPlayingBar and
    VideoPlaybackHost) keep the playback wiring, the media elements and the panels, and slot their own pieces in (the timeline, the identity
    links and actions, and any tool whose panel they own through HostedTools and ToolContent). *@
-<section class="@RootClass" aria-label="@AriaLabel" data-playback-shell data-playback-media="@MediaName" data-playback-surface="@NormalizedSurface" @attributes="AdditionalAttributes">
+<section class="@RootClass" aria-label="@AriaLabel" data-expanded="@(Expanded ? "true" : null)" data-playback-shell data-playback-media="@MediaName" data-playback-surface="@NormalizedSurface" @attributes="AdditionalAttributes">
     @* The phone's collapsed bar has no timeline row (mockup screen 15 marker 1); the expanded player has the timeline. *@
     @if (TimelineContent is not null && !Compact)
     {
@@ -18,7 +18,12 @@
     }
     <div class="playback-shell__row">
         @* The video overlay on a phone has its title and "..." menu in the header above, so the bar repeats neither. *@
-        @if (!Phone)
+        @if (Expanded)
+        {
+            <PlaybackSlot Project="true" Name="listen-output">@OutputContent</PlaybackSlot>
+            <PlaybackSlot Project="true" Name="listen-actions">@IdentityActions</PlaybackSlot>
+        }
+        else if (!Phone)
         {
             <PlaybackIdentity @ref="_identity" Media="@Media" Compact="@Compact" Identity="@Identity" LinkContent="@LinkContent"
                               ArtworkSrc="@ArtworkSrc" ArtworkSrcSet="@ArtworkSrcSet" ArtworkAlt="@ArtworkAlt" ArtworkDisplay="@ArtworkDisplay" ArtworkIsPoster="@ArtworkIsPoster"
@@ -31,7 +36,7 @@
                 @switch (control.Key)
                 {
                     case PlaybackControlKey.PlayPause:
-                        <PlaybackPrimaryButton Size="bar" IsPlaying="@State.IsPlaying" NeedsUserGestureToStart="@State.NeedsUserGestureToStart"
+                        <PlaybackPrimaryButton Size="@(Expanded ? "phone" : "bar")" IsPlaying="@State.IsPlaying" NeedsUserGestureToStart="@State.NeedsUserGestureToStart"
                                                Disabled="@control.IsDisabled" AriaLabel="@control.AriaLabel"
                                                OnClick="@(() => OnTransport.InvokeAsync(control))" @attributes="PlayButtonAttributes" />
                         break;
@@ -51,10 +56,11 @@
 
         @if (!Compact)
         {
+        <PlaybackSlot Project="@Expanded" Name="listen-tools">
         <div class="playback-shell__tools" role="toolbar" aria-label="@ToolsLabel" data-playback-zone="tools" data-playback-tools-zone>
             @foreach (var tool in ToolControls)
             {
-                @if (OmittedTools.Contains(tool.Key) || (tool.Key == PlaybackControlKey.Volume && _remote?.IsRemote == true))
+                @if ((Expanded && tool.Key is PlaybackControlKey.Close or PlaybackControlKey.Lyrics or PlaybackControlKey.Queue or PlaybackControlKey.NowPlaying or PlaybackControlKey.Chapters or PlaybackControlKey.History) || OmittedTools.Contains(tool.Key) || (tool.Key == PlaybackControlKey.Volume && _remote?.IsRemote == true))
                 {
                     @* While a receiver plays, its own remote owns the volume, so the bar has none (unified player v2 D28). *@
                 }
@@ -82,11 +88,14 @@
                 }
             }
         </div>
+        </PlaybackSlot>
         }
     </div>
 </section>
 
 @code {
+    [Parameter] public RenderFragment? OutputContent { get; set; }
+    [Parameter] public bool Expanded { get; set; }
     /// <summary>Which of the four media the bar is drawn for.</summary>
     [Parameter] public PlaybackBarMedia Media { get; set; }
 

@@ -25,3 +25,7 @@
     flex-direction: column;
     gap: var(--tl-space-4, 1rem);
 }
+
+.universe-page__tabs { display: flex; overflow-x: auto; gap: clamp(.25rem, 2vw, 2rem); border-bottom: 1px solid var(--tl-border-subtle); }
+.universe-page__tab { flex: none; border-bottom: 2px solid transparent; }
+.universe-page__tab[data-selected] { border-color: var(--tl-text-primary); }

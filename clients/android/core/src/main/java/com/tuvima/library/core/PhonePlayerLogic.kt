@@ -32,14 +32,24 @@ object PhonePlayerLogic {
     }
 
     /**
-     * The expanded player's transport. Music: Previous track, Play, Next track (Shuffle and Repeat are tools on a phone). An audiobook and
+     * The expanded player's transport. Music: Shuffle, Previous track, Play, Next track, Repeat. An audiobook and
      * video: the five buttons of the contract's transport tables.
      */
-    fun transport(kind: TvMediaKind, skip: TvSkip, playing: Boolean, canPrevious: Boolean, canNext: Boolean): List<TvControl> = when (kind) {
+    fun transport(
+        kind: TvMediaKind,
+        skip: TvSkip,
+        playing: Boolean,
+        canPrevious: Boolean,
+        canNext: Boolean,
+        shuffleOn: Boolean = false,
+        repeat: TvRepeatMode = TvRepeatMode.Off,
+    ): List<TvControl> = when (kind) {
         TvMediaKind.Music -> listOf(
+            TvControl("shuffle", "Shuffle", selected = shuffleOn),
             TvControl("previous", "Previous track", dimmed = !canPrevious),
             TvControl("play-pause", if (playing) TvPlayerWords.PAUSE else TvPlayerWords.PLAY),
             TvControl("next", "Next track", dimmed = !canNext),
+            TvControl("repeat", "Repeat", selected = repeat != TvRepeatMode.Off),
         )
         else -> TvPlayerLogic.transport(kind, skip, playing, canPrevious, canNext)
     }
@@ -55,15 +65,12 @@ object PhonePlayerLogic {
         hasEpisodes: Boolean = false,
         canBookmark: Boolean = false,
         canFullscreen: Boolean = false,
-        shuffleOn: Boolean = false,
-        repeat: TvRepeatMode = TvRepeatMode.Off,
         speed: Double = 1.0,
     ): List<PhoneTool> = when (kind) {
         TvMediaKind.Music -> listOf(
-            PhoneTool("shuffle", "Shuffle", selected = shuffleOn),
             PhoneTool("lyrics", TvPlayerWords.LYRICS),
             PhoneTool("queue", "Queue"),
-            PhoneTool("repeat", "Repeat", selected = repeat != TvRepeatMode.Off),
+            PhoneTool("history", "History"),
         )
         TvMediaKind.Audiobook -> buildList {
             if (hasChapters) add(PhoneTool("chapters", TvPlayerWords.CHAPTERS))

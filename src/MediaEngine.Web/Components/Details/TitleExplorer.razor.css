@@ -1,0 +1,5 @@
+.title-cast { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr)); gap:1rem; }
+.title-cast article { display:flex; align-items:center; gap:1rem; padding:.8rem; border:1px solid var(--tl-border-subtle); border-radius:var(--tl-radius-lg); }
+.title-cast img { width:4rem; height:5rem; object-fit:cover; object-position:center 25%; border-radius:var(--tl-radius-md); }
+.title-cast p { margin:.3rem 0; }
+.title-cast span { display:block; color:var(--tl-text-secondary); }

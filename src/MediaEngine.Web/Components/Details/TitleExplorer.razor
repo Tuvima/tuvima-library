@@ -1,0 +1,56 @@
+@using MediaEngine.Web.Services.MediaTiles
+@namespace MediaEngine.Web.Components.Details
+@using MediaEngine.Contracts.Details
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Model.UniverseLink is { } link)
+{
+    <UniverseGalaxyLink Link="link" />
+}
+else if (Model.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode or DetailEntityType.TvShow && Cast.Length > 0)
+{
+    <AppIconButton Class="hero-icon-circle" ButtonStyle="AppButtonStyle.Text" OverArtwork="true"
+                   Size="AppControlSize.Large" Icon="@AppMaterialIcons.Outlined.Public"
+                   AriaLabel="@L["Scene_Explorer"].Value" Label="@L["Scene_Explorer"].Value" OnClick="@(() => _open = true)" />
+    @if (_open)
+    {
+        <AppDialogShell Framed="true" Title="@L["Scene_Explorer"].Value" Subtitle="@Model.Title" OnClose="@(() => _open = false)">
+            <ChildContent>
+                <div class="app-dialog-shell__pad title-cast">
+                    @foreach (var actor in Cast)
+                    {
+                        <article>
+                            @if (actor.ImageUrl is { Length: > 0 } image)
+                            {
+                                <img src="@MediaTileArtworkUrl.ForDrawnSize(image, 80)" alt="" loading="lazy" />
+                            }
+                            <div>
+                                <strong>@(string.IsNullOrWhiteSpace(actor.CharacterName) ? actor.DisplayName : actor.CharacterName)</strong>
+                                @if (!string.IsNullOrWhiteSpace(actor.CharacterName))
+                                {
+                                    <p>@actor.DisplayName</p>
+                                }
+                                @foreach (var item in Model.CharacterAppearances.Where(x => x.Name == actor.CharacterName).SelectMany(x => x.AlsoIn))
+                                {
+                                    <span>@item.Title</span>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            </ChildContent>
+        </AppDialogShell>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
+    private bool _open;
+    private EntityCreditViewModel[] Cast = [];
+    protected override void OnParametersSet()
+    {
+        Cast = Model.ContributorGroups.SelectMany(x => x.Credits).Concat(Model.PreviewContributors)
+            .Where(x => !string.IsNullOrWhiteSpace(x.CharacterName) || x.PrimaryRole == "Actor")
+            .DistinctBy(x => (x.DisplayName, x.CharacterName)).ToArray();
+    }
+}

@@ -28,6 +28,15 @@ public struct BeaconDevice: Decodable, Sendable, Identifiable {
 }
 
 public struct BeaconLens: Decodable, Sendable {
+    public struct Scene: Decodable, Sendable {
+        public struct Evidence: Decodable, Sendable {
+            public let kind, name, line: String
+        }
+        public let name, line: String
+        public let speaker, performer: String?
+        public let connections, earlier: [Evidence]
+    }
+    public let scene: Scene?
     public struct Position: Decodable, Sendable {
         public let kind: String
         public let number: Int?

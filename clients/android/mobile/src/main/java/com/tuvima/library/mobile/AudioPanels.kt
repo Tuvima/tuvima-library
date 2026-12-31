@@ -84,6 +84,8 @@ private val Accent = TuvimaTokens.accentPrimaryHover
  */
 @Composable
 internal fun QueueSheet(
+    history: Boolean,
+    selectHistory: (Boolean) -> Unit,
     client: TuvimaClient?,
     tracks: List<QueueTrack>,
     currentIndex: Int,
@@ -93,7 +95,7 @@ internal fun QueueSheet(
     onClear: () -> Unit,
     onClose: () -> Unit,
 ) {
-    var tab by remember { mutableStateOf(QueueTab.UpNext) }
+    val tab = if (history) QueueTab.History else QueueTab.UpNext
     val view = QueueLogic.view(tracks, currentIndex, tab, sourceName)
     PlayerSheet(
         title = "Queue",
@@ -105,9 +107,9 @@ internal fun QueueSheet(
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(QueueTab.UpNext to view.upNextLabel, QueueTab.History to view.historyLabel).forEach { (value, label) ->
                 if (tab == value) {
-                    Button(onClick = { tab = value }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)) { Text(label) }
+                    Button(onClick = { selectHistory(value == QueueTab.History) }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { tab = value }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)) { Text(label) }
+                    OutlinedButton(onClick = { selectHistory(value == QueueTab.History) }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)) { Text(label) }
                 }
             }
         }

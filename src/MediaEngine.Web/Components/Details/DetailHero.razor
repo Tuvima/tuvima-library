@@ -34,8 +34,6 @@
         </div>
     }
 
-    @* The Universe icon: top right of the hero, only when the Engine says the Universe can be opened. *@
-    <UniverseGalaxyLink Link="Model.UniverseLink" />
 
     @if (Model.EntityType == DetailEntityType.Person && Model.PersonDetails is not null)
     {
@@ -227,7 +225,7 @@
                 }
             </CapabilityContent>
             <ActionContent>
-                <HeroActionRow PrimaryActions="HeroPrimaryActions"
+                <HeroActionRow ExplorerTitle="Model" PrimaryActions="HeroPrimaryActions"
                                SecondaryActions="Model.SecondaryActions"
                                OverflowActions="Model.OverflowActions"
                                Progress="@SelectedProgress"

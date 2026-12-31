@@ -67,7 +67,8 @@
          @ondragover:preventDefault="true"
          @ondrop:preventDefault="true"
          @ondrop="QueueDraggedItemsAsync">
-        <PlaybackShell @ref="_shell" Media="@BarMedia" Surface="dock" Compact="@IsPhonePresentation"
+        <PlaybackSlot Project="@IsDesktopNowPlaying" Name="listen-transport">
+        <PlaybackShell Expanded="@IsDesktopNowPlaying" @ref="_shell" Media="@BarMedia" Surface="dock" Compact="@IsPhonePresentation"
                        Class="@($"listen-player {(Playback.IsAudiobookMode ? "listen-player--audiobook" : "listen-player--music")}")"
                        AriaLabel="@L["ListenNowPlayingBar_NowPlayingMiniPlayer"].Value"
                        State="@BarState" Identity="@BarIdentity" ErrorText="@Playback.CurrentError"
@@ -80,6 +81,17 @@
                        OnToggleMute="ToggleMuteAsync" OnVolumeChanged="SetVolumeOnHostAsync"
                        OnTransport="HandleBarTransportAsync" OnTool="HandleBarToolAsync"
                        HostedTools="@HostedBarTools">
+            <OutputContent>
+                @if (Services.GetService<PlaybackRemoteController>() is { } output && Playback.CurrentItem is { } playing &&
+                    PlaybackRemoteRules.IsEnabled(PlaybackRemoteRules.Evaluate(output.Support, output.Mode,
+                        playing.AssetId is Guid id && id != Guid.Empty, playing.IsVault, output.LastAttemptFailed)))
+                {
+                    <AppRowButton Type="button" AriaLabel="@L["PlaybackRemote_Row"].Value" Tooltip="@L["PlaybackRemote_Row"].Value"
+                                  OnClick="@(async () => await output.ActivateAsync(PlaybackRemoteController.AudioElementId, playing.AssetId, playing.IsVault))">
+                        <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.PlayOnDevice" />
+                    </AppRowButton>
+                }
+            </OutputContent>
             <LinkContent Context="link">
                 <PlaybackIdentityLink Snapshot="dockSnapshot" Commands="PanelCommands" Kind="@link.Kind" Id="link.Id" Text="@link.Text" />
             </LinkContent>
@@ -101,6 +113,7 @@
             <TimelineContent>@DockTimeline</TimelineContent>
             <ToolContent Context="tool">@DockTool(tool)</ToolContent>
         </PlaybackShell>
+        </PlaybackSlot>
         @* What the "..." menu's Mark as done or not done said, with Undo: in place above the bar, since the menu has closed. *@
         <div class="listen-player__undo"><AppUndoNote Offer="StatusUndo" OnCleared="ClearStatusUndo" /></div>
         <PlaybackPanel @ref="_compactContext" Title="@ContextToolTitle" ToolId="audio-compact-context" ItemKey="@DockItemKey"
@@ -110,8 +123,7 @@
                                  ShowTabs="@(_compactPanelKey is "queue" || _compactPanelKey == "history" && Playback.IsMusicMode)" />
         </PlaybackPanel>
 
-        @* On a phone, Now playing is the expanded player over the page. On a desktop it is the Now playing page (route /listen/now-playing), which
-           the bar sits under; the bar and the page share this one audio element (unified player v2 D24). *@
+        @* The expanded views share the same audio element and command sink. *@
         @if (Playback.PresentationSurface == PlaybackPresentationSurface.NowPlaying && IsPhonePresentation)
         {
             <PlaybackFullPlayer @ref="_phoneFullPlayer" Snapshot="@dockSnapshot" Commands="@PanelCommands"
@@ -120,6 +132,11 @@
                                 IsCurrent="@(() => IsCurrentDockSnapshot(dockSnapshot))"
                                 OnTransport="HandleBarTransportAsync" OnTool="HandleBarToolAsync" HostedTools="@HostedBarTools"
                                 TimelineContent="@DockTimeline" ToolContent="@DockTool">
+                <VolumeContent>
+                    <PlaybackVolumeControl Surface="phone" Size="standard" Appearance="bare" Step="@VolumeStep"
+                                           Volume="@Playback.Volume" IsMuted="@Playback.IsMuted" Supported="@Playback.SoftwareVolumeSupported"
+                                           OnToggleMute="ToggleMuteAsync" OnVolumeChanged="SetVolumeOnHostAsync" />
+                </VolumeContent>
                 <SettingsPanel Context="anchor">
                     <PlaybackSettingsPanel Media="@BarMedia" Surface="dock" ShowTrigger="false" Trigger="@anchor.Trigger" Open="@anchor.Open" OpenChanged="@anchor.OpenChanged"
                                            ItemKey="@DockItemKey" Rate="@Playback.PlaybackRate" RateChanged="SetAudiobookSpeedAsync"
@@ -133,19 +150,21 @@
 
 @code {
     // The timeline and the tool panels are drawn by the bar and, on a phone, by the expanded player too (unified player v2 D26), so both share these two fragments.
+    private bool ExpandedAudio => IsDesktopNowPlaying || (IsPhonePresentation && Playback.PresentationSurface == PlaybackPresentationSurface.NowPlaying);
+
     private RenderFragment DockTimeline => @<text>
         @* The timeline above the row (unified player v2 D9): elapsed, the rail, the time left. An audiobook with chapters adds its label between the
            elapsed time and the rail, "Chapter 8" or "Book · 32%", and the time left reads "−18:32" or "6h 12m left". *@
         @if (ChapterScope is { } scope)
         {
-            <PlaybackSeekRail Position="@scope.Elapsed(Playback.CurrentTimeSeconds)" Duration="@scope.Length" ValueChanged="@(seconds => SeekOnHostAsync(scope.ToAbsolute(seconds)))" Surface="dock"
-                              Label="@PlaybackTimelineLabels.ChapterLabel(L, scope.Number)" LabelClick="@(() => SetBarScopeAsync(true))" LabelActionText="@L["ListenNowPlayingBar_ShowWholeBook"].Value"
+            <PlaybackSeekRail Expanded="@ExpandedAudio" Position="@scope.Elapsed(Playback.CurrentTimeSeconds)" Duration="@scope.Length" ValueChanged="@(seconds => SeekOnHostAsync(scope.ToAbsolute(seconds)))" Surface="dock"
+                              Label="@(ExpandedAudio ? L["ChaptersPanel_ScopeChapter"].Value : PlaybackTimelineLabels.ChapterLabel(L, scope.Number))" LabelClick="@(() => SetBarScopeAsync(true))" LabelActionText="@L["ListenNowPlayingBar_ShowWholeBook"].Value"
                               Summary="@PlaybackTimelineLabels.ChapterSummary(L, scope.Number, scope.Elapsed(Playback.CurrentTimeSeconds), Math.Max(0, scope.Length - scope.Elapsed(Playback.CurrentTimeSeconds)))"
                               Bookmarks="@BarMarkers(scope)" BookmarkJump="@(marker => SeekOnHostAsync(AudiobookBarMarkers.ToAbsolute(marker, scope)))" />
         }
         else if (Playback.IsAudiobookMode && AudiobookWindow is not null)
         {
-            <PlaybackSeekRail Position="@Playback.CurrentTimeSeconds" Duration="@Playback.DurationSeconds" ValueChanged="SeekOnHostAsync" Surface="dock"
+            <PlaybackSeekRail Expanded="@ExpandedAudio" Position="@Playback.CurrentTimeSeconds" Duration="@Playback.DurationSeconds" ValueChanged="SeekOnHostAsync" Surface="dock"
                               Label="@PlaybackTimelineLabels.BookLabel(L, Playback.CurrentTimeSeconds, Playback.DurationSeconds)" LabelClick="@(() => SetBarScopeAsync(false))" LabelActionText="@L["ListenNowPlayingBar_ShowThisChapter"].Value"
                               EndText="@PlaybackTimelineLabels.TimeLeft(L, Playback.DurationSeconds - Playback.CurrentTimeSeconds)"
                               Summary="@PlaybackTimelineLabels.BookSummary(L, Playback.CurrentTimeSeconds, Playback.DurationSeconds)"
@@ -153,7 +172,7 @@
         }
         else
         {
-            <PlaybackSeekRail Position="@Playback.CurrentTimeSeconds" Duration="@Playback.DurationSeconds" ValueChanged="SeekOnHostAsync" Surface="dock"
+            <PlaybackSeekRail Expanded="@ExpandedAudio" Position="@Playback.CurrentTimeSeconds" Duration="@Playback.DurationSeconds" ValueChanged="SeekOnHostAsync" Surface="dock"
                               Bookmarks="@BarMarkers(null)" BookmarkJump="@(marker => SeekOnHostAsync(marker.Seconds))" />
         }
 </text>;

@@ -2,7 +2,10 @@
 @using MediaEngine.Contracts.Reading
 @inject IStringLocalizer<SharedStrings> L
 
-<AppButton Label="@L[FromLens ? "Notebook_Lens" : "Notebook_Title"].Value" OnClick="Open" data-open-notebook />
+@if (!HideTrigger)
+{
+    <AppButton Label="@L[FromLens ? "Notebook_Lens" : "Notebook_Title"].Value" OnClick="Open" data-open-notebook />
+}
 @if (_open)
 {
     <NotebookDialog @key="Asset" Asset="Asset" Here="_here" FromLens="FromLens" Music="Music"
@@ -22,6 +25,9 @@
 
     private bool _open;
     private NotebookPosition? _here;
+
+    [Parameter] public bool HideTrigger { get; set; }
+    public Task ShowAsync() { Open(); return InvokeAsync(StateHasChanged); }
 
     private void Open()
     {

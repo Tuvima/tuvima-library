@@ -107,4 +107,8 @@
     width: var(--playback-control-glyph);
 }
 
-.video-playback-host__lens { position:absolute; top:max(4.5rem,12%); right:max(1rem,var(--tl-safe-area-right)); background:var(--tl-scrim-dark-5); border-radius:var(--tl-radius-lg); }
+.video-playback-host__lens { position: absolute; top: 5%; right: max(5rem,var(--tl-safe-area-right)); }
+.video-playback-host__preview {
+    position: absolute; top: max(6rem, 35dvh); right: 0;
+    width: min(21rem, 36vw); max-height: 35dvh; overflow: auto;
+}

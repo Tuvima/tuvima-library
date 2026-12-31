@@ -39,3 +39,5 @@
     vertical-align: middle;
     margin-inline-start: var(--tl-space-1);
 }
+
+.companion-page:has([data-lens-scene]) .companion-page__intro { order: 1; }

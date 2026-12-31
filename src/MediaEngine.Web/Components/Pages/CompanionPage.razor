@@ -161,7 +161,27 @@
 
     [Parameter] public Guid? WorkId { get; set; }
 
-    protected override async Task OnParametersSetAsync()
+    private bool _available;
+
+    protected override void OnInitialized()
+    {
+        _available = CompanionDeviceRule.IsAvailable(DeviceContext);
+        DeviceContext.OnChanged += DeviceChanged;
+    }
+
+    // Direct navigation can render before the browser reports its form factor.
+    private void DeviceChanged() => _ = InvokeAsync(async () =>
+    {
+        var available = CompanionDeviceRule.IsAvailable(DeviceContext);
+        if (_lifetime.IsCancellationRequested || available == _available) return;
+        _available = available;
+        if (available) await LoadForDeviceAsync();
+        StateHasChanged();
+    });
+
+    protected override Task OnParametersSetAsync() => LoadForDeviceAsync();
+
+    private async Task LoadForDeviceAsync()
     {
         if (!CompanionDeviceRule.IsAvailable(DeviceContext))
         {
@@ -309,7 +329,7 @@
     // few ticks so an audiobook's chapter keeps up. A manual place never changes by itself.
     private async Task FollowTickAsync()
     {
-        if (_place is not { Mode: CompanionModes.Follow } || _status == CompanionPageStatus.Loading || _holding)
+        if (!_available || _place is not { Mode: CompanionModes.Follow } || _status == CompanionPageStatus.Loading || _holding)
         {
             return;
         }
@@ -476,6 +496,7 @@
 
     public void Dispose()
     {
+        DeviceContext.OnChanged -= DeviceChanged;
         _lifetime.Cancel();
         _timer?.Dispose();
         _lifetime.Dispose();

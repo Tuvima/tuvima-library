@@ -68,6 +68,10 @@
     {
         @if (Mode == CompanionModes.Follow && FollowedAsset is Guid lensAsset)
         {
+            @if (Context.Kind is CompanionKinds.Film or CompanionKinds.Episode)
+            {
+                <ScenePreview Asset="lensAsset" Profile="profile" Seconds="Seconds" Device="@FollowDevice" @key="(lensAsset, Context.SpoilerLevel)" />
+            }
             <LocalLens LibraryNotebook="false" FollowDevice="@FollowDevice" CanReview="@(CanReview && Context.Kind is CompanionKinds.Film or CompanionKinds.Episode)" @key="(profile, lensAsset, Boundary, Context.SpoilerLevel)" Profile="profile" Asset="lensAsset" Seconds="Seconds" Duration="Duration" />
         }
         else if (Mode == CompanionModes.Manual && Context.WorkId != Guid.Empty)

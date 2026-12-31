@@ -72,6 +72,28 @@
                               OnEdit="EditUniverseAsync"
                               EnrichmentRunning="@(overview.Enrichment.State == UniverseEnrichmentStateDto.Running)" />
 
+                var places = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "places" && x.Tiles.Any(t => !t.NoPlotDetails));
+                var characters = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "characters" && x.Tiles.Count > 0);
+                <nav class="universe-page__tabs" aria-label="@L["Scene_Explorer"]">
+                    @Tab("overview", L["Common_Overview"].Value)
+                    @if (characters != null) { @Tab("characters", characters.Label) }
+                    @Tab("connections", L["Scene_Connections"].Value)
+                    @if (places != null) { @Tab("map", L["Scene_Map"].Value) }
+                </nav>
+                if (_tab == "map" && places != null)
+                {
+                    <UniversePlaceMap Places="places" Qid="@CurrentQid" @key="places" />
+                }
+                else if (_tab == "characters" && characters != null)
+                {
+                    <UniverseContents Contents="@(new UniverseContentsDto { Sections = [characters] })" UniverseQid="@CurrentQid" CanEdit="@CanShowEdit" />
+                }
+                else if (_tab == "connections")
+                {
+                    <UniverseConnections Page="@overview" FandomLine="@_showFandomLine" OnCastMemberSelected="OpenAlsoAppearsInAsync" />
+                }
+                else
+                {
                 <div class="universe-page__series">
                     @foreach (var shelf in overview.Detail.Shelves)
                     {
@@ -90,16 +112,20 @@
                                   UniverseQid="@CurrentQid"
                                   Gathering="@(overview.Enrichment.State == UniverseEnrichmentStateDto.Running)"
                                   CanEdit="@CanShowEdit" />
-
-                <UniverseConnections Page="@overview"
-                                     FandomLine="@_showFandomLine"
-                                     OnCastMemberSelected="OpenAlsoAppearsInAsync" />
+                <UniverseConnections Page="@overview" FandomLine="@_showFandomLine" OnCastMemberSelected="OpenAlsoAppearsInAsync" />
+                }
             }
             break;
     }
 </div>
 
 @code {
+    private string _tab = "overview";
+
+    private RenderFragment Tab(string key, string label) => @<div class="universe-page__tab" data-selected="@(_tab == key ? "true" : null)">
+        <AppButton Label="@label" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => _tab = key)" />
+    </div>;
+
     [Parameter] public string Qid { get; set; } = string.Empty;
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -182,6 +208,7 @@
         }
 
         // A different Universe in the same circuit starts over: close any editor and show the loading state.
+        _tab = "overview";
         _loadedQid = Qid;
         _binding.UniverseQid = Qid;
         _canEditUniverse = false;

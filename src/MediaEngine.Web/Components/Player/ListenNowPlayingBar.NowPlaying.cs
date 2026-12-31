@@ -60,6 +60,14 @@ public partial class ListenNowPlayingBar
             await LoadFavoriteAsync();
             return;
         }
+        if (DetailsOverlay is { IsOpen: true } overlay && overlay.Current.OverlayUri is { } detailsUri)
+        {
+            if (!await overlay.DismissAsync())
+            {
+                return;
+            }
+            _returnToDetailsUri = detailsUri;
+        }
         Playback.SetPresentationSurface(PlaybackPresentationSurface.NowPlaying);
         await LoadFavoriteAsync();
     }

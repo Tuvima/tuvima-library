@@ -82,6 +82,7 @@
     [Parameter] public string? ActiveTab { get; set; }
 
     /// <summary>False leaves the "Playing from ..." footer out.</summary>
+    [Parameter] public bool ShowModes { get; set; } = true;
     [Parameter] public bool ShowFooter { get; set; } = true;
 
     private readonly string _idPrefix = $"queue-{Guid.NewGuid():N}";
@@ -248,14 +249,17 @@
                                  Length="@CurrentItem.Duration" IsCurrent="true" AriaLabel="@($"{L["Common_NowPlaying"].Value}: {CurrentItem.Title}")">
                     <Trailing><PlaybackActivityMark IsPlaying="@IsPlaybackActive" Size="compact" /></Trailing>
                 </PlaybackListRow>
-                <div class="qp__modes">
-                    @foreach (var mode in QueueModes(snapshot))
-                    {
-                        <PlaybackIconButton Control="@mode" Appearance="bare"
-                            OnClick="@(() => SendAsync(snapshot, new() { Action = mode.Key == PlaybackControlKey.Shuffle
-                                ? ListenPlaybackCommandActions.ToggleShuffle : ListenPlaybackCommandActions.CycleRepeat }))" />
-                    }
-                </div>
+                @if (ShowModes)
+                {
+                    <div class="qp__modes">
+                        @foreach (var mode in QueueModes(snapshot))
+                        {
+                            <PlaybackIconButton Control="@mode" Appearance="bare"
+                                OnClick="@(() => SendAsync(snapshot, new() { Action = mode.Key == PlaybackControlKey.Shuffle
+                                    ? ListenPlaybackCommandActions.ToggleShuffle : ListenPlaybackCommandActions.CycleRepeat }))" />
+                        }
+                    </div>
+                }
                 <div class="qp__heading">
                     <span data-queue-heading>@L["QueuePanel_UpNextHeading", upcoming.Count]</span>
                     <AppRowButton Bare Type="button" Class="qp__clear" Disabled="@(upcoming.Count == 0)" AriaLabel="@L["QueuePanel_ClearLabel"].Value" data-queue-clear

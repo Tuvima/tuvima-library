@@ -38,7 +38,7 @@ public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Rev
     bool Recall = false, string? Selection = null, bool IncludePassages = false, LensSource? Source = null);
 public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default, string[]? Cast = null,
     PersonalGuide[]? Guides = null, Guid? InitialGuide = null, LensMemory? Memory = null, bool OfferRecap = false,
-    LensPosition? Position = null, string? Media = null);
+    LensPosition? Position = null, string? Media = null, LensScene? Scene = null);
 
 public sealed record PersonalGuide(Guid Collection, string Name, Guid Source, Guid Target, string Title, string Note);
 public sealed record GuideChoice(Guid Source, Guid Target, string Note, bool Current = true);

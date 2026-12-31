@@ -48,19 +48,15 @@ class PhonePlayerLogicTest {
     fun theMusicTransportDimsPreviousAndNextInPlaceAndNeverHidesThem() {
         val transport = PhonePlayerLogic.transport(TvMediaKind.Music, skip, playing = false, canPrevious = false, canNext = false)
 
-        assertEquals(listOf("previous", "play-pause", "next"), transport.map { it.key })
-        assertEquals(listOf(true, false, true), transport.map { it.dimmed })
+        assertEquals(listOf("shuffle", "previous", "play-pause", "next", "repeat"), transport.map { it.key })
+        assertEquals(listOf(false, true, false, true, false), transport.map { it.dimmed })
     }
 
     @Test
-    fun theMusicToolsMarkShuffleAndRepeatSelectedWhenTheyAreOn() {
-        val off = PhonePlayerLogic.tools(TvMediaKind.Music)
-        val on = PhonePlayerLogic.tools(TvMediaKind.Music, shuffleOn = true, repeat = TvRepeatMode.One)
-
-        assertEquals(listOf(false, false, false, false), off.map { it.selected })
-        assertTrue(on.first { it.key == "shuffle" }.selected)
-        assertTrue(on.first { it.key == "repeat" }.selected)
-        assertFalse(on.first { it.key == "lyrics" }.selected)
+    fun theMusicTransportMarksShuffleAndRepeatAndTheToolsIncludeHistory() {
+        val on = PhonePlayerLogic.transport(TvMediaKind.Music, skip, false, true, true, shuffleOn = true, repeat = TvRepeatMode.One)
+        assertEquals(listOf("shuffle", "repeat"), on.filter { it.selected }.map { it.key })
+        assertEquals(listOf("lyrics", "queue", "history"), PhonePlayerLogic.tools(TvMediaKind.Music).map { it.key })
     }
 
     @Test

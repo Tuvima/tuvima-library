@@ -91,6 +91,7 @@ internal sealed partial class PrivateWorldService
             return null;
         }
         var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct, book) : null;
+        var scene = SceneProjector.Read(store, file, request.Seconds, ct);
         // These facts have no passage or timestamp. They cannot establish an encounter,
         // appear in recap evidence or authorize a reveal in a protected profile.
         if (level == SpoilerLevel.Everything)
@@ -107,6 +108,7 @@ internal sealed partial class PrivateWorldService
         {
             Work = file.Work,
             Memory = memory,
+            Scene = scene,
             OfferRecap = returning && position is null,
             Position = position,
             Media = file.Media,

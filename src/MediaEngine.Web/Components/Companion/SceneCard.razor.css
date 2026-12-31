@@ -1,0 +1,51 @@
+.scene {
+    --scene-highlight: color-mix(in srgb, var(--tl-subtitle-swatch-teal) 54%, var(--tl-text-primary));
+    display: grid;
+    gap: .8rem;
+    min-width: 0;
+    color: var(--tl-text-primary);
+    overflow-wrap: anywhere;
+}
+.scene__profile {
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--scene-highlight) 18%, transparent);
+    border-radius: var(--tl-radius-lg);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--scene-highlight) 8%, var(--tl-bg-surface-raised)), var(--tl-bg-surface-raised));
+}
+.scene[data-compact] .scene__profile {
+    padding: 1.4rem;
+    background: color-mix(in srgb, var(--tl-bg-root) 95%, transparent);
+}
+.scene__identity, .scene__row, .scene__tabs { display: flex; gap: 1rem; align-items: center; }
+.scene__identity img {
+    width: 4.5rem;
+    height: 5.3rem;
+    border-radius: var(--tl-radius-md);
+    object-fit: cover;
+    object-position: 50% 28%;
+}
+.scene h3 { font-size: var(--tl-type-page-title-size); margin: .2rem 0; letter-spacing: -.035em; }
+.scene__identity span, .scene__family { color: var(--tl-text-secondary); }
+.scene__family { margin: .55rem 0 0; }
+.scene__row {
+    justify-content: space-between;
+    border-top: 1px solid var(--tl-border-subtle);
+    padding-top: .85rem;
+    margin-top: .95rem;
+}
+.scene small, .scene time { color: var(--scene-highlight); font-weight: 600; }
+.scene time { font-variant-numeric: tabular-nums; font-size: var(--tl-type-secondary-size); margin-right: .45rem; }
+.scene .scene__heading { font-variant-caps: all-small-caps; letter-spacing: .12em; color: var(--tl-text-secondary); margin-top: .4rem; }
+.scene__tabs { justify-content: space-between; gap: .35rem; border-bottom: 1px solid var(--tl-border-subtle); }
+.scene__tab { display: flex; color: var(--tl-text-secondary); border-bottom: 2px solid transparent; min-height: 44px; }
+.scene__tab[data-active] { color: var(--scene-highlight); border-color: currentColor; }
+.scene blockquote {
+    margin: 0; padding: .7rem .8rem;
+    border-inline-start: 2px solid var(--scene-highlight);
+    background: var(--playback-state-hover);
+    font-style: italic;
+    line-height: 1.52;
+}
+@media (max-width: 640px), (max-height: 460px) {
+    .scene[data-compact] { display: none; }
+}
