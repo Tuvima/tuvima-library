@@ -206,11 +206,11 @@
 }
 
 .playback-shell[data-expanded] {
-    margin-top: 1rem;
+    margin-top: .5rem;
     background: transparent;
     padding: 0;
     box-shadow: none;
 }
 .playback-shell[data-expanded] .playback-shell__row { display: block; }
 .playback-shell[data-expanded] .playback-shell__transport { justify-content: space-between; gap: 0; }
-.playback-shell__tools:has([data-playback-volume]) { min-width: 0; }
+.playback-shell[data-expanded] .playback-shell__timeline { height: auto; margin-bottom: .5rem; }

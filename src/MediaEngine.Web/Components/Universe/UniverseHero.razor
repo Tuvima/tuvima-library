@@ -11,6 +11,10 @@
     {
         <img class="universe-hero__backdrop" src="@MediaTileArtworkUrl.ForDrawnSize(BackgroundUrl, 960)" srcset="@MediaTileArtworkUrl.SrcSetByLongSide(BackgroundUrl)" sizes="100vw" alt="" aria-hidden="true" />
     }
+    else if (StackItems.FirstOrDefault()?.ImageUrl is { Length: > 0 } artwork)
+    {
+        <img class="universe-hero__backdrop universe-hero__wash" src="@MediaTileArtworkUrl.ForDrawnSize(artwork, 512)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(artwork, 512)" alt="" aria-hidden="true" />
+    }
     <div class="universe-hero__art">
         @if (!string.IsNullOrWhiteSpace(CoverUrl))
         {

@@ -152,6 +152,19 @@ public sealed class CompanionPageTests : AsyncBunitContext
             UpdatedAt = DateTimeOffset.UtcNow,
         };
 
+    [Fact]
+    public async Task DirectNavigationLoadsWhenTheBrowserReportsItsPhoneViewport()
+    {
+        await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false));
+        _devices = [Live("kitchen", "Kitchen", Episode1, "Pilot")];
+        var page = RenderPage();
+        Assert.Empty(_calls);
+
+        await page.InvokeAsync(() => _device.SwitchDeviceAsync(new DeviceContextSnapshot("mobile", "phone", true)));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".companion-devices__device")));
+    }
+
     private IRenderedComponent<CompanionPage> RenderPage(Guid? workId = null) =>
         Render<CompanionPage>(parameters => parameters.Add(page => page.WorkId, workId));
 
