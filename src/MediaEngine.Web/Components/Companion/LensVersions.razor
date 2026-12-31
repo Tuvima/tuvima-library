@@ -30,13 +30,20 @@
         {
             <p>@L["Versions_Reordered"]</p>
         }
-        @if (result.Narration == null && result.First.Text is { } first && result.Second.Text is { } second)
+        @foreach (var pair in WordingPairs(result))
         {
-            var reading = result.First.Kind == "text";
-            <LensWording Original="@(reading ? first : second)" Adapted="@(reading ? second : first)" />
-            @if (result.OtherCut?.Text is { } alternate)
+            @if (AdaptationWording.Find(pair.Original, pair.Adapted).Take(3).ToArray() is { Length: > 0 } changes)
             {
-                <LensWording Original="@first" Adapted="@alternate" Cuts="true" />
+                <strong data-lens-wording>@L[pair.Cuts ? "Versions_CutChanges" : "Versions_Changes"]</strong>
+                @foreach (var change in changes)
+                {
+                    <article>
+                        <small>@L["Versions_Between", change.Before, change.After]</small>
+                        <p><b>@L[pair.Cuts ? "Versions_Screen" : "Versions_Passage"]</b> @(change.Original ?? L["Versions_NoWords"].Value)</p>
+                        <p><b>@L[pair.Cuts ? "Versions_Cut" : "Versions_Caption"]</b> @(change.Adapted ?? L["Versions_NoWords"].Value)</p>
+                    </article>
+                }
+                <small>@L["Versions_ExcerptScope"]</small>
             }
         }
         @if (LibraryNotebook && result.Narration is { } spoken && spoken.AudioId == Asset && result.Second.Text is { Length: > 0 } transcript)
@@ -86,6 +93,17 @@
         yield return result.First;
         yield return result.Second;
         if (result.OtherCut != null) yield return result.OtherCut;
+    }
+    private static IEnumerable<(string Original, string Adapted, bool Cuts)> WordingPairs(VersionComparison result)
+    {
+        if (result.Narration == null && result.First.Text is { } first && result.Second.Text is { } second)
+        {
+            yield return result.First.Kind == "text" ? (first, second, false) : (second, first, false);
+            if (result.OtherCut?.Text is { } alternate)
+            {
+                yield return (first, alternate, true);
+            }
+        }
     }
     private static string Key(string kind) => kind switch
     {
