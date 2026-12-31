@@ -46,9 +46,9 @@ else
                         <li class="universe-contents__tile @TileClass(section, tile)" @key="tile.Id">
                             <a class="universe-contents__link" href="@ThingHref(tile.Id)" data-thing-link>
                                 <span class="universe-contents__picture" aria-hidden="true">
-                                    @if (PictureFor(section, tile) is { } url)
+                                    @if (PictureFor(section, tile) is { } url && !_failedPictures.Contains(url))
                                     {
-                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(url, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
+                                        <img @onerror="() => _failedPictures.Add(url)" src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(url, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
@@ -124,6 +124,7 @@ else
 }
 
 @code {
+    private readonly HashSet<string> _failedPictures = [];
     [Parameter] public bool Directory { get; set; }
 
     private string? _order;

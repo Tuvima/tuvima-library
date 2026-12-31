@@ -17,6 +17,20 @@ public sealed class UniverseThingViewTests : AsyncBunitContext
     }
 
     [Fact]
+    public void KeepsReferencesSeparateFromAppearances()
+    {
+        var cut = Render(new UniverseThingDto
+        {
+            Label = "Jim Holden",
+            AppearsIn = [new() { WorkQid = "Q1", Label = "First book" }],
+            MentionedIn = [new() { WorkQid = "Q2", Label = "Earlier story" }],
+        });
+        Assert.Contains("First book", cut.Find("[data-thing-appears-in]").TextContent);
+        Assert.DoesNotContain("Earlier story", cut.Find("[data-thing-appears-in]").TextContent);
+        Assert.Contains("Earlier story", cut.Find("[data-thing-mentions]").TextContent);
+    }
+
+    [Fact]
     public void ShowsThePictureNameKindAndWhereTheDescriptionCameFrom()
     {
         var cut = Render(new UniverseThingDto

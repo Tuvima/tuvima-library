@@ -167,14 +167,8 @@ public sealed partial class EngineApiClient
         DescriptionSource = thing.DescriptionSource,
         Aliases = thing.Aliases,
         DetailsHidden = thing.DetailsHidden,
-        AppearsIn = thing.AppearsIn.Select(work => new UniverseThingWorkDto
-        {
-            WorkQid = work.WorkQid,
-            Label = work.Label,
-            MediaType = work.MediaType,
-            CoverUrl = NormalizeOptionalUrl(work.CoverUrl),
-            Role = work.Role,
-        }).ToList(),
+        AppearsIn = thing.AppearsIn.Select(NormalizeUniverseWork).ToList(),
+        MentionedIn = thing.MentionedIn.Select(NormalizeUniverseWork).ToList(),
         Related = thing.Related.Select(group => new UniverseThingRelatedGroupDto
         {
             Key = group.Key,
@@ -190,6 +184,15 @@ public sealed partial class EngineApiClient
                 AddedByUser = link.AddedByUser,
             }).ToList(),
         }).ToList(),
+    };
+
+    private UniverseThingWorkDto NormalizeUniverseWork(UniverseThingWorkDto work) => new()
+    {
+        WorkQid = work.WorkQid,
+        Label = work.Label,
+        MediaType = work.MediaType,
+        CoverUrl = NormalizeOptionalUrl(work.CoverUrl),
+        Role = work.Role,
     };
 
     private DisplayShelfDto NormalizeUniverseShelf(DisplayShelfDto shelf) =>

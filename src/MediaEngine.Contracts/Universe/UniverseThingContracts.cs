@@ -69,6 +69,10 @@ public sealed class UniverseThingDto
     [JsonPropertyName("appears_in")]
     public IReadOnlyList<UniverseThingWorkDto> AppearsIn { get; init; } = [];
 
+    /// <summary>Name references without sufficient evidence of participation. Never appearance links.</summary>
+    [JsonPropertyName("mentioned_in")]
+    public IReadOnlyList<UniverseThingWorkDto> MentionedIn { get; init; } = [];
+
     /// <summary>Connected things in groups ("Member of", "Located in", "Took place at"), only the groups that have something the profile may see.</summary>
     [JsonPropertyName("related")]
     public IReadOnlyList<UniverseThingRelatedGroupDto> Related { get; init; } = [];

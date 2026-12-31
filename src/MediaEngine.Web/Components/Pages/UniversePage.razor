@@ -99,7 +99,7 @@
                 }
                 else if (_tab == "characters" && characters != null)
                 {
-                    <UniverseContents Contents="@(new UniverseContentsDto { Sections = [characters] })" UniverseQid="@CurrentQid" CanEdit="@CanShowEdit" Directory="@(series != null)" />
+                    <UniverseContents Contents="@(new UniverseContentsDto { Sections = overview.Contents!.Sections.Where(s => s.Key is "characters" or "mentions").ToList() })" UniverseQid="@CurrentQid" CanEdit="@CanShowEdit" Directory="@(series != null)" />
                 }
                 else if (_tab == "connections")
                 {

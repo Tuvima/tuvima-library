@@ -12,9 +12,9 @@
 
     <header class="universe-thing__header">
         <span class="universe-thing__picture @(IsLogo ? "universe-thing__picture--logo" : string.Empty)" aria-hidden="true">
-            @if (HeaderPicture is { Length: > 0 } picture)
+            @if (HeaderPicture is { Length: > 0 } picture && picture != _failedPicture)
             {
-                <img src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(picture, 192)" alt="" decoding="async" />
+                <img @onerror="() => _failedPicture = picture" src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(picture, 192)" alt="" decoding="async" />
             }
             else
             {
@@ -71,12 +71,12 @@
         </div>
     </header>
 
-    @if (Thing.AppearsIn.Count > 0)
+    @foreach (var rail in new[] { (Works: Thing.AppearsIn, Title: "UniverseThing_AppearsIn", Id: "appears"), (Works: Thing.MentionedIn, Title: "UniverseThing_MentionedIn", Id: "mentions") }.Where(r => !Thing.DetailsHidden && r.Works.Count > 0))
     {
-        <section class="universe-thing__section" aria-labelledby="universe-thing-appears-title">
-            <h2 class="universe-thing__heading" id="universe-thing-appears-title">@L["UniverseThing_AppearsIn"]</h2>
-            <ul class="universe-thing__rail" data-thing-appears-in>
-                @foreach (var work in Thing.AppearsIn)
+        <section class="universe-thing__section" aria-labelledby="@($"universe-thing-{rail.Id}-title")">
+            <h2 class="universe-thing__heading" id="@($"universe-thing-{rail.Id}-title")">@L[rail.Title] · @rail.Works.Count</h2>
+            <ul class="universe-thing__rail" data-thing-appears-in="@(rail.Id == "appears" ? "" : null)" data-thing-mentions="@(rail.Id == "mentions" ? "" : null)">
+                @foreach (var work in rail.Works)
                 {
                     <li class="universe-thing__tile" @key="work.WorkQid">
                         <span class="universe-thing__work-cover" aria-hidden="true">
@@ -156,6 +156,7 @@
 </article>
 
 @code {
+    private string? _failedPicture;
     [Parameter, EditorRequired] public UniverseThingDto Thing { get; set; } = default!;
 
     /// <summary>Whether the person may edit; the page decides (administrator on a desktop, tablet or phone).</summary>

@@ -83,6 +83,8 @@ public sealed class OwnedStory
     /// </summary>
     public IReadOnlySet<string> VisibleQids { get; }
 
+    internal IEnumerable<DisplayWorkRow> IdentifiedEditions => _rowsByQid.SelectMany(group => group);
+
     /// <summary>The Wikidata item of a title (a show, or any other root work) when it has one; empty otherwise.</summary>
     public IReadOnlyList<string> RootQidsOf(Guid titleId) =>
         _rootQids.TryGetValue(titleId, out var qid) ? [qid] : [];

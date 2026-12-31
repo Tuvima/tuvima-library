@@ -82,14 +82,15 @@ public sealed partial class UniverseContentsReadService
 
         var entity = found.Entity;
         var detailsHidden = found.NoPlotDetails;
-        var shownById = classified.Shown.ToDictionary(item => item.Entity.Id);
-        var qidToId = classified.Shown
+        var shownById = classified.Shown.Where(item => !classified.ReferenceOnly.Contains(item.Entity.Id)).ToDictionary(item => item.Entity.Id);
+        var qidToId = shownById.Values
             .Where(item => !item.Entity.AddedByUser)
             .GroupBy(item => item.Entity.WikidataQid, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Entity.Id, StringComparer.OrdinalIgnoreCase);
 
         // Pictures for this thing and everything it is connected to, in one read.
-        var related = await BuildRelatedAsync(entity, classified, shownById, qidToId, ct).ConfigureAwait(false);
+        var related = classified.ReferenceOnly.Contains(entity.Id) || (detailsHidden && entity.EntitySubType == FictionalEntityType.Character)
+            ? Array.Empty<RelatedGroup>() : await BuildRelatedAsync(entity, classified, shownById, qidToId, ct).ConfigureAwait(false);
         var pictureIds = new[] { entity.Id }.Concat(related.SelectMany(group => group.Members.Select(member => member.Id)));
         var pictures = await LoadPicturesAsync(pictureIds, ct).ConfigureAwait(false);
         pictures.TryGetValue(entity.Id, out var own);
@@ -99,6 +100,17 @@ public sealed partial class UniverseContentsReadService
             : await DescribeAsync(entity, universeQid, ct).ConfigureAwait(false);
         var userLinks = classified.UserLinks.TryGetValue(entity.Id, out var mine) ? mine : null;
 
+        var evidence = classified.Local[entity.Id].ToList();
+        var known = detailsHidden ? [] : classified.View.Counted(classified.VisibleLinks[entity.Id].ToList());
+        if (entity.EntitySubType == FictionalEntityType.Character && classified.View.Level != SpoilerLevel.Everything)
+        {
+            // Meeting a character in one book must not disclose later books.
+            known = known.Where(l => classified.View.Evaluate([l]) == CharacterVisibility.Shown).ToList();
+        }
+        var observed = evidence.Where(h => h.Appears).Select(h => new FictionalEntityWorkLink(entity.Id, h.Work, null, "appears_in"));
+        var appearances = BuildAppearsIn(known.Concat(observed), classified.View.Story);
+        var mentioned = evidence.Where(h => !h.Appears && !appearances.Any(a => a.WorkQid == h.Work))
+            .Select(h => new FictionalEntityWorkLink(entity.Id, h.Work, null, "mention"));
         return new UniverseThingDto
         {
             Id = entity.Id,
@@ -115,8 +127,9 @@ public sealed partial class UniverseContentsReadService
             Description = description,
             DescriptionSource = source,
             Aliases = detailsHidden ? [] : userLinks?.Aliases ?? [],
-            DetailsHidden = detailsHidden,
-            AppearsIn = detailsHidden ? [] : BuildAppearsIn(classified.View.Counted(classified.VisibleLinks[entity.Id].ToList()), classified.View.Story),
+            DetailsHidden = detailsHidden && appearances.Count == 0,
+            AppearsIn = appearances,
+            MentionedIn = detailsHidden && appearances.Count == 0 ? [] : BuildAppearsIn(mentioned, classified.View.Story),
             Related = related
                 .Select(group => new UniverseThingRelatedGroupDto
                 {
