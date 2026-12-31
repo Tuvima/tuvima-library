@@ -10,7 +10,7 @@
    never shows sample data. The explorer (paths, family tree) is a desktop screen and is only linked from a desktop. *@
 <section class="universe-connections" aria-labelledby="universe-connections-title">
     <header class="universe-connections__header">
-        <h2 id="universe-connections-title" class="universe-connections__title">@L["UniverseConnections_Connections"]</h2>
+        <h2 id="universe-connections-title" class="universe-connections__title" hidden="@HasDiagram">@L["UniverseConnections_Connections"]</h2>
         @if (ShowExplorerLink)
         {
             <a class="universe-connections__explorer" href="@ExplorerRoute">@L["UniverseConnections_OpenTheExplorer"]</a>
@@ -36,11 +36,11 @@
             }
         </div>
     }
-    else if (Page.Contents?.Sections.Count > 0 && (Page.GraphRelationshipCount > 0 || Page.Enrichment.State == UniverseEnrichmentStateDto.Partial))
+    else if (!HasDiagram && Page.Contents?.Sections.Count > 0 && (Page.GraphRelationshipCount > 0 || Page.Enrichment.State == UniverseEnrichmentStateDto.Partial))
     {
         <p class="universe-connections__state-title">@L["UniverseConnections_ExploreEntries"]</p>
     }
-    else if (!IsReady)
+    else if (!HasDiagram && !IsReady)
     {
         <div class="universe-connections__state" role="status">
             <p class="universe-connections__state-title">@L["UniverseConnections_StillLearningAboutThisUniverse"]</p>
@@ -50,7 +50,7 @@
             }
         </div>
     }
-    else
+    else if (!HasDiagram)
     {
         <p class="universe-connections__state-title" role="status">@L["UniverseConnections_NoCharactersCastOrAdaptations"]</p>
     }
@@ -64,6 +64,7 @@
 </section>
 
 @code {
+    [Parameter] public bool HasDiagram { get; set; }
     [Parameter, EditorRequired] public UniversePageDto Page { get; set; } = default!;
 
     /// <summary>Shows the quiet "Add Fandom details" line (administrators, lore plugin off).</summary>

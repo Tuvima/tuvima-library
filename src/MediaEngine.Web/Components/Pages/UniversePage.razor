@@ -88,7 +88,14 @@
                 </nav>
                 if (_tab == "map" && places != null)
                 {
-                    <UniversePlaceMap Orbit="@(series?.Orbit == true)" Places="places" Qid="@CurrentQid" @key="places" />
+                    if (overview.Contents is { } contents && ExplorerDiagram.Solar(contents) is { } solar)
+                    {
+                        <UniverseDiagram Charts="@(new[] { solar })" Places="places" Universe="@overview.Detail.Name" Qid="@CurrentQid" @key="places" />
+                    }
+                    else
+                    {
+                        <UniversePlaceMap Orbit="@(series?.Orbit == true)" Places="places" Qid="@CurrentQid" @key="places" />
+                    }
                 }
                 else if (_tab == "characters" && characters != null)
                 {
@@ -96,7 +103,12 @@
                 }
                 else if (_tab == "connections")
                 {
-                    <UniverseConnections Page="@overview" FandomLine="@_showFandomLine" OnCastMemberSelected="OpenAlsoAppearsInAsync" />
+                    var crews = ExplorerDiagram.Crews(overview.Contents);
+                    if (crews.Count > 0)
+                    {
+                        <UniverseDiagram Charts="crews" Universe="@overview.Detail.Name" Qid="@CurrentQid" @key="overview" />
+                    }
+                    <UniverseConnections HasDiagram="@(crews.Count > 0)" Page="@overview" FandomLine="@_showFandomLine" OnCastMemberSelected="OpenAlsoAppearsInAsync" />
                 }
                 else
                 {

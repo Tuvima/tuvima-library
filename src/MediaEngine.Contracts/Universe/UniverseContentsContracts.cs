@@ -8,6 +8,10 @@ namespace MediaEngine.Contracts.Universe;
 /// </summary>
 public sealed class UniverseContentsDto
 {
+    /// <summary>Directed relationships between tiles that can reveal details for this profile.</summary>
+    [JsonPropertyName("links")]
+    public IReadOnlyList<UniverseLinkDto> Links { get; init; } = [];
+
     /// <summary>The non-empty sections, in the fixed order Characters, Factions, Places, Events, Objects, Species, Concepts.</summary>
     [JsonPropertyName("sections")]
     public IReadOnlyList<UniverseContentsSectionDto> Sections { get; init; } = [];
@@ -121,3 +125,8 @@ public sealed class UniverseTimelineStopDto
     [JsonPropertyName("work_label")]
     public string? WorkLabel { get; init; }
 }
+
+public sealed record UniverseLinkDto(
+    [property: JsonPropertyName("from")] Guid From,
+    [property: JsonPropertyName("to")] Guid To,
+    [property: JsonPropertyName("kind")] string Kind);

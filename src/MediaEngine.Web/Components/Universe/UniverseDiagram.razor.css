@@ -1,0 +1,112 @@
+.diagram {
+    --ice: color-mix(in srgb, var(--tl-accent-secondary) 44%, var(--tl-text-primary));
+    --gold: color-mix(in srgb, var(--tl-accent-collection) 78%, var(--tl-text-primary));
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+header, .selector, .switcher { display: flex; align-items: center; }
+header { min-height: 44px; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+header h2 { font-size: var(--tl-type-page-title-size); margin: 0; }
+header span, small { color: var(--ice); font-size: var(--tl-type-secondary-size); }
+.switcher { background: var(--tl-bg-surface-raised); padding: .2rem; border-radius: var(--tl-radius-lg); }
+.selector { overflow-x: auto; }
+.split { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.3rem; }
+.sky {
+    position: relative;
+    min-height: clamp(420px, 35vw, 600px);
+    background: url('/images/explorer-stars.svg'), radial-gradient(ellipse at center, color-mix(in srgb, var(--tl-accent-secondary) 17%, var(--tl-bg-root)), var(--tl-bg-root) 85%);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    color: var(--tl-text-primary);
+}
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lines line, .lines ellipse { stroke: var(--ice); opacity: .5; stroke-width: 1.4; vector-effect: non-scaling-stroke; fill: none; }
+.lines circle { fill: var(--gold); opacity: .5; }
+.lines ellipse { opacity: .26; stroke-width: 1; }
+.lines .active { stroke: var(--gold); opacity: 1; stroke-width: 2; }
+.sky .face {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    cursor: pointer;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: 600 var(--tl-type-control-size)/1.25 var(--font-ui);
+    min-width: 44px;
+    min-height: 44px;
+}
+.sky .face:hover, button[aria-pressed="true"] .face { color: var(--gold); }
+button:focus-visible .face { outline: 2px solid var(--ice); outline-offset: 2px; }
+.sky .face > span {
+    display: block;
+    position: absolute;
+    top: calc(100% + 7px);
+    padding: 2px 4px;
+    border-radius: var(--tl-radius-sm);
+    max-width: 10rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: color-mix(in srgb, var(--tl-bg-root) 85%, transparent);
+}
+.sky:not([data-map]) .hub {
+    background: color-mix(in srgb, var(--tl-accent-secondary) 12%, var(--tl-bg-root));
+    border: 1px solid var(--tl-accent-secondary-border);
+    border-radius: 1.2rem;
+    width: clamp(104px, 11vw, 176px);
+    min-width: 104px;
+    height: clamp(78px, 8vw, 124px);
+    box-shadow: 0 0 36px var(--tl-accent-secondary-soft);
+}
+.sky:not([data-map]) .face.hub > span { position: static; max-width: 100%; background: transparent; font-size: var(--tl-type-body-size); }
+.hub svg { width: 4rem; fill: none; stroke: var(--ice); stroke-width: 1.5; }
+.point i {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--ice) 30%, var(--tl-bg-root)), color-mix(in srgb, var(--tl-accent-secondary) 10%, var(--tl-bg-root)));
+    box-shadow: inset 0 0 0 1px var(--tl-accent-secondary-border);
+    color: var(--ice);
+    font: 600 var(--tl-type-subheading-size)/1 var(--font-ui);
+}
+button[aria-pressed="true"] .point i, .point:hover i, button[aria-pressed="true"] .hub { outline: 1px solid var(--gold); outline-offset: 5px; }
+.sky[data-map] .hub {
+    width: clamp(44px, 5vw, 72px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 33% 30%, var(--tl-text-on-accent), var(--gold) 45%, var(--tl-accent-collection));
+    box-shadow: 0 0 46px var(--tl-accent-collection);
+}
+.sky[data-map] i {
+    --body: var(--tl-accent-collection);
+    width: var(--diameter, 36px);
+    height: var(--diameter, 36px);
+    box-shadow: inset -4px -6px 10px var(--tl-subtitle-swatch-black);
+    background: radial-gradient(circle at 30% 24%, var(--tl-text-on-accent), var(--body) 34%, var(--tl-bg-root) 82%);
+}
+.sky [data-body="Earth"] i, .sky [data-body="Neptune"] i { --body: var(--tl-subtitle-swatch-blue); --diameter: 48px; }
+.sky [data-body="Mars"] i { --body: var(--tl-subtitle-swatch-red); }
+.sky [data-body="Jupiter"] i { --diameter: 58px; }
+.sky [data-body="Uranus"] i { --body: var(--tl-accent-secondary); }
+.sky [data-body="Mercury"] i { --body: var(--tl-text-secondary); --diameter: 23px; }
+.sky [data-body$="elt"] i { --diameter: 18px; }
+.sky small { position: absolute; bottom: 1rem; left: 1.2rem; color: var(--tl-text-secondary); }
+@media (max-width: 840px) {
+    .split { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+    .sky { min-height: clamp(340px, 90vw, 450px); }
+    .diagram { gap: .65rem; }
+    header h2 { font-size: var(--tl-type-heading-size); }
+    .sky .face > span { font-size: var(--tl-type-caption-size); max-width: 26vw; top: calc(100% + 4px); }
+    .sky:not([data-map]) .face.hub > span { font-size: var(--tl-type-secondary-size); }
+    .sky .point i { width: 44px; height: 44px; }
+    .sky[data-map] .point i { width: min(36px, var(--diameter, 30px)); height: min(36px, var(--diameter, 30px)); }
+    .sky small { left: .7rem; bottom: .6rem; font-size: var(--tl-type-caption-size); }
+}

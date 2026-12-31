@@ -1,0 +1,85 @@
+@namespace MediaEngine.Web.Components.Universe
+@using MediaEngine.Contracts.Universe
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<aside class="graph-detail" aria-live="polite">
+    <small>@Universe</small>
+    <h3><a href="@Route(Tile.Id)">@Tile.Label</a></h3>
+    @if (_loading)
+    {
+        <AppSkeleton Height="5rem" Width="100%" />
+    }
+    else if (_thing is { DetailsHidden: false } thing)
+    {
+        @if (thing.Description is { Length: > 0 } description)
+        {
+            <p>@description</p>
+        }
+        @foreach (var group in thing.Related.Where(g => Map ? g.Key is "located_in" or "part_of" or "orbits" : g.Key == "crew_of").OrderBy(g => g.Key == "orbits"))
+        {
+            @foreach (var item in group.Things)
+            {
+                <a class="fact" href="@Route(item.Id)"><span>@group.Label</span><strong>@item.Label</strong></a>
+            }
+        }
+        @if (Map && thing.Related.Where(g => g.Key is "located_in" or "part_of").SelectMany(g => g.Things).FirstOrDefault(t => t.KindKey == "places") is { } place)
+        {
+            <a class="fact" href="@Route(place.Id)"><strong>@L["Diagram_Explore", place.Label]</strong><span aria-hidden="true">›</span></a>
+        }
+        @if (!Map && thing.AppearsIn.Count > 0)
+        {
+            <small>@L["UniverseThing_AppearsIn"]</small>
+            @foreach (var work in thing.AppearsIn.OrderByDescending(w => !string.IsNullOrEmpty(w.Role)).Take(3))
+            {
+                <div class="appearance"><strong>@work.Label</strong><span>@work.Role</span></div>
+            }
+        }
+        @if (thing.Qid is { Length: > 1 } id && id[0] == 'Q' && id.Skip(1).All(char.IsAsciiDigit))
+        {
+            <a class="source" href="@($"https://www.wikidata.org/wiki/{id}")" target="_blank" rel="noopener noreferrer">@L["Diagram_Wikidata"]</a>
+        }
+    }
+    else
+    {
+        <a href="@Route(Tile.Id)">@L["Diagram_Explore", Tile.Label]</a>
+    }
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public string Qid { get; set; } = "";
+    [Parameter, EditorRequired] public string Universe { get; set; } = "";
+    [Parameter, EditorRequired] public UniverseContentsTileDto Tile { get; set; } = default!;
+    [Parameter] public bool Map { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private UniverseThingDto? _thing;
+    private bool _loading = true;
+    private string Route(Guid id) => $"/universe/{Uri.EscapeDataString(Qid)}/things/{id:D}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await Api.GetUniverseThingAsync(Qid, Tile.Id, _lifetime.Token);
+            if (response.Thing is { } thing && thing.Id == Tile.Id && thing.UniverseQid == Qid)
+            {
+                _thing = thing;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _thing = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
