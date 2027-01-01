@@ -24,7 +24,8 @@ else
     @if (_adjust)
     {
         <AppSelect Label="@L["Notebook_Target"].Value" Options="Targets" Value="@_target" ValueChanged="ChangeTarget" Disabled="_checking" />
-        @if (Item.Original.Position?.Cfi is not null && _target != Item.AssetId.ToString())
+        @if (Item.Original.Position?.Cfi is not null && _target != Item.AssetId.ToString() ||
+            Item.Original is { Kind: "text", Position: null, Excerpt.Length: > 0 })
         {
             <AppButton Label="@L["Notebook_Verify"].Value" OnClick="VerifyAsync" Disabled="@(_checking || Busy)" />
             @if (_checked is bool verified && (!verified || _kind == "text" && _cfi == _verifiedCfi))
