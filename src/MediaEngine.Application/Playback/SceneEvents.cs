@@ -18,7 +18,13 @@ internal static class SceneEvents
             var likely = scene.Event is not { Additional: true } && (scene.ContextAdjusted || (scene.Score >= .30 &&
                 (scene.SharedWords >= 6 || scene.PhraseLength >= 7)));
             var assessment = SceneAssessment.CheckContext;
-            if (scene.SharedWords < 5 && scene.PhraseLength < 7)
+            if (scene.Screen.Start < 90000 && others.Any(c => c.Screen.Start >= 90000 && c.Book == scene.Book))
+            {
+                // Opening recaps often repeat dialogue from another episode.
+                // Keep the evidence visible even when the excerpt scores highly.
+                assessment = SceneAssessment.PossibleReference;
+            }
+            else if (scene.SharedWords < 5 && scene.PhraseLength < 7)
             {
                 assessment = SceneAssessment.WeakEvidence;
             }

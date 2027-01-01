@@ -199,7 +199,7 @@ public sealed partial class AdaptationAlignmentService(
         var stop = Math.Min(through, candidates[0].Screen.End ?? start);
         var lines = await subtitles.GetLinesAsync(track, ct).ConfigureAwait(false);
         var text = string.Join(" ", lines.Where(c => c.StartMs >= start && c.EndMs > c.StartMs && c.EndMs <= stop)
-            .OrderBy(c => c.StartMs).Take(5).Select(c => c.Text)).Trim();
+            .OrderBy(c => c.StartMs).Take(10).Select(c => c.Text)).Trim();
         return text.Length == 0 ? null : text[..Math.Min(600, text.Length)];
     }
 
@@ -283,6 +283,10 @@ public sealed partial class AdaptationAlignmentService(
             if (words.Count > 0 && candidates.Length < 60)
             {
                 candidates = AddSpeechScenes(new DialogueBook(sections, language), candidates, words, ct, audioLanguage);
+            }
+            if (lines.Count > 0)
+            {
+                candidates = index.AddExchanges(candidates, lines, ct);
             }
             ct.ThrowIfCancellationRequested();
             return await store.SaveAsync(source, candidates, ct).ConfigureAwait(false)

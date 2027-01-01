@@ -89,7 +89,7 @@ public sealed partial class StoryMomentReader
         {
             var reading = request.BookSpine != null;
             if (profile == Guid.Empty || reading && !await Available(asset, request.BookSpine, null) ||
-                await alignment.AutomaticAsync(asset, request, targets, ct) is not { } match)
+                await alignment.AutomaticAsync(asset, request, targets, files, ct) is not { } match)
             {
                 return null;
             }
