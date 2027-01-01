@@ -162,7 +162,7 @@ jobs:
           if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # The repository is Tuvima/tuvima-library; registry names must be lower case, so cosign and the
       # attestation need the same lower-case name the pushed tags already use.
