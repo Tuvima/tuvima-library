@@ -2,7 +2,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
-using MediaEngine.Application.Playback;
+using MediaEngine.AI.Configuration;
+using MediaEngine.AI.Infrastructure;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
@@ -22,7 +23,7 @@ namespace MediaEngine.Application.ReadServices;
 /// <summary>Read evidence from the profile's editions. Cache coordinates only, never text or a profile's verdict.</summary>
 public sealed partial class CharacterMediaReader(
     CharacterMediaRepository repository, ISubtitleIndexRepository subtitles, IMemoryCache cache,
-    ILogger<CharacterMediaReader> logger, ReadingSyncService sync)
+    ILogger<CharacterMediaReader> logger, AiSettings settings, ModelInventory inventory)
 {
     internal sealed record Evidence(Guid Person, string Work, bool Appears);
     private static readonly SemaphoreSlim Scan = new(1);
@@ -147,13 +148,14 @@ public sealed partial class CharacterMediaReader(
         }
 
         var distinct = results.GroupBy(r => (r.Person, r.Work)).Select(g => g.First() with { Appears = g.Any(r => r.Appears) }).ToList();
-        if (total == 0 || (!sync.NarrationEnabled && covered == 0))
+        var enabled = settings.ReadingSyncSpeechEnabled && settings.AudioPackEnabled;
+        if (total == 0 || (!enabled && covered == 0))
         {
             return new(distinct, null);
         }
 
-        var state = covered == total ? "complete" : !sync.NarrationEnabled ? "off"
-            : sync.Paused ? "paused" : !sync.Ready ? "model" : "pending";
+        var state = covered == total ? "complete" : !enabled ? "off"
+            : settings.ReadingSyncPaused ? "paused" : !inventory.AudioReady ? "model" : "pending";
         return new(distinct, new(covered, total, state));
     }
 

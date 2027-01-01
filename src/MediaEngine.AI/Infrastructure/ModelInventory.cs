@@ -27,6 +27,8 @@ public sealed class ModelInventory
         Refresh();
     }
 
+    public bool AudioReady => GetState(AiModelRole.Audio) is AiModelState.Ready or AiModelState.Loaded;
+
     /// <summary>Scans each unique artifact once and applies its state to every sharing role.</summary>
     public void Refresh()
     {

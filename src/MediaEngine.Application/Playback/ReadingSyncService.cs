@@ -2,7 +2,6 @@ using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Playback;
-using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
 
@@ -14,10 +13,8 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     private int _busy;
     private volatile bool _checking;
     internal volatile bool WaitingForResources;
-    internal bool NarrationEnabled => settings.ReadingSyncSpeechEnabled && settings.AudioPackEnabled;
     internal bool Paused => settings.ReadingSyncPaused;
-    internal bool Ready => !Paused && NarrationEnabled &&
-        inventory.GetState(AiModelRole.Audio) is AiModelState.Ready or AiModelState.Loaded;
+    internal bool Ready => !Paused && settings.ReadingSyncSpeechEnabled && settings.AudioPackEnabled && inventory.AudioReady;
 
     internal bool MayCheck(bool inWindow) => Ready && (!settings.ReadingSyncMaintenanceOnly || inWindow);
 
