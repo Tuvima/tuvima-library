@@ -20,6 +20,35 @@ export function rows(ratios, width, target = 160, gap = 7) {
   return result;
 }
 
+// Aim for roughly 8/4/3 across on desktop and 4/3/2 on a phone.
+// The row algorithm still uses each photo's intrinsic proportions.
+export function photoRowHeight(width, density) {
+  const columns = width < 600 ? [4, 3, 2] : width < 1000 ? [6, 4, 3] : [8, 4, 3];
+  const index = density === 'compact' ? 0 : density === 'relaxed' ? 2 : 1;
+  return width / (columns[index] * 1.25);
+}
+
+// Avoid leaving one photo stranded when the preceding row can share a tile.
+// Recompute both rows at their natural ratios, without stretching a lone item.
+export function photoRows(ratios, width, density, gap) {
+  const target = photoRowHeight(width, density);
+  const layout = rows(ratios, width, target, gap);
+  if (layout.at(-1)?.length === 1 && layout.at(-2)?.length >= 3) {
+    const last = layout.at(-1);
+    const before = layout.at(-2);
+    last.unshift(before.pop());
+    for (const row of [before, last]) {
+      const sum = row.reduce((total, box) => total + box.width / box.height, 0);
+      const height = Math.min(target * 1.5, (width - gap * (row.length - 1)) / sum);
+      for (const box of row) {
+        box.width = height * (box.width / box.height);
+        box.height = height;
+      }
+    }
+  }
+  return layout;
+}
+
 export function observe(anchor) {
   const root = anchor?.parentElement;
   if (!root) return;
@@ -32,10 +61,13 @@ export function observe(anchor) {
       const css = getComputedStyle(tile);
       return parseFloat(css.getPropertyValue('--view-aspect') || css.getPropertyValue('--artwork-gallery-aspect')) || 1;
     });
-    const gap = 7;
-    const target = root.closest('.view-density--compact') ? 128 : root.closest('.view-density--relaxed') ? 192 : 160;
-    root.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;align-items:flex-start;min-width:0';
-    const boxes = rows(ratios, width, width < 600 ? Math.min(target, 128) : target, gap).flat();
+    const immersive = root.closest('.view-immersive');
+    const density = root.closest('.view-density--compact') ? 'compact'
+      : root.closest('.view-density--relaxed') ? 'relaxed' : 'comfortable';
+    const gap = immersive ? (width < 600 ? 2 : 3) : 7;
+    const target = width < 600 || density === 'compact' ? 128 : density === 'relaxed' ? 192 : 160;
+    root.style.cssText = 'display:flex;flex-wrap:wrap;gap:' + gap + 'px;align-items:flex-start;min-width:0';
+    const boxes = (immersive ? photoRows(ratios, width, density, gap) : rows(ratios, width, target, gap)).flat();
     tiles.forEach((tile, index) => {
       const box = boxes[index];
       tile.style.flex = `0 0 ${box.width}px`;

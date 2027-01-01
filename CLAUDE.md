@@ -28,6 +28,8 @@ In View, camera backup has a separate pairing grant and a confirmed owner revisi
 
 Anything the user sees uses the user-facing name; surfaces name and route by group type (a TV show is a show, a book sequence is a series). Full rules: `docs/product/presentation-rules.md`.
 
+The [immersive Photos timeline](engineering/specs/view-section.md#immersive-photos-timeline) maps Small, Medium (default) and Large to the existing Compact, Comfortable and Relaxed preferences. Keep density changes anchored, preserve profile boundaries and keep the date scrubber off Recently added.
+
 ## Stack
 
 .NET 10 (`global.json`), C# with nullable and warnings-as-errors everywhere, SQLite + Dapper (no Entity Framework), Blazor Server with first-party `App*` components (no MudBlazor), SignalR, xUnit with hand-written spies (no mocking library). Two apps: the **Engine** (`src/MediaEngine.Api`, HTTP + SignalR) and the **Dashboard** (`src/MediaEngine.Web`). Native clients (Android, Apple, Roku, TV web) live in `clients/`, outside the solution. Dependencies: `Directory.Packages.props`. Code map: `engineering/architecture/overview.md`.

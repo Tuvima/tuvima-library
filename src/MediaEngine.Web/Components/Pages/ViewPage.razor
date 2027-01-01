@@ -23,13 +23,52 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <PageTitle>@L["ViewPage_PhotosLibrary"]</PageTitle>
-<ViewSectionShell @ref="_viewSectionShell">
-<ViewContentPage Title="@L["Common_Photos"].Value"
-                 Subtitle="@(DeviceContext.IsPhone ? null : ScopeDescription)"
-                 Class="@($"view-page view-density--{Workspace.Density.ToString().ToLowerInvariant()}")">
-<HeaderActions>
+<ViewSectionShell @ref="_viewSectionShell" CollapseRail="@(!_railOpen)">
+<Toolbar>
+<div class="photo-tools">
+    <div class="photo-title">
+        <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Menu" AriaLabel="@L["Nav_View"].Value" aria-expanded="@_railOpen" OnClick="@(() => _railOpen = !_railOpen)" />
+        <h1>@L["Common_Photos"]</h1>
+    </div>
     @if (!_initializing && Workspace.Scopes is not null && Workspace.CanViewPhotoTimeline)
     {
+        <AppIconButton ButtonStyle="AppButtonStyle.Text" Class="photo-search-toggle" Icon="@AppMaterialIcons.Outlined.Search" AriaLabel="@L["ViewPage_SearchPhotos"].Value" aria-expanded="@_searchOpen" OnClick="@(() => _searchOpen = !_searchOpen)" />
+        <div class="photo-search @(_searchOpen || _chips.Count > 0 || _search.Length > 0 ? "is-open" : "")">
+            <ViewSmartSearch Chips="@_chips" Text="@_search" Placeholder="@SearchPlaceholder" AriaLabel="@L["ViewPage_SearchPhotos"].Value"
+                             TextChanged="@(text => SearchChanged(text))" ChipAdded="ChipAddedAsync" ChipRemoved="ChipRemovedAsync" />
+        </div>
+        <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Tune" AriaLabel="@L["ViewPage_ViewFilters"].Value"
+                       Class="@(_filtersOpen || HasPhotoFilters ? "photo-filter-active" : null)" aria-expanded="@_filtersOpen" OnClick="@(() => _filtersOpen = !_filtersOpen)" />
+        <div class="photo-zoom">
+            <span>@L["ViewPage_Density"]</span>
+            <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Remove" AriaLabel="@L["Common_ZoomOut"].Value" Disabled="@(TileSize == 0 || _savingSize)" OnClick="@(() => ResizeAsync(TileSize - 1))" />
+            <AppRangeSlider Surface="panel" Min="0" Max="2" Step="1" Value="@TileSize" ShowTicks="false" CommitOnChange="true"
+                            ValueFormatter="SizeName" AriaLabel="@L["ViewPage_TimelineDensity"].Value" ValueChanged="ResizeAsync" />
+            <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Add" AriaLabel="@L["Common_ZoomIn"].Value" Disabled="@(TileSize == 2 || _savingSize)" OnClick="@(() => ResizeAsync(TileSize + 1))" />
+        </div>
+        <AppButton Class="view-select-toggle" ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.CheckCircleOutline" Label="@(_selectMode ? L["ViewPage_Done"].Value : L["ViewPage_Select"].Value)" aria-pressed="@(_selectMode ? "true" : "false")" OnClick="ToggleSelectMode" />
+        @if (!Workspace.ScopeKind.CarriesProfileId()) { <AppTooltip Text="@L["ViewFolderRules_UploadsNeedManagedTooltip"].Value" Suppressed="@(!_uploadsOff)"><label class="view-add-media@(_uploading ? " is-busy" : string.Empty)" aria-disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" data-uploads-off="@(_uploadsOff ? "true" : null)"><InputFile @ref="_picker" class="view-add-media__input" OnChange="PickedAsync" multiple disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" accept="image/*,video/*" /><span class="view-add-media__label"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /><span>@(_uploading ? L["ViewPage_Uploading"].Value : L["ViewPage_AddMedia"].Value)</span></span></label></AppTooltip> }
+    }
+        @if (!_initializing && Workspace.CanViewPhotoTimeline)
+        {
+            <AppIconButton ButtonStyle="AppButtonStyle.Text" Class="photo-contributions" Icon="@AppMaterialIcons.Outlined.MoveToInbox" AriaLabel="@L["Common_Contributions"].Value" Tooltip="@L["Common_Contributions"].Value" OnClick="@(() => GroupNavigation.NavigateTo("/view/contributions"))" />
+        }
+</div>
+</Toolbar>
+<ChildContent>
+<ViewContentPage Title="@L["Common_Photos"].Value" ShowHeader="false" Class="view-page photo-browser">
+@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Photos"].Value" Busy="@(_uploading || DropUploader.Running || DropUploader.CanRetry)" OnFiles="FilesChosenAsync" /> }
+@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && _uploadsOff) { <ViewUploadsNotice Kind="@ViewContentKinds.Photos" Noun="@ViewFolderRules.Noun(ViewContentKinds.Photos, "Photos")" OnFolderAdded="LoadFoldersAsync" /> }
+@if (_initializing) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPage_LoadingPhotos"].Value" Message="@L["ViewPage_OpeningYourPersonalSpace"].Value" /> }
+else if (Workspace.Scopes is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Message="@L["ViewPage_TheDashboardCouldNotResolve"].Value" Retry="InitializeAsync" /> }
+else if (!Workspace.CanViewPhotoTimeline) { <AppPageState Kind="AppPageStateKind.Unavailable" Icon="@AppMaterialIcons.Outlined.Lock" Title="@L["ViewPage_PhotosAreNotAvailableFor"].Value" Message="@L["ViewPage_AskAnAdministratorOfThis"].Value" Class="view-photos-denied" /> }
+else
+{
+    @if (Workspace.ScopeKind != ViewScopeKind.Mine)
+    {
+        <p class="photo-scope">@ScopeDescription</p>
+    }
+    <div class="photo-filters" hidden="@(!_filtersOpen && !HasPhotoFilters && string.IsNullOrWhiteSpace(EffectiveSearch) && _chips.Count == 0 && _day is null)">
         @if (EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine && !_includeMissing
              && _filter is "all" or "favorites" or "videos" or "recent"
              && (_filter is "favorites" or "videos" || _day is not null || _chips.Count > 0 || !string.IsNullOrWhiteSpace(_search)
@@ -38,19 +77,7 @@
             <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome"
                        Label="@L["ViewDiscovery_Create"].Value" OnClick="CreateFromSearchAsync" />
         }
-        <AppButton Href="/view/contributions" Label="@L["Common_Contributions"].Value" StartIcon="@AppMaterialIcons.Outlined.MoveToInbox" ButtonStyle="AppButtonStyle.Text" />
-        @if (DeviceContext.IsTouch) { <AppButton Class="view-select-toggle" ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.CheckCircleOutline" Label="@(_selectMode ? L["ViewPage_Done"].Value : L["ViewPage_Select"].Value)" aria-pressed="@(_selectMode ? "true" : "false")" OnClick="ToggleSelectMode" /> }
-        @if (!Workspace.ScopeKind.CarriesProfileId()) { <AppTooltip Text="@L["ViewFolderRules_UploadsNeedManagedTooltip"].Value" Suppressed="@(!_uploadsOff)"><label class="view-add-media@(_uploading ? " is-busy" : string.Empty)" aria-disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" data-uploads-off="@(_uploadsOff ? "true" : null)"><InputFile @ref="_picker" class="view-add-media__input" OnChange="PickedAsync" multiple disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" accept="image/*,video/*" /><span class="view-add-media__label"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" />@(_uploading ? L["ViewPage_Uploading"].Value : L["ViewPage_AddMedia"].Value)</span></label></AppTooltip> }
-    }
-</HeaderActions>
-<ChildContent>
-@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Photos"].Value" Busy="@(_uploading || DropUploader.Running || DropUploader.CanRetry)" OnFiles="FilesChosenAsync" /> }
-@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && _uploadsOff) { <ViewUploadsNotice Kind="@ViewContentKinds.Photos" Noun="@ViewFolderRules.Noun(ViewContentKinds.Photos, "Photos")" OnFolderAdded="LoadFoldersAsync" /> }
-@if (_initializing) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPage_LoadingPhotos"].Value" Message="@L["ViewPage_OpeningYourPersonalSpace"].Value" /> }
-else if (Workspace.Scopes is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Message="@L["ViewPage_TheDashboardCouldNotResolve"].Value" Retry="InitializeAsync" /> }
-else if (!Workspace.CanViewPhotoTimeline) { <AppPageState Kind="AppPageStateKind.Unavailable" Icon="@AppMaterialIcons.Outlined.Lock" Title="@L["ViewPage_PhotosAreNotAvailableFor"].Value" Message="@L["ViewPage_AskAnAdministratorOfThis"].Value" Class="view-photos-denied" /> }
-else
-{
+        <AppButton Class="photo-mobile-contributions" Href="/view/contributions" Label="@L["Common_Contributions"].Value" StartIcon="@AppMaterialIcons.Outlined.MoveToInbox" ButtonStyle="AppButtonStyle.Text" />
     <AppDiscoveryFilterBar AriaLabel="@L["ViewPage_ViewFilters"].Value"
                            ActiveKey="@_filter"
                            SearchValue="@_search"
@@ -60,10 +87,7 @@ else
                            QuickFilterAriaLabel="@L["ViewPage_PhotosQuickFilters"].Value"
                            AdvancedFilterAriaLabel="@L["ViewPage_MorePhotoFilters"].Value"
                            HasActiveAdvancedFilters="@(_filter is "hidden" or "trash" or "documents" || _includeMissing || _folder is not null)">
-        <SearchContent>
-            <ViewSmartSearch Chips="@_chips" Text="@_search" Placeholder="@SearchPlaceholder" AriaLabel="@L["ViewPage_SearchPhotos"].Value"
-                             TextChanged="@(text => SearchChanged(text))" ChipAdded="ChipAddedAsync" ChipRemoved="ChipRemovedAsync" />
-        </SearchContent>
+        <SearchContent><span>@L["ViewPage_PhotosQuickFilters"]</span></SearchContent>
         <QuickFilters>
             @foreach (var filter in PrimaryFilters)
             {
@@ -84,7 +108,6 @@ else
             @if (!_initializing && Workspace.Scopes is not null && Workspace.CanViewPhotoTimeline)
             {
             <AppCheckbox Value="@Workspace.ReadWordsInPhotos" ValueChanged="ReadWordsChangedAsync" Label="@L["ViewPage_ReadWordsInPhotos"].Value" />
-            <label><span>@L["ViewPage_Density"]</span><AppSelect Options="@DensityOptions" Value="@Workspace.Density.ToString()" ValueChanged="DensityChangedAsync" AriaLabel="@L["ViewPage_TimelineDensity"].Value" /></label>
             }
             @* Which folder the items are in: only once Photos has two or more folders. *@
             <ViewFolderFilter ProfileId="@_profileId" Folders="_folders" Kind="@ViewContentKinds.Photos" Selected="_folder" SelectedChanged="FolderChangedAsync" />
@@ -94,6 +117,7 @@ else
                          TagChoices="@(_filter == "documents" ? [] : _tagChoices)"
                          IncludePhotos="@(Workspace.Scopes?.CanViewPhotos != false && _filter is not ("videos" or "documents"))"
                          OnChanged="@(() => LoadAsync())" />
+    </div>
     <ViewDetailsUndo @bind-Request="_detailsUndo" OnUndone="RefreshAfterEditAsync" />
     @if (_filter == "trash") { <ViewTrashHeader IsMine="@(Workspace.ScopeKind == ViewScopeKind.Mine)" Version="@_trashVersion" OnChanged="@(() => LoadAsync())" /> }
     @if (_selected.Count > 0) { <ViewSelectionToolbar OnStack="@StackCallback" Count="@_selected.Count" Phone="@DeviceContext.IsPhone" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnClear="CancelSelection" OnAddToGallery="@(SelectedActions.HasFlag(ViewActions.AddToGallery) ? EventCallback.Factory.Create<Guid>(this, AddSelectionToGalleryAsync) : default)" OnCreateGallery="@CreateGalleryCallback" OnDownload="@BarCallback(ViewActions.Download, DownloadSelectionAsync)" OnSharedLibrary="SubmitSelectionToSharedAsync" ShowSharedLibrary="@(Workspace.ScopeKind == ViewScopeKind.Mine)" OnFavorite="@BarCallback(ViewActions.Favorite, FavoriteSelectionAsync)" OnEdit="@BarCallback(ViewActions.Edit, () => EditSelectionAsync(false))" OnEditTags="@BarCallback(ViewActions.Edit, () => EditSelectionAsync(true))" OnHide="@BarCallback(ViewActions.Hide, HideSelectionAsync)" OnArchive="@BarCallback(ViewActions.Archive, ArchiveSelectionAsync)" OnRestore="RestoreSelectionAsync" ShowRestore="@SelectedActions.HasFlag(ViewActions.Restore)" OnTrash="TrashSelectionAsync" ShowTrash="@(_filter != "trash" && AnySelected(ViewActions.Trash))" /> }
@@ -117,10 +141,10 @@ else
         {
             <ViewOnThisDayStrip Years="@_onThisDay.Years" CurrentYear="@Today.Year" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpenYear="OpenDayAsync" />
         }
-        <div class="view-timeline-layout">
-            <ViewPhotoTimeline Items="@_page.Items" GroupByAdded="@(_filter == "recent")" NoteFor="@ItemNote" Selected="@(_selected.ToHashSet())" SelectMode="@_selectMode" SelectEntireDate="true" Density="@Workspace.Density" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpen="OpenItem" ActionsFor="ActionsFor" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnEditItem="EditItemCallback" OnTrashItem="TrashItemCallback" OnFavoriteItem="FavoriteItemAsync" OnDownloadItem="DownloadItemAsync" OnArchiveItem="ArchiveItemAsync" OnRestoreItem="RestoreItemAsync" OnHideItem="HideItemAsync" OnAddItemToGallery="AddItemToGalleryAsync" OnToggleSelection="ToggleSelection" OnToggleSelectionRequested="ToggleSelectionRequested" OnSelectDateGroup="SelectDateGroup" OnDragStarted="BeginDrag" OnDragEnded="EndDrag" />
+        <div class="view-timeline-layout immersive-grid @(_filter == "recent" ? "no-rail" : "")">
+            <ViewPhotoTimeline Immersive="true" Items="@_page.Items" GroupByAdded="@(_filter == "recent")" NoteFor="@ItemNote" Selected="@(_selected.ToHashSet())" SelectMode="@_selectMode" SelectEntireDate="true" Density="@EffectiveDensity" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpen="OpenItem" ActionsFor="ActionsFor" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnEditItem="EditItemCallback" OnTrashItem="TrashItemCallback" OnFavoriteItem="FavoriteItemAsync" OnDownloadItem="DownloadItemAsync" OnArchiveItem="ArchiveItemAsync" OnRestoreItem="RestoreItemAsync" OnHideItem="HideItemAsync" OnAddItemToGallery="AddItemToGalleryAsync" OnToggleSelection="ToggleSelection" OnToggleSelectionRequested="ToggleSelectionRequested" OnSelectDateGroup="SelectDateGroup" OnDragStarted="BeginDrag" OnDragEnded="EndDrag" />
             @if (_filter != "recent") {
-            <ViewTimelineScrubber Buckets="@(_timelineIndex?.Buckets ?? [])" ActiveYear="@_activeYear" ActiveMonth="@_activeMonth" OnJump="JumpToBucketAsync" />
+            <ViewTimelineScrubber Immersive="true" Buckets="@(_timelineIndex?.Buckets ?? [])" ActiveYear="@_activeYear" ActiveMonth="@_activeMonth" OnJump="JumpToBucketAsync" />
             }
         </div>
         <span class="view-timeline-observer-anchor" @ref="_timelineSentinel" aria-hidden="true"></span>
@@ -130,8 +154,8 @@ else
         }
     }
 }
-</ChildContent>
 </ViewContentPage>
+</ChildContent>
 </ViewSectionShell>
 @if (_activeItem is not null) { <ViewImmersiveViewer Item="@_activeItem" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition" ContentUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_activeItem.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_activeItem, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Content)" MotionUrl="@MotionUrl(_activeItem)" ThumbnailUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Thumbnail)" OnClose="CloseItem" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnHide="HideActiveAsync" OnRestore="RestoreActiveAsync" OnTrash="TrashActiveAsync" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnAddToGallery="AddActiveToGalleryAsync" OnCreateGallery="@CreateActiveGalleryCallback" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)" CanManage="@(ItemScope(_activeItem).Kind == ViewScopeKind.Mine)" Actions="@ActionsFor(_activeItem)" OnItemUpdated="Replace" /> }
 
@@ -176,9 +200,9 @@ else
     // Bumped after a restore, so the Trash header reads the Trash size again. Empty Trash refreshes it itself; a new visit to Trash reads it fresh.
     private int _trashVersion;
     protected override async Task OnInitializedAsync() { DropUploader.Changed += UploadChanged; DropUploader.Completed += UploadCompleted; Workspace.ScopeChanged += ScopeSwitchedAsync; DeviceContext.OnChanged += DeviceChanged; await InitializeAsync(); }
-    private void DeviceChanged() => _ = InvokeAsync(() => { if (!DeviceContext.IsTouch) { _selectMode = false; } StateHasChanged(); });
+    private void DeviceChanged() => _ = InvokeAsync(StateHasChanged);
     // A new profile starts with no chips and no filter: a chip or a kind filter left from the last profile could not be seen, so it could not be switched off.
-    private async Task InitializeAsync() { _initializing = true; _addedBy.Clear(); _tags.Clear(); _ranges.Clear(); _ratings.Clear(); _detailsUndo = null; _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
+    private async Task InitializeAsync() { _initializing = true; _deviceDensity = null; _densityLoaded = false; _addedBy.Clear(); _tags.Clear(); _ranges.Clear(); _ratings.Clear(); _detailsUndo = null; _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
     private async Task CreateFromSearchAsync()
     {
         var query = Query();
@@ -323,8 +347,54 @@ else
     private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _activeItem = null; _selectedItems.Clear(); _grants.Clear(); _addedBy.Clear(); _tags.Clear(); _ranges.Clear(); _ratings.Clear(); _detailsUndo = null; _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
     private string SearchPlaceholder => L[Workspace.ReadWordsInPhotos ? "ViewPage_SearchPlaceholderWithWords" : "ViewPage_SearchPlaceholder"].Value;
     private async Task ReadWordsChangedAsync(bool readWords) { if (!await Workspace.SetReadWordsInPhotosAsync(readWords)) Ribbon.Add(L["ViewPage_ReadWordsCouldNotBeSaved"].Value, AppSeverity.Error); }
-    private IReadOnlyList<AppSelectOption> DensityOptions => [new(nameof(ViewTimelineDensity.Compact), L["ViewPage_DensityCompact"].Value), new(nameof(ViewTimelineDensity.Comfortable), L["ViewPage_DensityComfortable"].Value), new(nameof(ViewTimelineDensity.Relaxed), L["ViewPage_DensityRelaxed"].Value)];
-    private async Task DensityChangedAsync(string? selected) { if (Enum.TryParse<ViewTimelineDensity>(selected, out var density) && !await Workspace.SetDensityAsync(density)) Ribbon.Add(L["ViewPage_TimelineDensityCouldNotBe"].Value, AppSeverity.Error); }
+    private bool _searchOpen, _railOpen, _filtersOpen, _savingSize;
+    private bool HasPhotoFilters => _filter != "all" || _folder is not null || (_includeMissing && !string.IsNullOrWhiteSpace(EffectiveSearch)) ||
+        _addedBy.Count + _tags.Count + _ranges.Count + _ratings.Count > 0;
+    private ViewTimelineDensity? _deviceDensity;
+    private ViewTimelineDensity EffectiveDensity => _deviceDensity ?? Workspace.Density;
+    private int TileSize => (int)EffectiveDensity;
+    private bool _densityLoaded;
+
+    private string SizeName(double value) => L[value switch
+    {
+        0 => "ViewPage_DensityCompact",
+        2 => "ViewPage_DensityRelaxed",
+        _ => "ViewPage_DensityComfortable"
+    }].Value;
+
+    [JSInvokable]
+    public Task PinchTimeline(int direction) => InvokeAsync(async () =>
+    {
+        await ResizeAsync(TileSize + Math.Sign(direction));
+        StateHasChanged();
+    });
+
+    private async Task ResizeAsync(double size)
+    {
+        if (_savingSize || size is < 0 or > 2 || size == TileSize) return;
+        _savingSize = true;
+        try
+        {
+            var profile = _profileId;
+            var density = (ViewTimelineDensity)(int)size;
+            if (!await Workspace.SetDensityAsync(density))
+            {
+                Ribbon.Add(L["ViewPage_TimelineDensityCouldNotBe"].Value, AppSeverity.Warning);
+                return;
+            }
+            if (profile != _profileId) return;
+            if (_timelineModule is not null)
+            {
+                if (profile.HasValue)
+                    await _timelineModule.InvokeVoidAsync("saveTileSize", profile, (int)size);
+                if (_page?.Items.Count > 0)
+                    await _timelineModule.InvokeVoidAsync("rememberPosition", _timelineSentinel);
+            }
+            _deviceDensity = density;
+            _restorePosition = _observeTimeline = true;
+        }
+        finally { _savingSize = false; }
+    }
     private async Task SearchChanged(object? value)
     {
         _search = value?.ToString() ?? "";
@@ -793,6 +863,16 @@ else
         }
         if (_loading || _page?.Items.Count is not > 0 || (!_observeTimeline && !_focusAnchoredPeriod)) return;
         _timelineModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-timeline.js");
+        if (!_densityLoaded && _profileId is { } profile)
+        {
+            _densityLoaded = true;
+            var saved = await _timelineModule.InvokeAsync<int?>("readTileSize", profile);
+            if (_profileId == profile && saved is >= 0 and <= 2)
+            {
+                _deviceDensity = (ViewTimelineDensity)saved.Value;
+                StateHasChanged();
+            }
+        }
         if (_restorePosition)
         {
             _restorePosition = false;

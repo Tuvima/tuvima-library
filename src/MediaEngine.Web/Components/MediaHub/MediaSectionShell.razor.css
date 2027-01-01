@@ -675,3 +675,35 @@
     }
 }
 }
+
+/* Photos keeps the toolbar outside the scroll pane at every width. */
+.media-section-shell--toolbar {
+    grid-template-rows: auto minmax(0,1fr);
+}
+.media-section-shell--toolbar > .media-section-shell__mobile-nav {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background: var(--tl-bg-shell);
+    border-bottom: 1px solid var(--tl-border-subtle);
+}
+@media (min-width:841px) {
+    .media-section-shell--toolbar > .media-section-shell__mobile-nav > details,
+    .media-section-shell--collapsed > .media-section-shell__rail { display:none; }
+    .media-section-shell--collapsed { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:840px) {
+    .media-section-shell--toolbar .media-section-shell__mobile-nav details > summary {
+        padding: 0 .5rem;
+        gap: .25rem;
+    }
+    .media-section-shell--toolbar .media-section-shell__mobile-nav details > summary > span { gap: .35rem; }
+}
+
+@media (max-width:840px) {
+    .media-section-shell--toolbar > .media-section-shell__mobile-nav { align-items:start; }
+    .media-section-shell--toolbar .media-section-shell__mobile-nav-panel {
+        position:absolute; inset:100% 0 auto; background:var(--tl-bg-shell);
+    }
+}

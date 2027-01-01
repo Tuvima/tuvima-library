@@ -2,6 +2,15 @@
 
 > **Status:** Locked · **Version:** 1 · **Last updated:** 2026-11-06 · **Related docs:** [Photos and documents editor](photos-documents-editor.md) · [Look pass v2](look-pass-v2.md) · mockup `engineering/design/mockups/view-section/view-section.html`
 
+## Immersive Photos timeline
+
+Owner decision, 2027-01-01. This updates the Photos layout in the normal state below. The View menu opens the navigation rail. Photos uses the available width, with search, filters, selection, upload and tile controls above the timeline. The filters button reveals the quick filters and advanced controls. Scope notices stay visible outside Mine. A day shows a place only if every displayed item for that day has the same nonempty place label.
+
+Medium is the initial size. Existing Compact, Comfortable and Relaxed settings map to Small, Medium and Large. Use the slider, plus and minus buttons or a two-finger pinch. The browser remembers the size for the active profile and falls back to the server preference. Resizing keeps the first visible photo in view.
+
+The date rail follows the visible day. Drag to preview a date and release to jump. Arrow keys move between stops. Loaded days and the month index support short and distant jumps. The month picker remains available above the rail. Recently added continues to use import dates without the capture-date scrubber. Gallery detail retains its own layout.
+
+
 > **Version note (2026-11-12):** [universal-editor-v6](archive/universal-editor-v6-match-and-aligned-rows.md) (section 9) replaces the "editing is desktop-only" rule wherever this spec states it or hides an edit action on phones: item editing works on desktop, tablet and phone (`EditorDeviceRule.CanEditItems`), the Engine's permission check still decides who may edit, and TVs do not edit. Settings and Vault tools stay desktop-only. The Locked body below is unchanged.
 > **Version note (2026-11-12, Shy):** Move to Trash is offered on phones as on a desktop; "phones also get no Trash" (D11, section 4 and WP1) no longer applies.
 

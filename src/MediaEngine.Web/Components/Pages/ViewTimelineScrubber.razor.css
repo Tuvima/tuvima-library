@@ -1,0 +1,55 @@
+.photo-scrubber {
+    position: sticky;
+    top: 0;
+    height: var(--timeline-rail-height, 65dvh);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--tl-bg-shell);
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-caption-size);
+    text-align: center;
+    z-index:var(--tl-z-sticky);
+}
+.photo-track {
+    position: relative;
+    cursor: ns-resize;
+    flex: 1;
+    margin: 20px 0;
+    user-select: none;
+    touch-action: none;
+    background: linear-gradient(var(--tl-border-default), var(--tl-border-default)) center / 1px 100% no-repeat;
+}
+.photo-track::before {
+    content: "";
+    position: absolute;
+    inset: 0 40%;
+    background: repeating-linear-gradient(var(--tl-text-muted) 0 1px,transparent 1px 16px);
+}
+.photo-track:focus-visible { outline: 2px solid var(--tl-focus-ring); }
+.photo-marker {
+    position: absolute;
+    right: 50%;
+    top: var(--position,0%);
+    transform: translate(50%,-50%);
+    padding: .35rem .45rem;
+    min-width: 2rem;
+    border-radius: var(--tl-radius-pill);
+    background: var(--tl-accent-primary);
+    color: var(--tl-text-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.photo-track.is-dragging .photo-marker { right: 100%; transform:translateY(-50%); }
+.photo-periods { position:relative; min-height:44px; }
+.photo-periods::after {
+    content: attr(data-period);
+    position:absolute;
+    inset: 0;
+    display:grid;
+    place-items:center;
+    white-space:pre-line;
+    pointer-events:none;
+    font-weight:600;
+}
+.photo-periods:focus-within { outline:2px solid var(--tl-focus-ring); }

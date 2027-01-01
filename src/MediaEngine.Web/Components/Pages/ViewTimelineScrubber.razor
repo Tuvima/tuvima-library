@@ -1,8 +1,25 @@
 @using System.Globalization
 @using MediaEngine.Contracts.LocalAssets
 @namespace MediaEngine.Web.Components.Pages
+@if (Immersive)
+{
+    <nav class="photo-scrubber" aria-label="@L["AppTimelineNavigator_JumpToDate"]">
+        <div class="photo-periods">
+            <AppTimelineNavigator PickerOnly="true" Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" ShowAllMonths="true" />
+        </div>
+        <div class="photo-track" role="slider" tabindex="0" aria-orientation="vertical"
+             aria-label="@L["AppTimelineNavigator_JumpToDate"]">
+            <span class="photo-marker"></span>
+        </div>
+    </nav>
+}
+else
+{
 <AppTimelineNavigator Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" ShowAllMonths="true" />
+}
 @code {
+    [Inject] private IStringLocalizer<SharedStrings> L { get; set; } = default!;
+    [Parameter] public bool Immersive { get; set; }
     [Parameter] public IReadOnlyList<ViewTimelineBucketDto> Buckets { get; set; } = [];
     [Parameter] public int? ActiveYear { get; set; }
     [Parameter] public int? ActiveMonth { get; set; }

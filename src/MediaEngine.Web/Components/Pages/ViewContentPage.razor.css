@@ -113,3 +113,8 @@
     .view-documents-page .view-content-page__identity p { display: none; }
     .view-documents-page .view-content-page__header { align-items: center; }
 }
+
+.view-content-page.photo-browser {
+    padding: 0;
+    gap: 0;
+}

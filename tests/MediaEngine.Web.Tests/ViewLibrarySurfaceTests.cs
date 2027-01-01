@@ -209,7 +209,8 @@ public sealed class ViewLibrarySurfaceTests
         Assert.Contains("aria-checked", timeline, StringComparison.Ordinal);
         Assert.Contains("view-date-group__select", timeline, StringComparison.Ordinal);
         Assert.Contains("DurationSeconds", timeline, StringComparison.Ordinal);
-        Assert.Contains("Density=\"@Workspace.Density\"", photos, StringComparison.Ordinal);
+        Assert.Contains("_deviceDensity ?? Workspace.Density", photos, StringComparison.Ordinal);
+        Assert.Contains("Density=\"@EffectiveDensity\"", photos, StringComparison.Ordinal);
         Assert.Contains("view-density--@Density", timeline, StringComparison.Ordinal);
         Assert.Contains("view-tile__select-control", timeline, StringComparison.Ordinal);
         Assert.Contains(".view-tile.is-selected", timelineStyles, StringComparison.Ordinal);

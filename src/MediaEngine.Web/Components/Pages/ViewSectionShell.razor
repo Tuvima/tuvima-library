@@ -15,6 +15,7 @@
 <MediaSectionShell @ref="_shell"
                    Title="@L["Nav_View"].Value"
                    NavigationGroups="@NavigationGroups"
+                   Toolbar="@Toolbar" CollapseRail="@CollapseRail"
                    NavigationHeader="@ScopeSwitch"
                    OnNavigationItemDrop="HandleNavigationDropAsync"
                    OnNavigationCreateDrop="HandleCreateDropAsync"
@@ -34,6 +35,8 @@
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
     [Parameter] public EventCallback<MediaSectionNavigationDropEvent> OnNavigationItemDrop { get; set; }
 
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter] public bool CollapseRail { get; set; }
     private Guid? _profileId;
     private MediaSectionShell? _shell;
 

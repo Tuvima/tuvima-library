@@ -8,7 +8,7 @@
 @inject DeviceContextService DeviceContext
 @inject IStringLocalizer<SharedStrings> L
 @inject ILogger<ViewPhotoTimeline> Logger
-<main @ref="_root" class="view-timeline view-density--@Density.ToString().ToLowerInvariant()" aria-label="@L["ViewPhotoTimeline_PhotosTimeline"].Value">
+<main @ref="_root" class="view-timeline view-density--@Density.ToString().ToLowerInvariant() @(Immersive ? "view-immersive" : null)" aria-label="@L["ViewPhotoTimeline_PhotosTimeline"].Value">
 @foreach (var month in Months)
 {
     <section class="view-month" data-year="@month.Key.Year" data-month="@month.Key.Month" aria-labelledby="@MonthId(month.Key)"><h2 id="@MonthId(month.Key)" tabindex="-1">@month.Key.ToString("MMMM yyyy", CultureInfo.CurrentCulture)</h2>
@@ -17,7 +17,13 @@
         var ids = day.Select(item => item.Id).ToList();
         var selectedCount = ids.Count(Selected.Contains);
         var groupState = selectedCount == 0 ? "false" : selectedCount == ids.Count ? "true" : "mixed";
-        <section class="view-date-group" aria-labelledby="@DayId(day.Key)"><div class="view-date-group__heading"><AppRowButton Bare Type="button" Class="@($"view-date-group__select is-{groupState}")" role="checkbox" aria-checked="@groupState" AriaLabel="@($"{(selectedCount == ids.Count ? "Clear" : "Select")} all {(SelectEntireDate ? "matching" : $"{ids.Count} loaded")} items from {day.Key:MMMM d}")" OnClick="@(_ => OnSelectDateGroup.InvokeAsync(ids))"><span aria-hidden="true"></span></AppRowButton><h3 id="@DayId(day.Key)">@day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</h3></div><div class="view-grid"><JustifiedGalleryLayout />
+        <section class="view-date-group" aria-labelledby="@DayId(day.Key)"><div class="view-date-group__heading"><AppRowButton Bare Type="button" Class="@($"view-date-group__select is-{groupState}")" role="checkbox" aria-checked="@groupState" AriaLabel="@($"{(selectedCount == ids.Count ? "Clear" : "Select")} all {(SelectEntireDate ? "matching" : $"{ids.Count} loaded")} items from {day.Key:MMMM d}")" OnClick="@(_ => OnSelectDateGroup.InvokeAsync(ids))"><span aria-hidden="true"></span></AppRowButton><h3 id="@DayId(day.Key)">@day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</h3>
+            @if (Immersive && CommonPlace(day) is { } place)
+            {
+                <span class="view-day-place"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.LocationOn" Size="AppIconSize.Control20" />@place</span>
+            }
+        </div>
+        <div class="view-grid"><JustifiedGalleryLayout />
         @foreach (var item in day)
         {
             <article @key="item.Id" data-timeline-id="@item.Id" class="@TileClass(item)" @attributes="@TileAttributes(item)" @ondragstart="@(_ => OnDragStarted.InvokeAsync(item.Id))" @ondragend="@(_ => OnDragEnded.InvokeAsync())">
@@ -108,6 +114,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<LocalAssetDto> Items { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlySet<Guid> Selected { get; set; } = new HashSet<Guid>();
     [Parameter] public ViewTimelineDensity Density { get; set; } = ViewTimelineDensity.Comfortable;
+    [Parameter] public bool Immersive { get; set; }
     [Parameter] public bool SelectEntireDate { get; set; }
     /// <summary>Group by the day the item was added (the Recently added pill) instead of the day it was taken.</summary>
     [Parameter] public bool GroupByAdded { get; set; }
@@ -147,6 +154,14 @@
     private DateTimeOffset Date(LocalAssetDto item) => GroupByAdded ? item.CreatedAt : item.CapturedAt ?? item.CreatedAt;
     private static DateTimeOffset StartOfMonth(DateTimeOffset d) => new(d.Year, d.Month, 1, 0, 0, 0, TimeSpan.Zero);
     private static DateTimeOffset StartOfDay(DateTimeOffset d) => new(d.Year, d.Month, d.Day, 0, 0, 0, TimeSpan.Zero);
+    private static string? CommonPlace(IEnumerable<LocalAssetDto> day)
+    {
+        // Only show a shared, authorized label. Never infer a place from coordinates.
+        var places = day.Select(item => item.LocationName?.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+        return places is [string name] && name.Length > 0 ? name : null;
+    }
+
     private static string MonthId(DateTimeOffset date) => $"view-{date:yyyy-MM}";
     private static string DayId(DateTimeOffset date) => $"view-{date:yyyy-MM-dd}";
     private static string Title(LocalAssetDto item) => string.IsNullOrWhiteSpace(item.Title) ? item.FileName : item.Title;
