@@ -46,7 +46,7 @@ public sealed class AiAdmissionRules : IAiAdmissionRules, IBackgroundQuietPeriod
     public event Action? InteractiveTrafficStarted;
 
     public bool IsQuiet => _onboarding.IsComplete &&
-        !_interactiveRequests.HasPressure(TimeSpan.FromSeconds(_settings.BackgroundQuietSeconds));
+        !_interactiveRequests.HasForegroundPressure(TimeSpan.FromSeconds(_settings.BackgroundQuietSeconds));
 
     public string? WhyNotNow(AiModelRole role)
     {

@@ -9,6 +9,7 @@ namespace MediaEngine.Application.Diagnostics;
 public sealed class InteractiveRequestTracker
 {
     private long _lastActivityTimestamp = Stopwatch.GetTimestamp();
+    private long _lastForegroundCompletion = Stopwatch.GetTimestamp();
     private int _activeRequests;
 
     public event Action? RequestStarted;
@@ -21,29 +22,39 @@ public sealed class InteractiveRequestTracker
     public bool HasPressure(TimeSpan quietPeriod) =>
         ActiveRequests > 0 || TimeSinceLastActivity < quietPeriod;
 
-    public IDisposable Begin()
+    // A dashboard left open polls even when nobody is interacting with it.
+    // Still yield to every in-flight request, including slow polls.
+    public bool HasForegroundPressure(TimeSpan quietPeriod) =>
+        ActiveRequests > 0 || Stopwatch.GetElapsedTime(Volatile.Read(ref _lastForegroundCompletion)) < quietPeriod;
+
+    public IDisposable Begin(bool statusPoll = false)
     {
         Volatile.Write(ref _lastActivityTimestamp, Stopwatch.GetTimestamp());
         Interlocked.Increment(ref _activeRequests);
         PerformanceMetrics.ActiveInteractiveRequests.Add(1);
         RequestStarted?.Invoke();
-        return new RequestLease(this, Stopwatch.GetTimestamp());
+        return new RequestLease(this, Stopwatch.GetTimestamp(), statusPoll);
     }
 
-    private void Complete(long startedAt)
+    private void Complete(long startedAt, bool statusPoll)
     {
-        Volatile.Write(ref _lastActivityTimestamp, Stopwatch.GetTimestamp());
+        var now = Stopwatch.GetTimestamp();
+        Volatile.Write(ref _lastActivityTimestamp, now);
+        if (!statusPoll)
+        {
+            Volatile.Write(ref _lastForegroundCompletion, now);
+        }
         Interlocked.Decrement(ref _activeRequests);
         PerformanceMetrics.ActiveInteractiveRequests.Add(-1);
         PerformanceMetrics.InteractiveRequestDurationMs.Record(
             Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
     }
 
-    private sealed class RequestLease(InteractiveRequestTracker owner, long startedAt) : IDisposable
+    private sealed class RequestLease(InteractiveRequestTracker owner, long startedAt, bool statusPoll) : IDisposable
     {
         private InteractiveRequestTracker? _owner = owner;
 
         public void Dispose() =>
-            Interlocked.Exchange(ref _owner, null)?.Complete(startedAt);
+            Interlocked.Exchange(ref _owner, null)?.Complete(startedAt, statusPoll);
     }
 }
