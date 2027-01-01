@@ -502,6 +502,62 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
         return ViewSmartGalleryRules.Normalize(json);
     }
 
+    public IReadOnlyList<Guid> GetContainingGalleryIds(Guid itemId, Guid ownerId, CancellationToken ct)
+    {
+        ValidateId(itemId, nameof(itemId));
+        ValidateId(ownerId, nameof(ownerId));
+        using var connection = database.CreateConnection();
+        var candidates = connection.Query<GalleryRow>(new CommandDefinition("""
+            SELECT vg.id AS Id, vg.personal_space_id AS PersonalSpaceId,
+                   vg.gallery_kind AS GalleryKind, vg.smart_rule_json AS SmartRuleJson
+              FROM local_items li
+              JOIN view_galleries vg ON vg.personal_space_id = li.personal_space_id
+             WHERE li.id = @itemId AND li.trashed_at IS NULL AND li.missing_since IS NULL
+               AND vg.owner_profile_id = @ownerId
+               AND (vg.gallery_kind = 'smart' OR EXISTS (
+                   SELECT 1 FROM view_gallery_items gi WHERE gi.gallery_id = vg.id AND gi.item_id = li.id))
+            """, new { itemId, ownerId }, cancellationToken: ct));
+        var result = new List<Guid>();
+        foreach (var gallery in candidates)
+        {
+            if (gallery.GalleryKind == "manual" || (gallery.SmartRuleJson is { } rule
+                && !ViewSmartGalleryRules.IsDocumentView(rule)
+                && MatchesItem(connection, itemId, gallery.PersonalSpaceId, rule, ct)))
+                result.Add(gallery.Id);
+        }
+        return result;
+    }
+
+    private static bool MatchesItem(System.Data.IDbConnection connection, Guid itemId, Guid spaceId, string rule, CancellationToken ct)
+    {
+        LocalAssetSmartRuleSql compiled;
+        try
+        {
+            compiled = LocalAssetSmartRuleSqlCompiler.Compile(
+                ViewSmartGalleryRules.Parse(rule));
+        }
+        catch (ArgumentException)
+        {
+            // Obsolete or corrupt rules fail closed and never grant asset access.
+            return false;
+        }
+
+        var parameters = new DynamicParameters();
+        parameters.Add("SharedItemId", GuidSql.ToBlob(itemId), System.Data.DbType.Binary);
+        parameters.Add("SharedSpaceId", GuidSql.ToBlob(spaceId), System.Data.DbType.Binary);
+        parameters.AddDynamicParams(compiled.Parameters);
+        return connection.ExecuteScalar<long>(new CommandDefinition($$"""
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM local_items li
+                      LEFT JOIN local_item_metadata lm ON lm.item_id = li.id
+                     WHERE li.id = @SharedItemId
+                       AND li.personal_space_id = @SharedSpaceId
+                       AND ({{compiled.Predicate}})
+                );
+                """, parameters, cancellationToken: ct)) != 0;
+    }
+
     public Task<bool> IsItemSharedWithProfileAsync(
         Guid itemId,
         Guid profileId,
@@ -535,32 +591,7 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
             """, new { profileId }, cancellationToken: ct));
         foreach (var gallery in smartGalleries)
         {
-            LocalAssetSmartRuleSql compiled;
-            try
-            {
-                compiled = LocalAssetSmartRuleSqlCompiler.Compile(
-                    ViewSmartGalleryRules.Parse(gallery.SmartRuleJson));
-            }
-            catch (ArgumentException)
-            {
-                // Obsolete or corrupt rules fail closed and never grant asset access.
-                continue;
-            }
-
-            var parameters = new DynamicParameters();
-            parameters.Add("SharedItemId", GuidSql.ToBlob(itemId), System.Data.DbType.Binary);
-            parameters.Add("SharedSpaceId", GuidSql.ToBlob(gallery.PersonalSpaceId), System.Data.DbType.Binary);
-            parameters.AddDynamicParams(compiled.Parameters);
-            if (connection.ExecuteScalar<long>(new CommandDefinition($$"""
-                    SELECT EXISTS (
-                        SELECT 1
-                          FROM local_items li
-                          LEFT JOIN local_item_metadata lm ON lm.item_id = li.id
-                         WHERE li.id = @SharedItemId
-                           AND li.personal_space_id = @SharedSpaceId
-                           AND ({{compiled.Predicate}})
-                    );
-                    """, parameters, cancellationToken: ct)) != 0)
+            if (MatchesItem(connection, itemId, gallery.PersonalSpaceId, gallery.SmartRuleJson, ct))
             {
                 return Task.FromResult(true);
             }

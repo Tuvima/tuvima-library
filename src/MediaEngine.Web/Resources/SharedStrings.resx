@@ -20181,4 +20181,8 @@
   <data name="Universe_NarrationModel" xml:space="preserve">
     <value>Waiting for speech model</value>
   </data>
+  <data name="Photo_Info" xml:space="preserve"><value>Photo info</value></data>
+  <data name="Photo_Play" xml:space="preserve"><value>Start slideshow</value></data>
+  <data name="Photo_Pause" xml:space="preserve"><value>Pause slideshow</value></data>
+  <data name="Photo_Add" xml:space="preserve"><value>Add to</value></data>
 </root>

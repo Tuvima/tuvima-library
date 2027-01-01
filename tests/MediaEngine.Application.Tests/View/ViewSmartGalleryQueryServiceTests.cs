@@ -56,6 +56,7 @@ public sealed class ViewSmartGalleryQueryServiceTests
         public Task<int> RemoveItemsAsync(Guid galleryId, IReadOnlyCollection<Guid> itemIds, bool includeDocuments = true, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ReplaceSharesAsync(Guid galleryId, IReadOnlyCollection<(Guid ProfileId, ViewGallerySharePermission Permission)> shares, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ViewGalleryShare>> GetSharesAsync(Guid galleryId, CancellationToken ct = default) => throw new NotSupportedException();
+        public IReadOnlyList<Guid> GetContainingGalleryIds(Guid itemId, Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IsItemSharedWithProfileAsync(Guid itemId, Guid profileId, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

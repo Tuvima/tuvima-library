@@ -820,6 +820,54 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         Assert.Contains("Trash", cut.FindAll(".view-selection-toolbar__action").Select(button => button.TextContent.Trim()));
     }
 
+    [Theory]
+    [InlineData("phone", true)]
+    [InlineData("desktop", false)]
+    public async Task PhotoViewerKeepsTheSelectionInTheStripAndInfoReadOnly(string device, bool touch)
+    {
+        await UseAsync(device, touch);
+        Services.AddSingleton<IUserPlaybackPreferencesAccessor, NoPlaybackPreferences>();
+        Services.AddSingleton(provider => new PlaybackSessionController(
+            null!, null!, preferences: provider.GetRequiredService<IUserPlaybackPreferencesAccessor>()));
+        var items = Enumerable.Range(0, 12).Select(i => Photo($"Photo-{i}")).ToArray();
+        items[5] = items[5] with
+        {
+            Description = "Lunch above the beach in Positano.", LocationName = "Positano, Italy",
+            Rating = 4, DeviceModel = "iPhone 15 Pro", Tags = ["Summer", "Food"]
+        };
+        LocalAssetDto? picked = null;
+        var viewer = Render<ViewImmersiveViewer>(parameters => parameters
+            .Add(v => v.Item, items[5])
+            .Add(v => v.CanManage, true)
+            .Add(v => v.CanEdit, true)
+            .Add(v => v.ContentUrl, "/preview")
+            .Add(v => v.OriginalUrl, "/original")
+            .Add(v => v.ThumbnailUrl, "/thumb")
+            .Add(v => v.ThumbnailFor, item => "/" + item.FileName)
+            .Add(v => v.Neighbors, items)
+            .Add(v => v.ActiveIndex, 5)
+            .Add(v => v.PositionLabel, "6 of 12")
+            .Add(v => v.HasNext, true)
+            .Add(v => v.HasPrevious, true)
+            .Add(v => v.OnCreateGallery, () => { })
+            .Add(v => v.OnPick, item => { picked = item; }));
+
+        var strip = viewer.FindAll(".photo-strip button");
+        Assert.Equal(9, strip.Count);
+        Assert.Equal("true", strip[4].GetAttribute("aria-current"));
+        strip[6].Click();
+        Assert.Equal(items[7], picked);
+        if (!viewer.FindAll(".media-viewer__info").Any()) viewer.Find(".photo-actions button[aria-pressed]").Click();
+        var info = viewer.Find(".media-viewer__info");
+        Assert.Contains("Lunch above the beach", info.TextContent);
+        Assert.Contains("★★★★☆", info.TextContent);
+        Assert.Contains("Summer", info.TextContent);
+        Assert.Empty(info.QuerySelectorAll("textarea,input"));
+        Assert.Contains("Edit", info.TextContent);
+        viewer.Find(".media-viewer__info header button[aria-label=Close]").Click();
+        Assert.Empty(viewer.FindAll(".media-viewer__info"));
+    }
+
     [Fact]
     public async Task Photos_TheViewerOffersNoMoveToTrashForAnItemInAReadOnlyFolderButKeepsRestore()
     {

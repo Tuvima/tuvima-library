@@ -53,6 +53,8 @@ public interface IViewGalleryRepository
     /// Returns whether an item is exposed to a profile by an exact Gallery
     /// share, including dynamic membership in a shared Smart Gallery.
     /// </summary>
+    /// <summary>Only the viewing owner's galleries containing this live item. Never expands item access.</summary>
+    IReadOnlyList<Guid> GetContainingGalleryIds(Guid itemId, Guid ownerId, CancellationToken ct);
     Task<bool> IsItemSharedWithProfileAsync(Guid itemId, Guid profileId, CancellationToken ct = default);
 
     /// <summary>

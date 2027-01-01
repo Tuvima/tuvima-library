@@ -2,11 +2,50 @@ let opener = null;
 const states = new WeakMap();
 const presentationObservers = new WeakMap();
 
-export function initialize(root, stage) {
+export function initialize(root, stage, viewer) {
   opener = document.activeElement;
   root.focus({ preventScroll: true });
   const state = { scale: 1, x: 0, y: 0, dragging: false, px: 0, py: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, swipe: null };
   states.set(stage, state);
+  const photo = () => root.hasAttribute?.('data-photo');
+  const send = action => {
+    if (photo() && states.has(stage)) viewer?.invokeMethodAsync('PhotoGesture', action, state.scale);
+  };
+  const strip = () => root.querySelector('.photo-strip [aria-current="true"]');
+  const center = () => {
+    const active = strip();
+    if (active) active.parentElement.scrollLeft = active.offsetLeft - (active.parentElement.clientWidth - active.offsetWidth) / 2;
+  };
+  // The strip is a moving window of already authorized items. Do not scroll the timeline behind it.
+  if (viewer) {
+    state.observer = new MutationObserver(() => {
+      if (!root.querySelector('.media-viewer__info')) root.removeAttribute('data-expanded');
+      if (!photo()) root.removeAttribute('data-clean');
+      center();
+    });
+    state.observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-current', 'data-photo'] });
+    center();
+    root.addEventListener('keydown', () => root.removeAttribute('data-clean'));
+    state.resize = new ResizeObserver(center);
+    state.resize.observe(root);
+    let sheetStart;
+    root.addEventListener('pointerdown', e => {
+      const header = e.target.closest('.media-viewer__info header');
+      sheetStart = null;
+      if (photo() && header && !e.target.closest('button,a')) {
+        header.setPointerCapture(e.pointerId);
+        sheetStart = e.clientY;
+      }
+    });
+    root.addEventListener('pointerup', e => {
+      if (sheetStart != null && sheetStart - e.clientY > 50) root.setAttribute('data-expanded', '');
+      if (sheetStart != null && e.clientY - sheetStart > 50) {
+        if (root.hasAttribute('data-expanded')) root.removeAttribute('data-expanded');
+        else send('dismiss');
+      }
+      sheetStart = null;
+    });
+  }
   const image = () => stage.querySelector('img');
   const render = () => { const target = image(); if (target) target.style.transform = `translate(${state.x}px,${state.y}px) scale(${state.scale})`; };
   stage.addEventListener('wheel', event => {
@@ -15,10 +54,13 @@ export function initialize(root, stage) {
     state.scale = Math.max(1, Math.min(4, state.scale + (event.deltaY < 0 ? .2 : -.2)));
     if (state.scale === 1) state.x = state.y = 0;
     render();
+    clearTimeout(state.wheel);
+    state.wheel = setTimeout(() => send('zoom'), 80);
   }, { passive: false });
   const distance = () => { const points = [...state.pointers.values()]; return points.length < 2 ? 0 : Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y); };
   stage.addEventListener('pointerdown', event => {
     if (!image()) return;
+    state.tap = photo() && !state.pointers.size ? { x: event.clientX, y: event.clientY } : null;
     state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     stage.setPointerCapture(event.pointerId);
     if (state.pointers.size === 2) { state.pinchDistance = distance(); state.pinchScale = state.scale; state.dragging = false; state.swipe = null; }
@@ -43,12 +85,35 @@ export function initialize(root, stage) {
     state.swipe = null;
     if (!swipe || swipe.id !== event.pointerId || state.scale > 1) return;
     const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
+    if (photo() && Math.abs(dy) >= 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && event.timeStamp - swipe.time < 700) {
+      root.removeAttribute('data-clean');
+      send(dy < 0 ? 'info' : 'dismiss');
+      return;
+    }
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5 || event.timeStamp - swipe.time > 700) return;
     root.querySelector(dx < 0 ? '.media-viewer__navigate--next' : '.media-viewer__navigate--previous')?.click();
   };
   const release = event => { state.pointers.delete(event.pointerId); state.dragging = false; if (state.pointers.size < 2) state.pinchDistance = 0; };
-  stage.addEventListener('pointerup', event => { finishSwipe(event); release(event); });
-  stage.addEventListener('pointercancel', event => { state.swipe = null; release(event); });
+  stage.addEventListener('pointerup', event => {
+    if (photo() && state.pinchDistance) send('zoom');
+    if (state.tap && photo() && Math.hypot(event.clientX - state.tap.x, event.clientY - state.tap.y) < 9) {
+      if (state.single) {
+        clearTimeout(state.single);
+        state.single = null;
+        setZoom(stage, state.scale > 1 ? 1 : 2);
+        send('zoom');
+      } else {
+        state.single = setTimeout(() => {
+          state.single = null;
+          if (photo()) root.toggleAttribute('data-clean');
+        }, 260);
+      }
+    }
+    state.tap = null;
+    finishSwipe(event);
+    release(event);
+  });
+  stage.addEventListener('pointercancel', event => { state.tap = null; state.swipe = null; release(event); });
 }
 export function setZoom(stage, scale) { const state = states.get(stage); if (!state) return; state.scale = scale; if (scale === 1) state.x = state.y = 0; const image = stage.querySelector('img'); if (image) image.style.transform = `translate(${state.x}px,${state.y}px) scale(${scale})`; }
 export function fit(stage) { setZoom(stage, 1); }
@@ -145,4 +210,11 @@ export function stopObservingVideoPresentation(video) {
 }
 export function isEditableFocus() { return !!document.activeElement?.closest?.('input, textarea, select, [contenteditable="true"]'); }
 export function restoreFocus() { opener?.focus?.({ preventScroll: true }); opener = null; }
-export function dispose(stage) { states.delete(stage); }
+export function dispose(stage) {
+  const state = states.get(stage);
+  clearTimeout(state?.single);
+  clearTimeout(state?.wheel);
+  state?.observer?.disconnect();
+  state?.resize?.disconnect();
+  states.delete(stage);
+}

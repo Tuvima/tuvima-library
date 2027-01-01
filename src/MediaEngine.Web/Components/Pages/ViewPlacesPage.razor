@@ -87,7 +87,9 @@ else
 
 @if (_active is not null)
 {
-    <ViewImmersiveViewer Item="@_active" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition"
+    <ViewImmersiveViewer Neighbors="@StoryItems" ActiveIndex="@ActiveIndex"
+                         ThumbnailFor="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnPick="@(item => _active = item)"
+                         Item="@_active" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition"
                          ContentUrl="@AssetUrl(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_active, ViewMediaResourceKind.Content)"
                          MotionUrl="@MotionUrl(_active)" ThumbnailUrl="@AssetUrl(_active, ViewMediaResourceKind.Thumbnail)"
                          OnClose="CloseViewer" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync"

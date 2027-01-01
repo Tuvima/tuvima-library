@@ -15,6 +15,7 @@ internal sealed class ViewItemReadService(
     IViewResourceAuthorizationService authorization,
     ILocalAssetRepository assets,
     IViewResourceStore resources,
+    IViewGalleryRepository galleries,
     ViewThumbnailService thumbnails)
 {
     /// <summary>The longest stretch of document text the viewer text panel is sent.</summary>
@@ -34,9 +35,14 @@ internal sealed class ViewItemReadService(
             return ViewOutcome.Missing();
         }
 
-        return decision.IsAllowed && assets.Find(id, ct) is { } item
-            ? ViewItemCapabilities.ForViewer(item, (await identity.ResolveAuthorityAsync(ct)).ActiveProfileId)
-            : ViewOutcome.Denied(decision.Outcome);
+        if (!decision.IsAllowed || assets.Find(id, ct) is not { } item)
+            return ViewOutcome.Denied(decision.Outcome);
+
+        var viewer = (await identity.ResolveAuthorityAsync(ct)).ActiveProfileId;
+        var visible = ViewItemCapabilities.ForViewer(item, viewer);
+        if (viewer is { } owner && item.OwnerProfileId == owner && item.MediaKind == "image")
+            visible = visible with { GalleryIds = galleries.GetContainingGalleryIds(id, owner, ct) };
+        return visible;
     }
 
     public async Task<ViewOutcome<ViewDocumentTextDto>> GetTextAsync(Guid id, string? scope, Guid? scopeProfileId, CancellationToken ct)
