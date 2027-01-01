@@ -22,7 +22,7 @@ namespace MediaEngine.Application.ReadServices;
 /// <summary>Read evidence from the profile's editions. Cache coordinates only, never text or a profile's verdict.</summary>
 public sealed partial class CharacterMediaReader(
     CharacterMediaRepository repository, ISubtitleIndexRepository subtitles, IMemoryCache cache,
-    ILogger<CharacterMediaReader> logger, ReadingSyncService? sync = null)
+    ILogger<CharacterMediaReader> logger, ReadingSyncService sync)
 {
     internal sealed record Evidence(Guid Person, string Work, bool Appears);
     private static readonly SemaphoreSlim Scan = new(1);
@@ -147,7 +147,7 @@ public sealed partial class CharacterMediaReader(
         }
 
         var distinct = results.GroupBy(r => (r.Person, r.Work)).Select(g => g.First() with { Appears = g.Any(r => r.Appears) }).ToList();
-        if (sync is null || total == 0 || (!sync.NarrationEnabled && covered == 0))
+        if (total == 0 || (!sync.NarrationEnabled && covered == 0))
         {
             return new(distinct, null);
         }

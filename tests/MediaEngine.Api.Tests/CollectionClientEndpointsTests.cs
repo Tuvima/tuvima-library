@@ -1258,6 +1258,10 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<ISubtitleIndexRepository, SubtitleIndexRepository>();
         builder.Services.AddScoped<CharacterMediaRepository>();
+        builder.Services.AddSingleton(new MediaEngine.AI.Configuration.AiSettings { AudioPackEnabled = false });
+        builder.Services.AddSingleton<MediaEngine.AI.Infrastructure.ModelInventory>();
+        builder.Services.AddSingleton<MediaEngine.Storage.Playback.ReadingSyncRepository>();
+        builder.Services.AddSingleton<ReadingSyncService>();
         builder.Services.AddScoped<CharacterMediaReader>();
         builder.Services.AddScoped<UniverseContentsReadService>();
         builder.Services.AddScoped<UniversePageReadService>();
