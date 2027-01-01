@@ -38,11 +38,11 @@ internal static class NotebookEquivalent
             using var alternate = await OpenAsync(target.AssetId, target.ContentHash);
             if (original is null || alternate is null ||
                 !await VerifiedAsync(original, source.OriginalHash, ct) || !await VerifiedAsync(alternate, target.ContentHash, ct) ||
-                !SamePassage(original, alternate, cfi))
+                Equivalent(original, alternate, cfi, ct) is not { } targetCfi)
             {
                 return null;
             }
-            return new(target.AssetId, target.ContentHash, new(Cfi: cfi));
+            return new(target.AssetId, target.ContentHash, new(Cfi: targetCfi));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException or ArgumentException
             or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
@@ -56,11 +56,14 @@ internal static class NotebookEquivalent
         file.Length <= AssetHasher.FullReadLimitBytes &&
         Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct)).Equals(hash, StringComparison.OrdinalIgnoreCase);
 
-    internal static bool SamePassage(Stream original, Stream alternate, string cfi)
+    internal static bool SamePassage(Stream original, Stream alternate, string cfi) =>
+        Equivalent(original, alternate, cfi, default) == cfi;
+
+    internal static string? Equivalent(Stream original, Stream alternate, string cfi, CancellationToken ct)
     {
         if (!cfi.StartsWith("epubcfi(/", StringComparison.Ordinal) || !cfi.EndsWith(')') || cfi.Length > 2048)
         {
-            return false;
+            return null;
         }
         var parts = cfi[..^1].Split(',');
         static int Offset(string part) => part.StartsWith("/1:", StringComparison.Ordinal) &&
@@ -77,12 +80,29 @@ internal static class NotebookEquivalent
         }
         else
         {
-            return false;
+            return null;
         }
 
-        return KoReaderEpubPoint.Map(original, point, false, out var a) is not null &&
-            KoReaderEpubPoint.Map(alternate, point, false, out var b) is not null &&
-            a is not null && b is not null && BoundedDepth(a) && BoundedDepth(b) && XNode.DeepEquals(a, b);
+        if (KoReaderEpubPoint.Map(original, point, false, out var chapter) == null ||
+            chapter == null || !BoundedDepth(chapter))
+        {
+            return null;
+        }
+        if (KoReaderEpubPoint.Map(alternate, point, false, out var same) != null &&
+            same != null && BoundedDepth(same) && XNode.DeepEquals(chapter, same))
+        {
+            return cfi;
+        }
+
+        // Ignore package identifiers and front matter only when the chapter is
+        // unambiguous in both files. Keep the original range endpoints intact.
+        if (KoReaderEpubPoint.UniqueChapter(original, chapter, ct) == null ||
+            KoReaderEpubPoint.UniqueChapter(alternate, chapter, ct) is not int spine)
+        {
+            return null;
+        }
+        string Move(string value) => FormattableString.Invariant($"epubcfi(/6/{spine}") + value[value.IndexOf('!')..];
+        return KoReaderEpubPoint.Map(alternate, Move(point), false) != null ? Move(cfi) : null;
     }
 
     private static bool BoundedDepth(XElement root)

@@ -27,7 +27,7 @@ else
         @if (Item.Original.Position?.Cfi is not null && _target != Item.AssetId.ToString())
         {
             <AppButton Label="@L["Notebook_Verify"].Value" OnClick="VerifyAsync" Disabled="@(_checking || Busy)" />
-            @if (_checked is bool verified && (!verified || _kind == "text" && _cfi == Item.Original.Position?.Cfi))
+            @if (_checked is bool verified && (!verified || _kind == "text" && _cfi == _verifiedCfi))
             {
                 <p role="status">@L[verified ? "Notebook_Verified" : "Notebook_Unverified"]</p>
             }
@@ -81,6 +81,7 @@ else
     private string? _label, _note, _tags, _collections, _color, _target, _kind, _page, _seconds, _end, _box, _cfi, _chapter;
     private bool _adjust, _clear, _invalid, _checking;
     private bool? _checked;
+    private string? _verifiedCfi;
     private DashboardSessionSnapshot? _owner;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private IReadOnlyList<AppSelectOption> Targets => Editions.Where(e => e.WorkId == Edition.WorkId)
@@ -125,6 +126,7 @@ else
     {
         _target = target;
         _checked = null;
+        _verifiedCfi = null;
         _cfi = _chapter = _seconds = _end = _page = _box = null;
     }
 
@@ -136,12 +138,13 @@ else
         {
             var match = await Identity.GetEquivalentAsync(Item, id);
             if (!Current || _target != id.ToString()) return;
-            _checked = match is not null && Editions.Any(e => e.AssetId == id && match.AssetId == id &&
-                match.ContentHash == e.ContentHash) && match.Position.Cfi == Item.Original.Position?.Cfi;
+            _verifiedCfi = match?.Position.Cfi;
+            _checked = match != null && !string.IsNullOrWhiteSpace(_verifiedCfi) && match.AssetId == id &&
+                Editions.Any(e => e.AssetId == id && e.WorkId == Edition.WorkId && match.ContentHash == e.ContentHash);
             if (_checked == true)
             {
                 _kind = "text";
-                _cfi = match!.Position.Cfi;
+                _cfi = _verifiedCfi;
             }
         }
         finally { _checking = false; }

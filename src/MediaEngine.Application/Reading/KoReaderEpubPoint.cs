@@ -42,25 +42,11 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
 
         stream.Position = 0;
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-        if (zip.Entries.Count > 10000)
+        if (ReadSpine(zip) is not { } package)
         {
             return null;
         }
-        var container = Load(zip, "META-INF/container.xml");
-        var opfPath = (string?)container.Descendants().Single(n => n.Name.LocalName == "rootfile").Attribute("full-path");
-        if (opfPath is null || opfPath.Contains("..", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var opf = Load(zip, opfPath);
-        var spine = opf.Elements().Single(n => n.Name.LocalName == "spine");
-        var items = spine.Elements().ToArray();
-        if (spine.ElementsBeforeSelf().Count() != 2 || items.Any(item =>
-            item.Name.LocalName != "itemref" || (string?)item.Attribute("linear") == "no"))
-        {
-            return null;
-        }
+        var (opfPath, items, entries) = package;
         var index = 1;
         if (match.Groups[1].Success)
         {
@@ -89,14 +75,6 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             return null;
         }
 
-        var manifest = opf.Elements().Single(n => n.Name.LocalName == "manifest");
-        var entries = manifest.Elements().ToDictionary(n => (string)n.Attribute("id")!, StringComparer.Ordinal);
-        // A skipped document would shift every following DocFragment index.
-        if (items.Any(item => !entries.TryGetValue((string?)item.Attribute("idref") ?? "", out var doc) ||
-            (string?)doc.Attribute("media-type") != "application/xhtml+xml"))
-        {
-            return null;
-        }
         var href = (string?)entries[id].Attribute("href");
         if (href is null || href.Contains("..", StringComparison.Ordinal) || href.IndexOfAny(['%', '#', ':', '?']) >= 0)
         {
@@ -174,7 +152,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         }
 
         // Whitespace folding and supplementary characters can change the unit of the offset.
-        if (node.Nodes().SingleOrDefault() is not XText text || offset > text.Value.Length ||
+        if (node.Nodes().Take(2).ToArray() is not [XText text] || offset > text.Value.Length ||
             text.Value != text.Value.Trim() || text.Value.Contains("  ", StringComparison.Ordinal) ||
             text.Value.Any(c => char.IsSurrogate(c) || char.IsControl(c) || c == '\u00ad'))
         {
@@ -183,6 +161,90 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         chapter = html;
         return new KoReaderEpubPoint(fromReader ? input : FormattableString.Invariant($"{xp}/text().{offset}"),
             fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
+    }
+
+    private static (string Path, XElement[] Items, Dictionary<string, XElement> Entries)? ReadSpine(ZipArchive zip)
+    {
+        if (zip.Entries.Count > 10000)
+        {
+            return null;
+        }
+        var container = Load(zip, "META-INF/container.xml");
+        var opfPath = (string?)container.Descendants().Single(n => n.Name.LocalName == "rootfile").Attribute("full-path");
+        if (opfPath is null || opfPath.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var opf = Load(zip, opfPath);
+        var spine = opf.Elements().Single(n => n.Name.LocalName == "spine");
+        var items = spine.Elements().ToArray();
+        if (spine.ElementsBeforeSelf().Count() != 2 || items.Any(item =>
+            item.Name.LocalName != "itemref" || (string?)item.Attribute("linear") == "no"))
+        {
+            return null;
+        }
+        var manifest = opf.Elements().Single(n => n.Name.LocalName == "manifest");
+        var entries = manifest.Elements().ToDictionary(n => (string)n.Attribute("id")!, StringComparer.Ordinal);
+        // A skipped document would shift every following DocFragment index.
+        if (items.Any(item => !entries.TryGetValue((string?)item.Attribute("idref") ?? "", out var doc) ||
+            (string?)doc.Attribute("media-type") != "application/xhtml+xml"))
+        {
+            return null;
+        }
+        return (opfPath, items, entries);
+    }
+
+    // Notebook can propose a new spine number only for an unchanged, unique
+    // chapter body. Device progress mapping continues to require the exact file.
+    internal static int? UniqueChapter(Stream stream, XElement chapter, CancellationToken ct)
+    {
+        stream.Position = 0;
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.GetEntry("META-INF/encryption.xml") != null || ReadSpine(zip) is not { } package ||
+            package.Items.Length > 256)
+        {
+            return null;
+        }
+
+        XNamespace ns = "http://www.w3.org/1999/xhtml";
+        var body = chapter.Elements(ns + "body").Single();
+        var root = package.Path[..(package.Path.LastIndexOf('/') + 1)];
+        var budget = 16L * 1024 * 1024;
+        int? found = null;
+        for (var i = 0; i < package.Items.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var doc = package.Entries[(string)package.Items[i].Attribute("idref")!];
+            if ((string?)doc.Attribute("href") is not { } href || href.Contains("..", StringComparison.Ordinal) ||
+                href.IndexOfAny(['%', '#', ':', '?']) >= 0 || zip.GetEntry(root + href) is not { } entry ||
+                (budget -= entry.Length) < 0)
+            {
+                return null;
+            }
+            var html = Load(zip, root + href);
+            if (html.Name != ns + "html" || html.Elements(ns + "body").SingleOrDefault() is not { } candidate)
+            {
+                return null;
+            }
+            using var reader = candidate.CreateReader();
+            while (reader.Read())
+            {
+                if (reader.Depth > 128)
+                {
+                    return null;
+                }
+            }
+            if (XNode.DeepEquals(body, candidate))
+            {
+                if (found.HasValue || ((string?)doc.Attribute("properties"))?.Split(' ').Contains("nav") == true)
+                {
+                    return null;
+                }
+                found = (i + 1) * 2;
+            }
+        }
+        return found;
     }
 
     private static XElement Load(ZipArchive zip, string path)
