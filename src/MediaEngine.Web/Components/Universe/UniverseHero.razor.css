@@ -171,6 +171,11 @@ header[data-compact]:not([data-books]) {
     grid-template-columns: minmax(0, 1fr);
     padding: 1.25rem;
 }
+header[data-compact]:not([data-books]) .universe-hero__actions {
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+}
 header[data-compact]:not([data-books]) h1 {
     font-size: var(--tl-type-heading-size);
 }
