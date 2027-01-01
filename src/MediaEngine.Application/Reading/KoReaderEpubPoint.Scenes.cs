@@ -39,15 +39,27 @@ internal sealed partial record KoReaderEpubPoint
                 yield break;
             }
             var next = end + 1;
-            while (start < end && !char.IsLetterOrDigit(text[start])) start++;
-            while (end > start && !char.IsLetterOrDigit(text[end - 1])) end--;
+            while (start < end && !char.IsLetterOrDigit(text[start]))
+            {
+                start++;
+            }
+            while (end > start && !char.IsLetterOrDigit(text[end - 1]))
+            {
+                end--;
+            }
             if (end > start)
             {
-                while (passage.Chunks[chunk].Offset + passage.Chunks[chunk].Length <= start) chunk++;
+                while (passage.Chunks[chunk].Offset + passage.Chunks[chunk].Length <= start)
+                {
+                    chunk++;
+                }
                 var language = passage.Chunks[chunk].Language;
                 while (chunk + 1 < passage.Chunks.Count && passage.Chunks[chunk + 1].Offset < end)
                 {
-                    if (passage.Chunks[++chunk].Language != language) language = "mixed";
+                    if (passage.Chunks[++chunk].Language != language)
+                    {
+                        language = "mixed";
+                    }
                 }
                 var clues = end - start > 4000 ? null :
                     AdaptationAlignmentService.DialogueBook.PassageConcepts(text[start..end], language);
@@ -62,8 +74,14 @@ internal sealed partial record KoReaderEpubPoint
     {
         var text = passage.Text;
         var suffix = end > start && text[end - 1] is '.' or '!' or '?' or '…';
-        while (start < end && !char.IsLetterOrDigit(text[start])) start++;
-        while (end > start && !char.IsLetterOrDigit(text[end - 1])) end--;
+        while (start < end && !char.IsLetterOrDigit(text[start]))
+        {
+            start++;
+        }
+        while (end > start && !char.IsLetterOrDigit(text[end - 1]))
+        {
+            end--;
+        }
         var units = Sentences(passage, ct).SkipWhile(s => s.End <= start).TakeWhile(s => s.Start < end).Take(5).ToArray();
         if (units.Length is 0 or > 4 || units[0].Start != start || units[^1].End != end ||
             units.Any(s => s.Language != units[0].Language || s.Clues.Length == 0))
@@ -100,24 +118,42 @@ internal sealed partial record KoReaderEpubPoint
                 var window = new Queue<Sentence>();
                 foreach (var sentence in Sentences(p, ct))
                 {
-                    if (--remaining < 0) return null;
-                    if (window.TryPeek(out var head) && head.Language != sentence.Language) window.Clear();
+                    if (--remaining < 0)
+                    {
+                        return null;
+                    }
+                    if (window.TryPeek(out var head) && head.Language != sentence.Language)
+                    {
+                        window.Clear();
+                    }
                     if (sentence.Clues.Length == 0)
                     {
                         window.Clear();
                         continue;
                     }
                     window.Enqueue(sentence);
-                    while (window.Count > 4 || window.Sum(s => s.Clues.Length) > clues.Length) window.Dequeue();
+                    while (window.Count > 4 || window.Sum(s => s.Clues.Length) > clues.Length)
+                    {
+                        window.Dequeue();
+                    }
                     if (window.Count == 0 || window.Peek().Start >= p.StartLimit ||
-                        window.Sum(s => s.Clues.Length) != clues.Length) continue;
+                        window.Sum(s => s.Clues.Length) != clues.Length)
+                    {
+                        continue;
+                    }
                     var candidate = window.SelectMany(s => s.Clues);
                     if (!candidate.Where(k => !Movable(k)).SequenceEqual(ordered) ||
-                        !candidate.Where(Movable).Order(StringComparer.Ordinal).SequenceEqual(settings)) continue;
+                        !candidate.Where(Movable).Order(StringComparer.Ordinal).SequenceEqual(settings))
+                    {
+                        continue;
+                    }
 
                     var left = window.Peek().Start;
                     var right = sentence.End;
-                    if (punctuation && right < p.Text.Length && p.Text[right] is '.' or '!' or '?' or '…') right++;
+                    if (punctuation && right < p.Text.Length && p.Text[right] is '.' or '!' or '?' or '…')
+                    {
+                        right++;
+                    }
                     if (found != null || right - left > 4000 || p.Range(left, right) is not { } locator)
                     {
                         return null;
