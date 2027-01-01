@@ -1,20 +1,14 @@
 @namespace MediaEngine.Web.Components.Shared
 @inject IStringLocalizer<SharedStrings> L
+@if (PickerOnly)
+{
+    @Picker
+}
+else
+{
 <nav class="view-timeline-scrubber" data-embedded="@(Embedded ? "true" : null)" aria-label="@L["AppTimelineNavigator_JumpToDate"].Value">
     <div class="view-timeline-scrubber__mobile-picker">
-        <AppNativeSelect Value="@MobileValue" OnChange="MobileJump" aria-label="@L["AppTimelineNavigator_JumpToPeriod"].Value">
-            @foreach (var period in Periods.Where(p => p.Count > 0))
-            {
-                <option value="@period.Key">@period.Label</option>
-                @if (period.Children is { } children)
-                {
-                    @foreach (var child in children.Where(child => child.Count > 0))
-                    {
-                        <option value="@($"{period.Key}/{child.Key}")">@child.Label · @period.Label</option>
-                    }
-                }
-            }
-        </AppNativeSelect>
+        @Picker
     </div>
     <span class="view-timeline-scrubber__rail" aria-hidden="true"></span>
     @foreach (var period in Periods)
@@ -38,7 +32,23 @@
         </div>
     }
 </nav>
+}
 @code {
+    [Parameter] public bool PickerOnly { get; set; }
+    private RenderFragment Picker => @<AppNativeSelect Value="@MobileValue" OnChange="MobileJump" aria-label="@L["AppTimelineNavigator_JumpToPeriod"].Value">
+            @foreach (var period in Periods.Where(p => p.Count > 0))
+            {
+                <option value="@period.Key">@period.Label</option>
+                @if (period.Children is { } children)
+                {
+                    @foreach (var child in children.Where(child => child.Count > 0))
+                    {
+                        <option value="@($"{period.Key}/{child.Key}")">@child.Label · @period.Label</option>
+                    }
+                }
+            }
+        </AppNativeSelect>;
+
     [Parameter] public IReadOnlyList<TimelinePeriod> Periods { get; set; } = [];
     /// <summary>Keep the navigator inside a scrollable editor instead of floating over the page.</summary>
     [Parameter] public bool Embedded { get; set; }

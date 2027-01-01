@@ -9,7 +9,7 @@
     color: var(--tl-text-secondary);
     font-size: var(--tl-type-caption-size);
     text-align: center;
-    z-index: 4;
+    z-index:var(--tl-z-sticky);
 }
 .photo-track {
     position: relative;
@@ -41,29 +41,6 @@
     white-space: nowrap;
 }
 .photo-track.is-dragging .photo-marker { right: 100%; transform:translateY(-50%); }
-.photo-periods ::deep .view-timeline-scrubber[data-embedded] {
-    display: block;
-    position: static;
-    padding: 0;
-    width: 100%;
-    max-width: none;
-    border: 0;
-    overflow: visible;
-}
-.photo-periods ::deep .view-timeline-scrubber__year,
-.photo-periods ::deep .view-timeline-scrubber__rail { display:none; }
-.photo-periods ::deep .view-timeline-scrubber__mobile-picker { display:block; }
-.photo-periods ::deep select {
-    font: inherit;
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 0;
-    text-align: center;
-    appearance: none;
-    opacity: 0;
-    cursor: pointer;
-}
 .photo-periods { position:relative; min-height:44px; }
 .photo-periods::after {
     content: attr(data-period);
@@ -76,12 +53,3 @@
     font-weight:600;
 }
 .photo-periods:focus-within { outline:2px solid var(--tl-focus-ring); }
-
-.photo-track ::deep .photo-ticks span {
-    position:absolute;
-    left:0;
-    width:100%;
-    padding:.25rem 0;
-    transform:translateY(-50%);
-    background:var(--tl-bg-shell);
-}

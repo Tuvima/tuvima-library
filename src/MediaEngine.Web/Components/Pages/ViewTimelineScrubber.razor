@@ -5,7 +5,7 @@
 {
     <nav class="photo-scrubber" aria-label="@L["AppTimelineNavigator_JumpToDate"]">
         <div class="photo-periods">
-            <AppTimelineNavigator Embedded="true" Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" ShowAllMonths="true" />
+            <AppTimelineNavigator PickerOnly="true" Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" ShowAllMonths="true" />
         </div>
         <div class="photo-track" role="slider" tabindex="0" aria-orientation="vertical"
              aria-label="@L["AppTimelineNavigator_JumpToDate"]">
