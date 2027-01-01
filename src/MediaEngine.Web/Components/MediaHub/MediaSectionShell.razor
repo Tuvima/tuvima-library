@@ -75,6 +75,7 @@
                 }
             </div>
         </details>
+        @Toolbar
     </nav>
     }
     <aside class="media-section-shell__rail" aria-label="@($"{Title} navigation")" @ref="_railRoot">
@@ -469,6 +470,8 @@
     [Parameter] public RenderFragment<PlaylistRailMenu>? PlaylistMenu { get; set; }
     /// <summary>Optional content shown at the top of the rail and as the first row of the phone menu (View uses it for the Viewing switch).</summary>
     [Parameter] public RenderFragment? NavigationHeader { get; set; }
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter] public bool CollapseRail { get; set; }
     [Parameter] public bool ShowMobileNavigation { get; set; } = true;
 
     /// <summary>
@@ -515,6 +518,8 @@
     private string ShellCssClass => string.Join(' ', new[]
     {
         "media-section-shell",
+        Toolbar is not null ? "media-section-shell--toolbar" : null,
+        CollapseRail ? "media-section-shell--collapsed" : null,
         HasNestedNavigation ? "media-section-shell--nested" : null,
         ShowMobileNavigation ? "media-section-shell--has-mobile-nav" : null,
         IsFlatTree ? "media-section-shell--flat" : null,

@@ -308,7 +308,7 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task PhotosPageOffersNoSelectToggleToAMouse()
+    public async Task PhotosPageSupportsMouseSelectionAndGalleryDrag()
     {
         await UseAsync("desktop", touch: false);
         RegisterPageServices(new PhotosHandler([Photo("one")]));
@@ -316,7 +316,7 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
         var cut = Render<ViewPage>();
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("article.view-tile")));
-        Assert.Empty(cut.FindAll(".view-select-toggle"));
+        Assert.Single(cut.FindAll(".view-select-toggle"));
         Assert.Single(cut.FindAll("article.view-tile[draggable='true']"));
     }
 
@@ -617,6 +617,37 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
     {
         cut.Find("[aria-label='Add selected items to a Gallery']").Click();
         return cut.FindAll("[role='menuitem']").Select(item => item.TextContent.Trim()).ToList();
+    }
+
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task ImmersiveTimelineStartsAtMediumWithSharedPlaceAndCollapsibleNavigation(string mode)
+    {
+        await UseAsync(mode, touch: mode == "phone");
+        var photos = Enumerable.Range(0, 32).Select(index => Photo($"Trip {index}") with
+        {
+            Width = new[] { 1800, 1050, 1600, 1150, 1550, 1050, 1600, 1900 }[index % 8],
+            Height = 1100,
+            CapturedAt = new DateTimeOffset(2026, 8, 16 - index / 8, 16 - index % 8, 0, 0, TimeSpan.Zero),
+            LocationName = new[] { "Positano, Italy", "Capri, Italy", "Amalfi, Italy", "Rome, Italy" }[index / 8]
+        }).ToArray();
+        photos[^1] = photos[^1] with { LocationName = null };
+        RegisterPageServices(new PhotosHandler(photos));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/view");
+        var cut = Render<ViewPage>();
+        cut.WaitForElement(".view-immersive .view-tile");
+        var slider = cut.Find(".photo-zoom input[type=range]");
+        Assert.Equal("1", slider.GetAttribute("value"));
+        Assert.Equal("Medium", slider.GetAttribute("aria-valuetext"));
+        Assert.Single(cut.FindAll(".view-immersive.view-density--comfortable"));
+        Assert.Single(cut.FindAll(".photo-track[role=slider]"));
+        Assert.Equal(3, cut.FindAll(".view-day-place").Count);
+        Assert.Single(cut.FindAll(".media-section-shell--collapsed"));
+        if (Environment.GetEnvironmentVariable("TUVIMA_PHOTO_FIXTURES") is { Length: > 0 } directory)
+            File.WriteAllText(Path.Combine(directory, mode + ".html"), cut.Markup);
+        cut.Find(".photo-title button").Click();
+        Assert.Empty(cut.FindAll(".media-section-shell--collapsed"));
     }
 
     private void RegisterPageServices(PhotosHandler handler)

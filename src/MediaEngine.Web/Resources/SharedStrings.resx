@@ -3030,7 +3030,7 @@
     <value>Scope</value>
   </data>
   <data name="ViewPage_Density" xml:space="preserve">
-    <value>Density</value>
+    <value>Tile size</value>
   </data>
   <data name="ViewPage_Hidden" xml:space="preserve">
     <value>Hidden</value>
@@ -3042,7 +3042,7 @@
     <value>Photos</value>
   </data>
   <data name="ViewPage_TimelineDensity" xml:space="preserve">
-    <value>Timeline density</value>
+    <value>Photo tile size</value>
   </data>
   <data name="ViewPage_LoadingPhotos" xml:space="preserve">
     <value>Loading Photos</value>
@@ -15096,13 +15096,13 @@
     <value>Play Live Photo motion</value>
   </data>
   <data name="ViewPage_DensityCompact" xml:space="preserve">
-    <value>Compact</value>
+    <value>Small</value>
   </data>
   <data name="ViewPage_DensityComfortable" xml:space="preserve">
-    <value>Comfortable</value>
+    <value>Medium</value>
   </data>
   <data name="ViewPage_DensityRelaxed" xml:space="preserve">
-    <value>Relaxed</value>
+    <value>Large</value>
   </data>
   <data name="ViewContributionsPage_AcceptedDestination" xml:space="preserve">
     <value>Accepted destination</value>

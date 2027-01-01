@@ -1,3 +1,4 @@
+import { observe as layoutGrid } from './justified-gallery.js';
 import { activeTimelineSection, scrollToTimelineSection } from './timeline-scroll.js';
 const observers = new WeakMap();
 
@@ -25,7 +26,7 @@ export function rememberPosition(anchor) {
   const top = root.getBoundingClientRect().top;
   for (const tile of anchor.parentElement.querySelectorAll('[data-timeline-id]')) {
     const rect = tile.getBoundingClientRect();
-    if (rect.bottom <= top) continue;
+    if (rect.bottom <= top + (tile.closest?.('.view-immersive') ? 46 : 0)) continue;
     positions.set(anchor, { id: tile.dataset.timelineId, offset: rect.top - top });
     return tile.dataset.timelineId;
   }
@@ -37,7 +38,15 @@ export function restorePosition(anchor) {
   if (!saved) return;
   const root = resolveTimelineScrollRoot(anchor);
   const tile = anchor.parentElement?.querySelector(`[data-timeline-id="${saved.id}"]`);
-  if (root && tile) root.scrollTop += tile.getBoundingClientRect().top - root.getBoundingClientRect().top - saved.offset;
+  if (!root || !tile) return;
+  // Blazor may call this before the child layouts' own after-render callbacks.
+  // Resolve the new row heights before measuring the anchor.
+  if (tile.closest?.('.view-immersive')) {
+    for (const observer of anchor.parentElement.querySelectorAll('[data-gallery-observer]')) layoutGrid(observer);
+  }
+  const rect = tile.getBoundingClientRect();
+  const offset = rect.height ? Math.max(saved.offset, Math.min(46, 70 - rect.height)) : saved.offset;
+  root.scrollTop += rect.top - root.getBoundingClientRect().top - offset;
 }
 
 export function observeTimeline(anchor, dotnet, canLoadMore = false, canLoadNewer = false) {
@@ -68,6 +77,7 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false, canLoadNewe
     seeking = true;
     dotnet.invokeMethodAsync('LoadNewerFromObserverAsync').finally(() => { seeking = false; });
   };
+  const controls = bindPhotoControls(timeline, dotnet);
   const wheel = event => { if (event.deltaY < 0 && root.scrollTop === 0 && timeline.contains(event.target)) seekNewer(); };
   timeline.addEventListener('wheel', wheel, {passive:true});
   let frame = 0;
@@ -87,7 +97,8 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false, canLoadNewe
     if (!sections.length) return;
 
     const rootRect = root.getBoundingClientRect();
-    const rail = root.querySelector('.view-timeline-scrubber');
+    controls.update(rootRect);
+    const rail = root.querySelector('.photo-scrubber') ?? root.querySelector('.view-timeline-scrubber');
     if (rail) {
       const availableHeight=timelineRailHeight(rootRect,rail.getBoundingClientRect().top,innerHeight);
       rail.style.setProperty('--timeline-rail-height', `${availableHeight}px`);
@@ -131,6 +142,7 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false, canLoadNewe
     root,
     scheduleUpdate,
     cancelFrame: () => {
+      controls.dispose();
       timeline.removeEventListener('wheel', wheel);
       if (frame) cancelAnimationFrame(frame);
     }
@@ -182,4 +194,146 @@ export async function downloadFiles(files) {
     anchor.remove();
     await new Promise(resolve => setTimeout(resolve, 300));
   }
+}
+
+// Use the server's complete month index for distant jumps, with day stops
+// inside a loaded month. Moving the thumb never fetches another window.
+export function photoStops(months, days) {
+  const result = new Map();
+  for (const month of months) result.set(month, { key: month });
+  for (const day of days) {
+    const key = day.id.slice(5);
+    result.set(key, { key, day });
+    if (key.endsWith('-01')) result.delete(key.slice(0, 7));
+  }
+  return [...result.values()].sort((a, b) => b.key.localeCompare(a.key));
+}
+
+function bindPhotoControls(timeline, dotnet) {
+  const listeners = new AbortController();
+  const signal = listeners.signal;
+  const rail = timeline.parentElement.querySelector('.photo-scrubber');
+  const track = rail?.querySelector('.photo-track');
+  const select = rail?.querySelector('select');
+  const marker = track?.querySelector('.photo-marker');
+  const days = [...timeline.querySelectorAll('.view-date-group h3')];
+  const pad = n => String(n).padStart(2, '0');
+  const months = [...(select?.options ?? [])].filter(o => o.value.includes('/')).map(o => {
+    const [year, month] = o.value.split('/');
+    return year + '-' + pad(month);
+  });
+  const stops = photoStops(months, days);
+  const labels = document.createElement('div');
+  labels.setAttribute('aria-hidden', 'true');
+  labels.className = 'photo-ticks';
+  track?.prepend(labels);
+  let labelHeight = -1;
+  function markDates() {
+    const height = track.clientHeight;
+    if (labelHeight === height) return;
+    labelHeight = height;
+    const stride = Math.max(1, Math.ceil((stops.length - 1) * 48 / Math.max(1, height)));
+    labels.replaceChildren();
+    for (let i = 0; i < stops.length; i += stride) {
+      const tick = document.createElement('span');
+      const [year, month, day] = stops[i].key.split('-').map(Number);
+      tick.textContent = day || new Date(year, month - 1).toLocaleString(undefined, { month:'short' });
+      tick.style.top = (100 * i / Math.max(1, stops.length - 1)) + '%';
+      labels.append(tick);
+    }
+  }
+  const dateFormat = new Intl.DateTimeFormat(undefined, { year:'numeric', month:'short' });
+  let active = -1, preview = null;
+  function show(index) {
+    const { key, day } = stops[index];
+    const [year, month, date] = key.split('-').map(Number);
+    const label = dateFormat.format(new Date(year, month - 1, 1));
+    const text = day ? day.textContent.trim() + ' ' + year : label;
+    marker.textContent = preview !== null ? text : (date || label.split(' ')[0]);
+    rail.querySelector('.photo-periods').dataset.period = label.replace(' ', '\n');
+    marker.style.setProperty('--position', (index * 100 / Math.max(1, stops.length - 1)) + '%');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', stops.length - 1);
+    track.setAttribute('aria-valuenow', index);
+    track.setAttribute('aria-valuetext', text);
+  }
+  function jump(index) {
+    const { key, day } = stops[index];
+    if (day) {
+      day.closest('.view-date-group').scrollIntoView({ block:'start' });
+    } else if (select) {
+      const [year, month] = key.split('-');
+      select.value = year + '/' + Number(month);
+      select.dispatchEvent(new Event('change', { bubbles:true }));
+    }
+  }
+  function move(event) {
+    const rect = track.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    preview = Math.round(fraction * (stops.length - 1));
+    show(preview);
+  }
+  if (track && stops.length) {
+    track.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      track.setPointerCapture(e.pointerId);
+      track.classList.add('is-dragging');
+      move(e);
+    }, { signal });
+    track.addEventListener('pointermove', e => {
+      if (track.hasPointerCapture(e.pointerId)) move(e);
+    }, { signal });
+    track.addEventListener('pointerup', e => {
+      if (track.hasPointerCapture(e.pointerId) && preview !== null) jump(preview);
+    }, { signal });
+    track.addEventListener('lostpointercapture', () => {
+      preview = null;
+      track.classList.remove('is-dragging');
+      if (active >= 0) show(active);
+    }, { signal });
+    track.addEventListener('keydown', e => {
+      const next = { ArrowUp:active-1, ArrowDown:active+1, Home:0, End:stops.length-1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      jump(Math.max(0, Math.min(stops.length - 1, next)));
+    }, { signal });
+  }
+  let distance = 0;
+  const span = ([a,b]) => Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+  timeline.addEventListener('touchstart', e => {
+    distance = e.touches.length === 2 ? span(e.touches) : 0;
+  }, { signal, passive:true });
+  timeline.addEventListener('touchmove', e => {
+    if (!distance || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const delta = span(e.touches) - distance;
+    if (Math.abs(delta) < 42) return;
+    distance = span(e.touches);
+    dotnet.invokeMethodAsync('PinchTimeline', Math.sign(delta)).catch(() => {});
+  }, { signal, passive:false });
+  return {
+    update(bounds) {
+      if (!track || !stops.length || preview !== null) return;
+      markDates();
+      const index = stops.findIndex(s => s.day?.closest('.view-date-group').getBoundingClientRect().bottom > bounds.top + 46);
+      const last = stops.findLastIndex(s => s.day);
+      const atEnd = timeline.getBoundingClientRect().bottom <= bounds.bottom + 1 &&
+        timeline.getBoundingClientRect().top < bounds.top - 1;
+      const next = atEnd && last >= 0 ? last : index < 0 ? stops.length - 1 : index;
+      if (next !== active) show(active = next);
+    },
+    dispose() { listeners.abort(); labels.remove(); }
+  };
+}
+
+export function readTileSize(profile) {
+  try {
+    const raw = localStorage.getItem('view.photo-size.' + profile);
+    return ['0','1','2'].includes(raw) ? Number(raw) : null;
+  } catch { return null; } // Restricted storage falls back to the profile setting.
+}
+
+export function saveTileSize(profile, size) {
+  try { localStorage.setItem('view.photo-size.' + profile, String(size)); }
+  catch { /* The server preference is already saved. */ }
 }
