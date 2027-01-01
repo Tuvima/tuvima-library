@@ -71,6 +71,26 @@ internal class ReadingJournal(root: File) {
         return next
     }
 
+    // A sync may finish while a page is open. Do not silently advance
+    // the revision that the next local page turn will be based on.
+    private val sessions = mutableMapOf<String, ReadingKey>()
+
+    @Synchronized fun opened(session: String, key: ReadingKey) { sessions[session] = key }
+    @Synchronized fun closed(session: String) { sessions.remove(session) }
+
+    @Synchronized
+    fun refresh(key: ReadingKey, expected: Long, resume: ReadingResume) {
+        if (sessions.containsValue(key)) return
+        val row = get(key) ?: return
+        if (row.pending != null || row.revision != expected || resume.revision < expected) return
+        if (resume.conflict) {
+            if (!row.review) update(key) { row.copy(review = true) }
+            return
+        }
+        if (resume.revision == expected || resume.locator == null) return
+        update(key) { row.copy(revision = resume.revision, locator = resume.locator, review = false) }
+    }
+
     fun seed(key: ReadingKey, resume: ReadingResume) = update(key) { old ->
         if (old?.pending != null || (old?.review == true && resume.revision <= old.revision)) old
         else ReadingState(key, resume.revision, resume.locator, review = resume.conflict, notes = old?.notes.orEmpty())

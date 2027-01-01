@@ -42,6 +42,11 @@ internal fun OfflineReaderScreen(
     var busy by remember(source) { mutableStateOf(false) }
     val session = remember(source) { UUID.randomUUID().toString() }
 
+    DisposableEffect(store, source, session) {
+        store.reading.opened(session, source)
+        onDispose { store.reading.closed(session) }
+    }
+
     LaunchedEffect(source) {
         if (!accessible()) { close(); return@LaunchedEffect }
         try {
@@ -51,7 +56,7 @@ internal fun OfflineReaderScreen(
                 ReadingPublication.open(File(path)) to checkNotNull(store.reading.get(source))
             }
             if (!accessible()) { close(); return@LaunchedEffect }
-            val position = book.pages.indexOfFirst { it.point == state.locator }
+            val position = readingPageIndex(book.pages, state.locator)
             if (position < 0 && state.locator != null) message = "This reader cannot place your saved position. Starting at the beginning."
             index = position.coerceAtLeast(0)
             local = state
@@ -142,6 +147,9 @@ internal fun OfflineReaderScreen(
             }
         }
         if (showNotes) {
+            var lookup by remember(source, index) { mutableStateOf("") }
+            var mentions by remember(source, index) { mutableStateOf<OfflineMentions?>(null) }
+            var searching by remember(source, index) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = { if (!busy) showNotes = false },
                 title = { Text("Offline Lens") },
@@ -150,6 +158,33 @@ internal fun OfflineReaderScreen(
                         record.subtitle?.let { Text(it) }
                         OutlinedTextField(value = draft, onValueChange = { if (it.length <= 4000) draft = it },
                             label = { Text("Private note here") }, maxLines = 5)
+                        if (page.text != null) {
+                            OutlinedTextField(value = lookup, onValueChange = {
+                                if (it.length <= 80) { lookup = it; mentions = null }
+                            }, enabled = !searching, singleLine = true, label = { Text("Name or phrase") })
+                            TextButton(enabled = !searching && lookup.trim().length >= 2, onClick = {
+                                val term = lookup
+                                val before = index
+                                searching = true
+                                scope.launch {
+                                    try {
+                                        val result = withContext(Dispatchers.Default) {
+                                            earlierMentions(book.pages, before, term)
+                                        }
+                                        if (accessible() && index == before) mentions = result
+                                    } finally {
+                                        searching = false
+                                    }
+                                }
+                            }) { Text("Find earlier mentions") }
+                            mentions?.let { hits ->
+                                Text("Earlier pages with a mention: " + hits.pages)
+                                for ((at, hit) in hits.examples.withIndex()) {
+                                    val whenSeen = if (at == 0) "First" else "Most recent"
+                                    Text("$whenSeen · Page " + (hit.page + 1) + " · " + hit.excerpt)
+                                }
+                            }
+                        }
                         Text("Notes on this phone through here", style = MaterialTheme.typography.titleSmall)
                         for ((at, note) in book.notesThrough(index, local?.notes.orEmpty())) {
                             Text("$label ${at + 1} · ${note.text}")

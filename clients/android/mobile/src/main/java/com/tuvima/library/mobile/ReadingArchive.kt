@@ -8,11 +8,60 @@ import java.net.URI
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 
-internal data class ReadingPage(val point: ReadingPoint, val text: String? = null, val image: String? = null)
+internal data class ReadingPage(
+    val point: ReadingPoint, val text: String? = null, val image: String? = null,
+    val blocks: List<String> = emptyList(),
+)
+
+// Only project a point onto its containing text block in this exact file.
+// A parent locator from a previous whole-chapter download opens its first page.
+internal fun readingPageIndex(pages: List<ReadingPage>, point: ReadingPoint?): Int {
+    val exact = pages.indexOfFirst { it.point == point }
+    if (exact >= 0) return exact
+    val cfi = point?.cfi ?: return -1
+    if (!cfi.startsWith("epubcfi(") || !cfi.endsWith(")") || ',' in cfi) return -1
+    val path = cfi.removePrefix("epubcfi(").dropLast(1).replace(Regex("\\[[^\\]]*]"), "")
+    if (!Regex("/6/[0-9]+!/4(?:/[0-9]+)+(?::[0-9]+)?").matches(path)) return -1
+    return pages.indexOfFirst { page ->
+        page.blocks.any { it == path || path.startsWith("$it/") || it.startsWith("$path/") }
+    }
+}
 
 internal fun notesThrough(pages: List<ReadingPage>, index: Int, notes: List<LocalNote>): List<Pair<Int, LocalNote>> {
     val seen = pages.take(index + 1).mapIndexed { i, page -> page.point to i }.toMap()
     return notes.mapNotNull { note -> seen[note.point]?.let { it to note } }.sortedByDescending { it.first }
+}
+
+internal data class OfflineMention(val page: Int, val excerpt: String)
+internal data class OfflineMentions(val pages: Int, val examples: List<OfflineMention>)
+
+// Search strictly earlier pages, with no network lookup and no change to progress.
+internal fun earlierMentions(pages: List<ReadingPage>, index: Int, query: String): OfflineMentions {
+    val term = query.trim()
+    if (term.length !in 2..80 || term.none { it.isLetterOrDigit() } || index !in pages.indices) {
+        return OfflineMentions(0, emptyList())
+    }
+    var first: OfflineMention? = null
+    var last: OfflineMention? = null
+    var count = 0
+    for (i in 0 until index) {
+        val text = pages[i].text ?: continue
+        var at = text.indexOf(term, ignoreCase = true)
+        while (at >= 0) {
+            val end = at + term.length
+            if (text.getOrNull(at - 1)?.isLetterOrDigit() != true && text.getOrNull(end)?.isLetterOrDigit() != true) {
+                val left = (at - 48).coerceAtLeast(0)
+                val right = (end + 64).coerceAtMost(text.length)
+                val hit = OfflineMention(i, text.substring(left, right).trim())
+                if (first == null) first = hit
+                last = hit
+                count++
+                break
+            }
+            at = text.indexOf(term, at + 1, ignoreCase = true)
+        }
+    }
+    return OfflineMentions(count, listOfNotNull(first, last).distinctBy { it.page })
 }
 
 /** Closed subset of archives. No extraction, external resources, script execution, CSS, or guessed page ordering. */
@@ -85,22 +134,37 @@ internal object ReadingArchive {
             val root = xml(uri.path.removePrefix("/"))
             val body = root.children()[1]
             require(body.localName == "body")
-            val blocks = body.children()
-            var first = -1
+            val paths = mutableListOf<String>()
             val buffer = StringBuilder()
             fun flush() {
                 if (buffer.isEmpty()) return
                 require(pages.size < 10000)
-                val cfi = "epubcfi(/6/" + (index + 1) * 2 + "!/4/" + (first + 1) * 2 + ")"
-                pages.add(ReadingPage(ReadingPoint(cfi = cfi), text = buffer.toString()))
+                val cfi = "epubcfi(" + paths.first() + ")"
+                pages.add(ReadingPage(ReadingPoint(cfi = cfi), text = buffer.toString(), blocks = paths.toList()))
+                paths.clear()
                 buffer.clear()
             }
-            for ((ordinal, block) in blocks.withIndex()) {
+            fun appendBlock(block: Element, path: String, depth: Int) {
+                require(depth < 64)
+                if (block.suppressed()) return
+                if (block.localName in setOf("section", "article", "main", "div", "blockquote")) {
+                    val children = block.children()
+                    val mixed = generateSequence(block.firstChild) { it.nextSibling }
+                        .any { it is org.w3c.dom.Text && it.data.isNotBlank() }
+                    if (!mixed && children.isNotEmpty()) {
+                        children.forEachIndexed { i, child -> appendBlock(child, "$path/" + (i + 1) * 2, depth + 1) }
+                        return
+                    }
+                }
                 val text = block.visibleText().replace(spaces, " ").trim()
-                if (text.isEmpty()) continue
+                if (text.isEmpty()) return
                 if (buffer.length + text.length > 1800) flush()
-                if (buffer.isEmpty()) first = ordinal else buffer.append("\n\n")
+                if (buffer.isNotEmpty()) buffer.append("\n\n")
+                paths.add(path)
                 buffer.append(text)
+            }
+            if (!body.suppressed()) body.children().forEachIndexed { i, child ->
+                appendBlock(child, "/6/" + (index + 1) * 2 + "!/4/" + (i + 1) * 2, 0)
             }
             flush()
         }
@@ -116,11 +180,13 @@ internal object ReadingArchive {
         }
     }
 
+    private fun Element.suppressed() = localName in setOf("script", "style", "svg", "iframe", "object", "template") ||
+        hasAttribute("hidden") || getAttribute("aria-hidden").equals("true", true)
+
     private fun Element.visibleText(): String = buildString {
         fun visit(node: org.w3c.dom.Node, depth: Int) {
             require(depth < 64)
-            if (node is Element && (node.localName in setOf("script", "style", "svg", "iframe", "object") ||
-                    node.hasAttribute("hidden"))) return
+            if (node is Element && node.suppressed()) return
             if (node is org.w3c.dom.Text) append(node.data)
             var child = node.firstChild
             while (child != null) {
