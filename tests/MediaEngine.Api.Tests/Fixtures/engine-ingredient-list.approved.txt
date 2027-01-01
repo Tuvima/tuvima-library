@@ -781,6 +781,7 @@ Singleton MediaEngine.Domain.Contracts.IAssetExportService -> MediaEngine.Applic
 Singleton MediaEngine.Domain.Contracts.IAuthorizationAuditWriter -> MediaEngine.Api.Security.AuthorizationAuditWriter
 Scoped    MediaEngine.Domain.Contracts.IAuthorizationEvaluator -> MediaEngine.Api.Security.AuthorizationEvaluator
 Singleton MediaEngine.Domain.Contracts.IAutoOrganizeService -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Domain.Contracts.IBackgroundQuietPeriod -> factory in MediaEngine.Api.DependencyInjection.TuvimaAiServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IBookFormatSiblingFinder -> MediaEngine.Storage.Services.BookFormatSiblingFinder
 Singleton MediaEngine.Domain.Contracts.IBridgeIdRepository -> MediaEngine.Storage.BridgeIdRepository
 Singleton MediaEngine.Domain.Contracts.ICanonicalValueArrayRepository -> MediaEngine.Storage.CanonicalValueArrayRepository

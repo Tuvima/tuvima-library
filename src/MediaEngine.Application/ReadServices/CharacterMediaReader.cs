@@ -40,6 +40,7 @@ public sealed partial class CharacterMediaReader(
 
         var signature = string.Join('|', people.Select(p => $"{p.Id:N}:{p.Label}"));
         var results = new List<Evidence>();
+        var speakers = new RecordingSpeakers();
         foreach (var file in repository.Files(profile, selected.Keys.ToArray(), ct))
         {
             ct.ThrowIfCancellationRequested();
@@ -74,7 +75,8 @@ public sealed partial class CharacterMediaReader(
                         {
                             if (hit.Mention <= through && people.Any(p => p.Id == hit.Person))
                             {
-                                results.Add(new(hit.Person, selected[file.SelectedAssetId], hit.Appearance <= through));
+                                results.Add(new(hit.Person, selected[file.SelectedAssetId],
+                                    speakers.Appears(file, hit, through)));
                             }
                         }
                     }
@@ -131,6 +133,27 @@ public sealed partial class CharacterMediaReader(
         }
 
         return results.GroupBy(r => (r.Person, r.Work)).Select(g => g.First() with { Appears = g.Any(r => r.Appears) }).ToList();
+    }
+
+    // Each part must have independently reached its own cue. Never infer progress
+    // from a later part or combine other recordings or copies of the same file.
+    internal sealed class RecordingSpeakers
+    {
+        private readonly Dictionary<(Guid Selected, string Recording, Guid Person), Guid> _first = [];
+
+        internal bool Appears(FileRow file, CharacterTextIndex.Hit hit, long through)
+        {
+            if (hit.Appearance <= through)
+            {
+                return true;
+            }
+            if (string.IsNullOrWhiteSpace(file.Recording) || hit.Speech is not long speech || speech > through)
+            {
+                return false;
+            }
+            var key = (file.SelectedAssetId, file.Recording, hit.Person);
+            return !_first.TryAdd(key, file.AssetId) && _first[key] != file.AssetId;
+        }
     }
 
     // A reader fraction is not a word offset. Only chapters before the saved CFI are complete.

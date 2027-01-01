@@ -22,7 +22,7 @@ public sealed partial class ReadingSyncProcessor
         var cast = store.NarrationCast(sample.Universe);
         var index = new CharacterTextIndex(cast);
         var path = Path.Combine(Path.GetTempPath(), $"tuvima-reading-{Guid.NewGuid():N}.wav");
-        var start = (sample.Duration / Math.Min(3, sample.Duration / 32)) * sample.Samples + 8;
+        var start = sample.StartSeconds;
         try
         {
             var decoded = await ffmpeg.RunBackgroundAsync(new string[]

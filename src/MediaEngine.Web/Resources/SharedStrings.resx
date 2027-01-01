@@ -19334,7 +19334,7 @@
   <data name="SyncAdmin_Predict" xml:space="preserve"><value>Prepare matches as you read or listen</value></data>
   <data name="SyncAdmin_PredictHelp" xml:space="preserve"><value>Use spare server capacity to check nearby passages before switching. Manual searches and scheduled alignment still work when this is off.</value></data>
   <data name="SyncAdmin_Speech" xml:space="preserve"><value>Check audiobook samples with local Whisper</value></data>
-  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Library matches passages to paired EPUBs and checks for character names during maintenance, even without an ebook. Only locations and character matches are saved on this server. Audio clips and transcripts are discarded.</value></data>
+  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Library matches passages to paired EPUBs and checks for character names while the server is idle, even without an ebook. The maintenance-only setting also applies to these checks. Only locations and character matches are saved on this server. Audio clips and transcripts are discarded.</value></data>
   <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional Whisper pack above to check new passages. Existing matches stay available.</value></data>
   <data name="SyncAdmin_Schedule" xml:space="preserve"><value>Only check speech during maintenance · {0}</value></data>
   <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Books take turns. Requested passages go first when resources allow. Maintenance fills remaining gaps in rounds, so the sample count can grow. Video conversion takes priority.</value></data>

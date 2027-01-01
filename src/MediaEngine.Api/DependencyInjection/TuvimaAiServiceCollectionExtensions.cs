@@ -82,6 +82,7 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton(gpuDetector);
         services.AddSingleton<ResourceMonitorService>();
         services.AddSingleton<InteractiveRequestTracker>();
+        services.AddSingleton<IBackgroundQuietPeriod>(sp => sp.GetRequiredService<AiAdmissionRules>());
         services.AddSingleton<HardwareBenchmarkService>();
         return services;
     }

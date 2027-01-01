@@ -14,6 +14,18 @@ public sealed class NarrationSample
     public long Duration { get; init; }
     public int Samples { get; init; }
     public required string Hits { get; init; }
+
+    // Preserve the original three checkpoints. Each subsequent round advances within
+    // those same thirds, without reusing any audio as independent dialogue evidence.
+    public long StartSeconds
+    {
+        get
+        {
+            var lanes = Math.Min(3, Duration / 32);
+            ArgumentOutOfRangeException.ThrowIfZero(lanes);
+            return 8 + Duration / lanes * (Samples % lanes) + Samples / lanes * 24;
+        }
+    }
 }
 
 public sealed partial class ReadingSyncRepository
@@ -38,12 +50,19 @@ public sealed partial class ReadingSyncRepository
             WHERE w.media_type='Audiobooks' AND w.wikidata_qid LIKE 'Q%' AND c.universe_qid LIKE 'Q%'
               AND a.is_orphaned=0 AND a.derived_from_asset_id IS NULL
               AND coalesce(n.retry_after,0)<=unixepoch()
-              AND coalesce(n.samples,0)<min(3,CAST(d.value AS INTEGER)/32)
+              AND CAST(d.value AS INTEGER)>=32
+              AND coalesce(n.samples,0)<CASE WHEN CAST(d.value AS INTEGER)<96
+                  THEN CAST(d.value AS INTEGER)/32
+                  ELSE 3*min(8,(CAST(d.value AS INTEGER)/3-8)/24) END
               AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id=a.library_id COLLATE NOCASE)
               AND NOT EXISTS (SELECT 1 FROM subtitle_index_tracks t WHERE t.asset_id=a.id AND t.state='Indexed')
               AND EXISTS (SELECT 1 FROM fictional_entities f WHERE f.fictional_universe_qid=c.universe_qid
                           AND f.entity_sub_type='Character' AND f.added_by_user=0)
-            ORDER BY coalesce(n.samples,0), a.id LIMIT 1
+            -- First cover every track, then revisit scenes with character evidence
+            -- for two extra rounds before expanding the rest of the recording.
+            ORDER BY CASE WHEN coalesce(n.samples,0)<3 THEN 0
+                          WHEN n.samples<9 AND n.hits<>'[]' THEN 1 ELSE 2 END,
+                     coalesce(n.samples,0), a.id LIMIT 1
             """, cancellationToken: ct));
     }
 

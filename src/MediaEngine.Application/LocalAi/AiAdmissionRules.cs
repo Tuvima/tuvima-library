@@ -1,6 +1,7 @@
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.Application.Diagnostics;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
 
@@ -21,7 +22,7 @@ public interface IAiAdmissionRules
 }
 
 /// <summary>The real rules, read from first-run state, recent app traffic and the resource monitor.</summary>
-public sealed class AiAdmissionRules : IAiAdmissionRules, IDisposable
+public sealed class AiAdmissionRules : IAiAdmissionRules, IBackgroundQuietPeriod, IDisposable
 {
     private readonly AiSettings _settings;
     private readonly OnboardingActivationGate _onboarding;
@@ -43,6 +44,9 @@ public sealed class AiAdmissionRules : IAiAdmissionRules, IDisposable
     }
 
     public event Action? InteractiveTrafficStarted;
+
+    public bool IsQuiet => _onboarding.IsComplete &&
+        !_interactiveRequests.HasPressure(TimeSpan.FromSeconds(_settings.BackgroundQuietSeconds));
 
     public string? WhyNotNow(AiModelRole role)
     {
