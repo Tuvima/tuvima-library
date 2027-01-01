@@ -4,7 +4,7 @@ This standalone .NET 10 tool runs one synthetic household at `http://127.0.0.1:5
 
 ## Run a paired review
 
-1. Generate a fresh 32-byte random secret once per test run and supply it privately to both processes as Base64. Library reads `WORLDS_FIXTURE_KEY`. The Social API reads `Worlds__FixtureKey` and `Worlds__FixturePersona` (the synthetic global persona `11111111-1111-4111-8111-111111111111`). Never print the key or put it in browser code, arguments, URLs or tracked files.
+1. Generate a fresh 32-byte random secret once per test run and supply it privately to both review hosts as Base64 in `WORLDS_FIXTURE_KEY`. The Social review host configures its API for the synthetic global persona `11111111-1111-4111-8111-111111111111`. Never print the key or put it in browser code, arguments, URLs or tracked files.
 2. Start Social's fictional sample API and authenticated review page at `http://127.0.0.1:5198/worlds.html` following the Social review instructions. The reporting sandbox and Watch Together cannot authorize transfers.
 3. In the Library checkout, set `ASPNETCORE_ENVIRONMENT` to `Development` for this process only. Run `dotnet run --project tools/WorldsFixture --no-launch-profile`. Other environments and missing keys fail closed. The host ignores external URL configuration.
 4. Select Adult. Try the book, finish the sample reading and choose **Add to Worlds**. Change the date or cancel. Continue, check the global persona, title, year, format and private visibility in Worlds, then save. Repeat with each film cut. If the window closes or a response is lost, check the private diary before beginning again. Keep the original window open during review.

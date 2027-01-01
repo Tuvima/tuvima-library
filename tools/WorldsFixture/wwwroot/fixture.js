@@ -45,8 +45,11 @@ function browse(items, fromWorlds = false) {
         card.className = item.medium;
         card.append(area, 'The Quiet Compass of Vey', label);
         card.onclick = async () => {
+            if (profile.disabled) return;
+            const session = state.session;
             try {
                 const [match] = await post('open', { medium: item.medium, reference: item.reference });
+                if (profile.disabled || state.session !== session) return;
                 if (!match) throw new Error();
                 message();
                 current = match;
@@ -59,7 +62,9 @@ function browse(items, fromWorlds = false) {
                 play.textContent = match.medium === 'book' ? 'Read' : 'Play';
                 add.hidden = state.profile !== 'Adult';
                 $('#privacy').textContent = add.hidden ? 'This profile stays local.' : 'Disconnected · Your activity stays local.';
-            } catch { unavailable(); }
+            } catch {
+                if (!profile.disabled && state.session === session) unavailable();
+            }
         };
         collection.append(card);
     }
@@ -108,6 +113,8 @@ profile.onchange = async () => {
     profile.disabled = true;
     inbound = null;
     stop();
+    collection.replaceChildren();
+    $('article').hidden = true;
     try { load(await post('switch', { profile: profile.value })); }
     catch { unavailable(); }
 };
@@ -158,12 +165,16 @@ window.addEventListener('message', async ({ origin, source, data }) => {
     if (source === inbound && data.type === 'worlds.open') {
         inbound = null;
         window.opener = null;
+        const session = state.session;
         try {
             const { medium, reference } = data;
             if (!['book', 'film'].includes(medium) || typeof reference !== 'string' || reference.length > 80)
                 throw new Error();
-            browse(await post('open', { medium, reference }), true);
-        } catch { browse([], true); }
+            const items = await post('open', { medium, reference });
+            if (!profile.disabled && state.session === session) browse(items, true);
+        } catch {
+            if (!profile.disabled && state.session === session) browse([], true);
+        }
         return;
     }
     const job = pending;

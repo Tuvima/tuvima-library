@@ -42,11 +42,45 @@ async function check(browser, width, height) {
   console.log(width + ' × ' + height + ' passed');
 }
 
+// Hold an authorized adult lookup until a different viewer has taken over.
+async function switchDuringLookup(browser) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto('http://127.0.0.1:5197/');
+  const ready = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route('**/action', async route => {
+    if (route.request().postDataJSON().action !== 'open') return route.continue();
+    const response = await route.fetch();
+    ready.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.locator('#collection button').first().click();
+    await ready.promise;
+    await page.selectOption('#profile', 'Child');
+    await page.getByText('Ebook · French · 354 pages').waitFor();
+    const delivered = page.waitForResponse(response => response.request().postDataJSON()?.action === 'open');
+    release.resolve();
+    await (await delivered).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.locator('article').isVisible(), false);
+    assert.equal(await page.locator('#collection button').count(), 1);
+  } finally {
+    release.resolve();
+    await page.selectOption('#profile', 'Adult');
+    await page.getByText('Hardback · English · 320 pages').first().waitFor();
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge',
     args: ['--disable-gpu', '--renderer-process-limit=2'] });
   try {
     await check(browser, 1920, 1080);
     await check(browser, 390, 844);
+    await switchDuringLookup(browser);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
