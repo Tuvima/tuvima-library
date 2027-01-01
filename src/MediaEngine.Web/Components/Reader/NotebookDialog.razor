@@ -184,6 +184,10 @@
             return L["ProgressChoices_Seconds", start].Value +
                 (p.EndSeconds is double end ? " – " + L["ProgressChoices_Seconds", end].Value : "");
         }
+        if (ReaderLocation.ChapterRange(p?.Cfi) is { } range)
+        {
+            return L["ProgressChoices_Chapter", range.First].Value + " – " + L["ProgressChoices_Chapter", range.Last].Value;
+        }
         if (p?.Chapter is int chapter)
         {
             return L["ProgressChoices_Chapter", chapter + 1].Value +
@@ -249,7 +253,7 @@
     {
         if (!Current || !CanJump(placement)) return;
         if (placement.Position.Page is int page) await GoPage.InvokeAsync(page);
-        else if (placement.Position.Cfi is string cfi) await GoCfi.InvokeAsync(cfi);
+        else if (placement.Position.Cfi is string cfi) await GoCfi.InvokeAsync(ReaderLocation.ChapterRange(cfi)?.Start ?? cfi);
         else if (placement.Position.Seconds is double seconds) await Seek.InvokeAsync(seconds);
         await Close.InvokeAsync();
     }

@@ -7,19 +7,18 @@ namespace MediaEngine.Application.Reading;
 
 internal sealed partial record KoReaderEpubPoint
 {
-    private sealed record Chunk(string Path, int Offset, int Length);
-    private sealed record Passage(string Text, List<Chunk> Chunks, string Id)
+    private sealed record Chunk(string Path, int Offset, int Length, string Id);
+    private sealed record Passage(string Text, List<Chunk> Chunks, int StartLimit)
     {
         internal int? Offset(Match point)
         {
-            if (point.Groups[2].Success && point.Groups[2].Value != Id ||
-                !int.TryParse(point.Groups[4].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var offset))
+            if (!int.TryParse(point.Groups[4].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var offset))
             {
                 return null;
             }
             var path = $"/6/{point.Groups[1].Value}!/4{point.Groups[3].Value}/{point.Groups["chunk"].Value}";
             var chunk = Chunks.Find(c => c.Path == path);
-            if (chunk == null || offset > chunk.Length)
+            if (chunk == null || offset > chunk.Length || point.Groups[2].Success && point.Groups[2].Value != chunk.Id)
             {
                 return null;
             }
@@ -49,34 +48,89 @@ internal sealed partial record KoReaderEpubPoint
         }
     }
 
-    private static IEnumerable<Passage> Passages(Stream stream, CancellationToken ct, string? onlyStep = null)
+    // A range can start in one spine item and finish in a later item. Own
+    // each start exactly once, looking ahead only far enough for a saved
+    // highlight plus its nearby context. Never bridge an unreadable section.
+    private static IEnumerable<Passage> Passages(Stream stream, CancellationToken ct)
+    {
+        var pending = new Queue<Passage>();
+        var length = 0;
+        foreach (var next in ChapterRuns(stream, ct).Append(null))
+        {
+            if (next != null)
+            {
+                pending.Enqueue(next);
+                length += next.Text.Length;
+            }
+            while (pending.TryPeek(out var first) && (next == null || length - first.Text.Length >= 8192))
+            {
+                pending.Dequeue();
+                length -= first.Text.Length;
+                if (pending.Count == 0)
+                {
+                    yield return first;
+                    continue;
+                }
+
+                var text = new StringBuilder(first.Text);
+                var chunks = new List<Chunk>(first.Chunks);
+                foreach (var following in pending)
+                {
+                    var take = Math.Min(following.Text.Length, first.Text.Length + 8192 - text.Length - 1);
+                    if (take <= 0)
+                    {
+                        break;
+                    }
+                    if (take < following.Text.Length && char.IsLowSurrogate(following.Text[take]))
+                    {
+                        take--;
+                    }
+                    text.Append('\n');
+                    foreach (var chunk in following.Chunks)
+                    {
+                        if (chunk.Offset >= take)
+                        {
+                            break;
+                        }
+                        chunks.Add(chunk with { Offset = text.Length + chunk.Offset, Length = Math.Min(chunk.Length, take - chunk.Offset) });
+                    }
+                    text.Append(following.Text, 0, take);
+                    if (take < following.Text.Length)
+                    {
+                        break;
+                    }
+                }
+                yield return new(text.ToString(), chunks, first.Text.Length);
+            }
+        }
+    }
+
+    private static IEnumerable<Passage?> ChapterRuns(Stream stream, CancellationToken ct)
     {
         XNamespace ns = "http://www.w3.org/1999/xhtml";
         var visited = 0;
         foreach (var (step, id, body, navigation) in Chapters(stream, ct))
         {
-            if (onlyStep != null && step.ToString(CultureInfo.InvariantCulture) != onlyStep)
+            if (navigation || body.Descendants(ns + "script").Any() || Excluded(body) || !body.HasElements)
             {
-                continue;
-            }
-            if (navigation || body.Descendants(ns + "script").Any() || Excluded(body))
-            {
+                yield return null;
                 continue;
             }
             // Build a continuous reading order, retaining each node's own UTF-16
             // offsets. A null row is a hard boundary, never invisible filler.
             var run = new StringBuilder();
             var paths = new List<Chunk>();
-            foreach (var row in Walk(body, FormattableString.Invariant($"/6/{step}!/4"), 0).Append(null))
+            foreach (var row in Walk(body, FormattableString.Invariant($"/6/{step}!/4"), 0))
             {
                 if (row == null)
                 {
                     if (paths.Count > 0)
                     {
-                        yield return new(run.ToString(), paths, id);
+                        yield return new(run.ToString(), paths, run.Length);
                         paths = [];
                         run.Clear();
                     }
+                    yield return null;
                     continue;
                 }
                 if (run.Length > 0)
@@ -90,6 +144,15 @@ internal sealed partial record KoReaderEpubPoint
                 run.Append(row.Text);
             }
 
+            if (paths.Count > 0)
+            {
+                yield return new(run.ToString(), paths, run.Length);
+            }
+            else
+            {
+                yield return null;
+            }
+
             IEnumerable<Passage?> Walk(XElement parent, string path, int depth)
             {
                 ct.ThrowIfCancellationRequested();
@@ -97,13 +160,13 @@ internal sealed partial record KoReaderEpubPoint
                 {
                     throw new InvalidDataException();
                 }
-                if (parent.Name.LocalName == "p")
+                if (parent.Name.LocalName is "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6")
                 {
                     var text = new StringBuilder();
                     var chunks = new List<Chunk>();
                     if (Append(parent, path, depth) && text.Length > 0)
                     {
-                        yield return new(text.ToString(), chunks, id);
+                        yield return new(text.ToString(), chunks, text.Length);
                     }
                     else
                     {
@@ -132,7 +195,7 @@ internal sealed partial record KoReaderEpubPoint
                             }
                             else if (part is XText value && !previousText && value.Value.Length <= 8192 - text.Length)
                             {
-                                chunks.Add(new(FormattableString.Invariant($"{prefix}/{n}"), text.Length, value.Value.Length));
+                                chunks.Add(new(FormattableString.Invariant($"{prefix}/{n}"), text.Length, value.Value.Length, id));
                                 text.Append(value.Value);
                                 previousText = true;
                             }
@@ -158,7 +221,8 @@ internal sealed partial record KoReaderEpubPoint
                         continue;
                     }
                     index += 2;
-                    if (!Excluded(child) && child.Name.LocalName is "section" or "div" or "article" or "blockquote" or "p")
+                    if (!Excluded(child) && child.Name.LocalName is "section" or "div" or "article" or "blockquote" or
+                        "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6")
                     {
                         foreach (var row in Walk(child, FormattableString.Invariant($"{path}/{index}"), depth + 1))
                         {
@@ -198,13 +262,13 @@ internal sealed partial record KoReaderEpubPoint
         }
         var a = BookPoint.Match(path + from + ")");
         var b = BookPoint.Match(path + to + ")");
-        if (!a.Success || !b.Success || !path.Contains('!'))
+        if (!a.Success || !b.Success || (!path.Contains('!') && path != "epubcfi(/6"))
         {
             return null;
         }
-        foreach (var p in Passages(original, ct, a.Groups[1].Value))
+        foreach (var p in Passages(original, ct))
         {
-            if (p.Offset(a) is not int start || p.Offset(b) is not int end || end <= start || end - start > 4000)
+            if (p.Offset(a) is not int start || start >= p.StartLimit || p.Offset(b) is not int end || end <= start || end - start > 4000)
             {
                 continue;
             }
@@ -282,7 +346,7 @@ internal sealed partial record KoReaderEpubPoint
         {
             var tokens = Tokens(p.Text);
             var words = tokens.Select(Key).ToArray();
-            for (var i = 0; i < words.Length; i++)
+            for (var i = 0; i < words.Length && tokens[i].Index < p.StartLimit; i++)
             {
                 if (i % 256 == 0)
                 {
@@ -411,7 +475,49 @@ internal sealed partial record KoReaderEpubPoint
                 diagonal = previous;
             }
         }
-        return details.Count >= 3 && row[^1] * 2 >= Math.Max(a.Length, b.Length);
+        var length = Math.Max(a.Length, b.Length);
+        if (details.Count >= 3 && row[^1] * 2 >= length)
+        {
+            return true;
+        }
+        // For a heavier rewrite require unchanged context on both sides and
+        // distinctive words distributed through the passage, rather than a
+        // single surviving phrase beside an otherwise unrelated replacement.
+        return before && after && row[^1] * 4 >= length && details.Count >= 4 && DistributedDetails(a, b);
+    }
+
+    private static bool DistributedDetails(ReadOnlySpan<string> a, ReadOnlySpan<string> b)
+    {
+        // Each clue must occur once on each side. Track the longest ordered
+        // chain that begins in the first third and reaches the last third.
+        var chain = new int[b.Length];
+        for (var i = 0; i < a.Length; i++)
+        {
+            var word = a[i];
+            if (word.Length < 5 || a.IndexOf(word) != i || a.LastIndexOf(word) != i)
+            {
+                continue;
+            }
+            var j = b.IndexOf(word);
+            if (j < 0 || b.LastIndexOf(word) != j)
+            {
+                continue;
+            }
+            var count = i * 3 < a.Length && j * 3 < b.Length ? 1 : 0;
+            for (var k = 0; k < j; k++)
+            {
+                if (chain[k] > 0)
+                {
+                    count = Math.Max(count, chain[k] + 1);
+                }
+            }
+            chain[j] = count;
+            if (count >= 4 && (i + 1) * 3 > a.Length * 2 && (j + 1) * 3 > b.Length * 2)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool LightEdit(ReadOnlySpan<string> a, ReadOnlySpan<string> b, bool sameEnds, int left, int right)

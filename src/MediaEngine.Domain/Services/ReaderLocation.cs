@@ -14,6 +14,23 @@ public sealed record ReaderLocation(int Chapter, string Paragraph)
 {
     private static readonly Regex Assertions = new(@"\[[^\]]*\]", RegexOptions.Compiled);
 
+    /// <summary>Keep both chapters for display, but navigate a single-document reader to the first point.</summary>
+    public static (string Start, int First, int Last)? ChapterRange(string? cfi)
+    {
+        if (cfi is not { Length: <= 4096 } || !cfi.EndsWith(')') ||
+            cfi[..^1].Split(',') is not ["epubcfi(/6", var from, var to] ||
+            !from.StartsWith('/') || !to.StartsWith('/') ||
+            !from.Contains("!/4/", StringComparison.Ordinal) || !to.Contains("!/4/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var start = $"epubcfi(/6{from})";
+        return TryParse(start) is { } first && TryParse($"epubcfi(/6{to})") is { } last && last.Chapter > first.Chapter
+            ? (start, first.Chapter + 1, last.Chapter + 1)
+            : null;
+    }
+
     /// <summary>Reads a location. Returns null for text that is not a point location in this reader (a range, or the older character offsets).</summary>
     public static ReaderLocation? TryParse(string? cfi)
     {

@@ -9,6 +9,29 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class LensMemoryTests : AsyncBunitContext
 {
+    [Fact]
+    public async Task LensShowsBothChaptersAndOpensTheFirstPoint()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization();
+        Services.AddNativeUiServices();
+        var saved = new LensMoment("Passage", "A lantern in the harbour",
+            new("text", 0, "epubcfi(/6,/2!/4/2/1:4,/4!/4/2/1:9)"), "Personal");
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.ReadLensAsync), _ =>
+                Task.FromResult<LensView?>(new("Harbour", "strict", [], [], null, Memory: new([saved], [], []))))));
+        string? jump = null;
+        var cut = Render<LocalLens>(p => p.Add(x => x.Profile, Guid.NewGuid()).Add(x => x.Asset, Guid.NewGuid())
+            .Add(x => x.Locator, "epubcfi(/6/4!/4/2/1:10)").Add(x => x.LibraryNotebook, true)
+            .Add(x => x.GoCfi, (string value) => { jump = value; }));
+        await cut.Find("button").ClickAsync(new());
+        await cut.Find("[data-lens-recap]").ClickAsync(new());
+        Assert.Equal("Chapter 1 – Chapter 2", cut.Find("[data-lens-jump]").TextContent.Trim());
+        await cut.Find("[data-lens-jump]").ClickAsync(new());
+        Assert.Equal("epubcfi(/6/2!/4/2/1:4)", jump);
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]

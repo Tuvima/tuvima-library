@@ -86,7 +86,9 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         Services.AddScoped<DashboardIdentityClient>();
         Services.AddSingleton(session);
 
-        var cut = Render<NotebookDialog>(p => p.Add(x => x.Asset, client.Asset));
+        string? jump = null;
+        var cut = Render<NotebookDialog>(p => p.Add(x => x.Asset, client.Asset)
+            .Add(x => x.GoCfi, (string value) => { jump = value; }));
         cut.WaitForAssertion(() => Assert.Contains("Private text", cut.Markup));
         Assert.Contains("Other save", cut.Markup);
         await cut.Find("input.app-text-field").InputAsync("author");
@@ -94,6 +96,9 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         await cut.Find("[data-notebook-export]").ClickAsync(new());
         Assert.Equal(client.Id, Assert.Single(client.Export!.Ids!));
         Assert.False(client.Export.IncludeExcerpts);
+        Assert.Contains("Chapter 1 – Chapter 2", cut.Find("dialog").TextContent);
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Go to position").ClickAsync(new());
+        Assert.Equal("epubcfi(/6/2!/4/2/1:4)", jump);
         await cut.InvokeAsync(() => session.Set("second", account, profile, Guid.NewGuid(), null));
         cut.WaitForAssertion(() => Assert.DoesNotContain("Private text", cut.Markup));
     }
@@ -112,8 +117,9 @@ public sealed class NotebookDialogTests : AsyncBunitContext
                 Assert.Equal("/api/v1/notebook", request.RequestUri!.AbsolutePath);
                 var work = Guid.NewGuid();
                 var item = new NotebookItem(Id, "highlight", Asset, "Example", "Book", work, "v1", "today",
-                    new("text"), new("Private text"), null, "revision", ["Author surname"]);
-                var other = item with { Id = Guid.NewGuid(), Details = new("Other save"), PeopleAndTopics = [] };
+                    new("text"), new("Private text"),
+                    new(Asset, "v1", new(Cfi: "epubcfi(/6,/2!/4/2/1:4,/4!/4/2/1:9)")), "revision", ["Author surname"]);
+                var other = item with { Id = Guid.NewGuid(), Placement = null, Details = new("Other save"), PeopleAndTopics = [] };
                 var view = new NotebookView([item, other], [new(Asset, work, "Example", "v1", "Book")]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(view) };
             }
