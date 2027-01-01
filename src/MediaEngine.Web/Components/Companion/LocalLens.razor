@@ -226,7 +226,7 @@
     private string? JumpKind => _positionSource != null ? null : Seek.HasDelegate ? "time" : GoCfi.HasDelegate ? "text" : GoPage.HasDelegate ? "page" : null;
     private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator, FollowDevice: FollowDevice,
         Recall: _recall, Selection: _term, IncludePassages: LibraryNotebook && _recall &&
-            (Locator is not null || _positionSource != null) && FollowDevice is null, Source: _positionSource);
+            (Locator is not null || Page != null || Seconds != null || _positionSource != null) && FollowDevice is null, Source: _positionSource);
 
     private async Task ChangeSource(LensSource? next)
     {

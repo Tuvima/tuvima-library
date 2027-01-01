@@ -9,6 +9,52 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class LensMemoryTests : AsyncBunitContext
 {
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task RecallRequestsPersonalPageAndTimeReferencesOnlyInLibrary(bool library, bool page)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization();
+        Services.AddNativeUiServices();
+        var reads = new List<LensRequest>();
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.ReadLensAsync), args =>
+            {
+                var request = (LensRequest)args![1]!;
+                reads.Add(request);
+                var saved = new LensMoment("Bookmark", "Harbour map", new(page ? "page" : "time", 5), "Personal");
+                LensMemory? memory = request.IncludePassages ? new([saved], [], []) : null;
+                return Task.FromResult<LensView?>(new("Harbour", "strict", [], [], null, Memory: memory));
+            })));
+        var positions = new List<double>();
+        var cut = Render<LocalLens>(p =>
+        {
+            p.Add(x => x.Asset, Guid.NewGuid()).Add(x => x.Profile, Guid.NewGuid()).Add(x => x.LibraryNotebook, library);
+            if (page)
+            {
+                p.Add(x => x.Page, 10).Add(x => x.GoPage, (int at) => positions.Add(at));
+            }
+            else
+            {
+                p.Add(x => x.Seconds, 10d).Add(x => x.Seek, (double at) => positions.Add(at));
+            }
+        });
+        await cut.Find("button").ClickAsync(new());
+        Assert.False(Assert.Single(reads).IncludePassages);
+        await cut.Find("[data-lens-recap]").ClickAsync(new());
+        Assert.Equal(library, reads.Last().IncludePassages);
+        Assert.Equal(library, cut.Markup.Contains("Harbour map", StringComparison.Ordinal));
+        Assert.Empty(positions);
+        if (library)
+        {
+            await cut.Find("[data-lens-jump]").ClickAsync(new());
+            Assert.Equal(5d, Assert.Single(positions));
+        }
+    }
+
     [Fact]
     public async Task DismissAndReviewDoNotSeekAndOnlyExplicitNavigationChangesPosition()
     {

@@ -49,7 +49,8 @@ internal sealed partial class PrivateWorldService
 
     internal async Task<LensView?> LensAsync(Guid asset, LensRequest request, Func<Task<bool>> access,
         Func<Task<SpoilerLevel>> preference, CancellationToken ct, int recapAfterDays = 7,
-        Func<Guid, string, string, Task<IReadOnlyList<BookParagraph>>>? loadBook = null)
+        Func<Guid, string, string, Task<IReadOnlyList<BookParagraph>>>? loadBook = null,
+        Func<Guid, Task<IReadOnlySet<Guid>>>? notebookCopies = null)
     {
         using var store = new PrivateWorldStore(database);
         store.Observe();
@@ -90,7 +91,8 @@ internal sealed partial class PrivateWorldService
         {
             return null;
         }
-        var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct, book) : null;
+        var memory = request.Recall
+            ? await MemoryAsync(store, file, request, level, result.Links, ct, book, notebookCopies) : null;
         var scene = SceneProjector.Read(store, file, request.Seconds, ct);
         // These facts have no passage or timestamp. They cannot establish an encounter,
         // appear in recap evidence or authorize a reveal in a protected profile.
