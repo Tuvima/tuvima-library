@@ -15,6 +15,7 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
         public double Progress { get; init; }
         public string? Cfi { get; init; }
         public string? Seconds { get; init; }
+        public string? Narration { get; init; }
         public Guid? Track { get; init; }
     }
 
@@ -22,7 +23,7 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
     {
         using var connection = db.CreateConnection();
         return connection.Query<FileRow>(new CommandDefinition("""
-            SELECT selected.id SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash,
+            SELECT selected.id SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash, n.hits Narration,
                    CAST(COALESCE(s.progress_pct,0) AS REAL) Progress,
                    CASE WHEN json_valid(s.extended_properties) THEN json_extract(s.extended_properties,'$.cfi') END Cfi,
                    CASE WHEN json_valid(s.extended_properties) THEN CAST(json_extract(s.extended_properties,'$.position_seconds') AS TEXT) END Seconds,
@@ -35,6 +36,9 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
             JOIN media_assets a ON a.edition_id=e.id AND a.library_id=selected.library_id
                 AND (a.id=selected.id OR (w.media_type='Audiobooks' AND lower(a.file_path_root) LIKE '%.mp3'
                     AND lower(selected.file_path_root) LIKE '%.mp3'))
+            LEFT JOIN collections c ON c.id=w.collection_id
+            LEFT JOIN narration_evidence n ON n.asset_id=a.id AND n.content_hash=a.content_hash
+                AND n.work_qid=w.wikidata_qid AND n.universe_qid=c.universe_qid
             LEFT JOIN user_states s ON s.asset_id=a.id AND s.user_id=@profile AND s.content_hash=a.content_hash
             WHERE selected.id IN @assets AND a.is_orphaned=0 AND a.derived_from_asset_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id=a.library_id COLLATE NOCASE)

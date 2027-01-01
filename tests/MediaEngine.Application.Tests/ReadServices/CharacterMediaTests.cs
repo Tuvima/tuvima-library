@@ -40,6 +40,19 @@ public sealed class CharacterMediaTests
     }
 
     [Fact]
+    public void ARepeatedSampleDoesNotUnlockAnAppearance()
+    {
+        var person = Guid.NewGuid();
+        var first = new CharacterTextIndex.Hit(person, 4000, null, 7000);
+        var repeat = Assert.Single(CharacterTextIndex.MergeSamples([first, first]));
+        Assert.Null(repeat.Appearance);
+        var later = new CharacterTextIndex.Hit(person, 60000, 70000, 63000);
+        var result = Assert.Single(CharacterTextIndex.MergeSamples([repeat, later]));
+        Assert.Equal(4000, result.Mention);
+        Assert.Equal(63000, result.Appearance);
+    }
+
+    [Fact]
     public void UnlabeledSubtitlesAreOnlyMentions()
     {
         var index = NewIndex();

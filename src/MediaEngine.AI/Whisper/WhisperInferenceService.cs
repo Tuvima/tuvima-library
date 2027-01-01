@@ -47,6 +47,10 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
     public Task<IReadOnlyList<TranscriptionSegment>> TranscribeAsync(string wavFilePath, CancellationToken ct = default) =>
         TranscribeCoreAsync(wavFilePath, false, ct);
 
+    public Task<IReadOnlyList<TranscriptionSegment>> TranscribeNarrationAsync(
+        string wavFilePath, bool english, CancellationToken ct = default) =>
+        TranscribeCoreAsync(wavFilePath, false, ct, english);
+
     public Task<IReadOnlyList<TranscriptionSegment>> TranscribeWordsAsync(string wavFilePath, CancellationToken ct) =>
         TranscribeCoreAsync(wavFilePath, true, ct);
 
@@ -135,4 +139,6 @@ public sealed class TranscriptionSegment
     public long EndMs { get; init; }
     public required string Text { get; init; }
     public double Confidence { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? DetectedLanguage { get; init; }
 }

@@ -134,7 +134,9 @@ public sealed class ReadingSyncWorker(
                     // Do not rescan the full cache on every idle wake.
                     nextGapScan = DateTimeOffset.UtcNow.AddMinutes(15);
                 }
-                if (job == null)
+                var sample = job == null && bulk && sync.MayCheck(bulk) && !sync.HintPending &&
+                    hls.PictureEncodes.Length == 0 ? store.NextNarration(stoppingToken) : null;
+                if (job == null && sample == null)
                 {
                     sync.End();
                     reserved = false;
@@ -150,16 +152,20 @@ public sealed class ReadingSyncWorker(
                     (idle && (sync.HintPending || !InWindow() || !sync.MayPredict(true) ||
                         hls.PictureEncodes.Length > 0)) ||
                     (prediction != null && (prediction.Token.IsCancellationRequested || !sync.MayPredict(InWindow()) || hls.PictureEncodes.Length > 0)) ||
-                    (job.DurationMs > 0 &&
+                    (sample != null && (!sync.MayCheck(InWindow()) || !InWindow() || sync.HintPending ||
+                        hls.PictureEncodes.Length > 0)) ||
+                    (job is { DurationMs: > 0 } &&
                     (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
                 if (Suspended())
                 {
                     continue;
                 }
 
-                sync.MarkChecking(job.DurationMs > 0);
+                sync.MarkChecking(sample != null || job is { DurationMs: > 0 });
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                var work = processor.ProcessAsync(job, idle || prediction != null, stop.Token);
+                var work = sample != null
+                    ? processor.SampleAsync(sample, stop.Token)
+                    : processor.ProcessAsync(job!, idle || prediction != null, stop.Token);
                 // A new request or import interrupts speculative maintenance.
                 // Avoid reranking every book each second while Whisper runs.
                 Task activity = idle ? Task.WhenAny(work, watch.WaitAsync(TimeSpan.FromMinutes(1), stop.Token)) : work;
@@ -177,7 +183,10 @@ public sealed class ReadingSyncWorker(
                 }
                 await work.ConfigureAwait(false);
                 predicted = prediction != null;
-                nextGapScan = DateTimeOffset.MinValue;
+                if (sample == null)
+                {
+                    nextGapScan = DateTimeOffset.MinValue;
+                }
                 delay = TimeSpan.FromMilliseconds(250);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

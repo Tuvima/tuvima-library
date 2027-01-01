@@ -58,14 +58,25 @@ public sealed partial class CharacterMediaReader(
                 }
 
                 var text = book || file.Track != null ? source : Transcript(file.Path);
-                if (text == null)
-                {
-                    continue;
-                }
 
                 var through = Through(file, book, unrestricted);
                 if (through < 0)
                 {
+                    continue;
+                }
+
+                if (text == null)
+                {
+                    if (file.Narration != null)
+                    {
+                        foreach (var hit in System.Text.Json.JsonSerializer.Deserialize<CharacterTextIndex.Hit[]>(file.Narration) ?? [])
+                        {
+                            if (hit.Mention <= through && people.Any(p => p.Id == hit.Person))
+                            {
+                                results.Add(new(hit.Person, selected[file.SelectedAssetId], hit.Appearance <= through));
+                            }
+                        }
+                    }
                     continue;
                 }
 
@@ -141,7 +152,7 @@ public sealed partial class CharacterMediaReader(
             && seconds is > 0 and < 1000000 ? (long)(seconds * 1000) : -1;
     }
 
-    private static FileInfo? Transcript(string path)
+    internal static FileInfo? Transcript(string path)
     {
         if (Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4b" or ".m4a" or ".flac" or ".ogg" or ".opus"))
         {

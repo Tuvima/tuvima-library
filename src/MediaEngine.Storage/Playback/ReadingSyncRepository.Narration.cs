@@ -1,0 +1,83 @@
+using Dapper;
+
+namespace MediaEngine.Storage.Playback;
+
+public sealed class NarrationSample
+{
+    public Guid Asset { get; init; }
+    public required string Path { get; init; }
+    public required string Hash { get; init; }
+    public required string Work { get; init; }
+    public required string Universe { get; init; }
+    public string? Recording { get; init; }
+    public string? Language { get; init; }
+    public long Duration { get; init; }
+    public int Samples { get; init; }
+    public required string Hits { get; init; }
+}
+
+public sealed partial class ReadingSyncRepository
+{
+    // Give each track a first pass before filling gaps. Avoid repeated clips on short tracks.
+    public NarrationSample? NextNarration(CancellationToken ct)
+    {
+        using var db = database.CreateConnection();
+        return db.QueryFirstOrDefault<NarrationSample>(new CommandDefinition("""
+            SELECT a.id Asset, a.file_path_root Path, a.content_hash Hash,
+                   w.wikidata_qid Work, c.universe_qid Universe,
+                   (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='audiobook_recording_key') Recording,
+                   (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='language') Language,
+                   CAST(d.value AS INTEGER) Duration, coalesce(n.samples,0) Samples, coalesce(n.hits,'[]') Hits
+            FROM works w
+            JOIN collections c ON c.id=w.collection_id
+            JOIN editions e ON e.work_id=w.id
+            JOIN media_assets a ON a.edition_id=e.id
+            JOIN canonical_values d ON d.entity_id=a.id AND d.key='duration_sec'
+            LEFT JOIN narration_evidence n ON n.asset_id=a.id AND n.content_hash=a.content_hash
+                AND n.universe_qid=c.universe_qid AND n.work_qid=w.wikidata_qid
+            WHERE w.media_type='Audiobooks' AND w.wikidata_qid LIKE 'Q%' AND c.universe_qid LIKE 'Q%'
+              AND a.is_orphaned=0 AND a.derived_from_asset_id IS NULL
+              AND coalesce(n.retry_after,0)<=unixepoch()
+              AND coalesce(n.samples,0)<min(3,CAST(d.value AS INTEGER)/32)
+              AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id=a.library_id COLLATE NOCASE)
+              AND NOT EXISTS (SELECT 1 FROM subtitle_index_tracks t WHERE t.asset_id=a.id AND t.state='Indexed')
+              AND EXISTS (SELECT 1 FROM fictional_entities f WHERE f.fictional_universe_qid=c.universe_qid
+                          AND f.entity_sub_type='Character' AND f.added_by_user=0)
+            ORDER BY coalesce(n.samples,0), a.id LIMIT 1
+            """, cancellationToken: ct));
+    }
+
+    public (Guid Id, string Name)[] NarrationCast(string universe)
+    {
+        using var db = database.CreateConnection();
+        return db.Query<(Guid, string)>("""
+            SELECT id,label FROM fictional_entities WHERE fictional_universe_qid=@universe
+              AND entity_sub_type='Character' AND added_by_user=0 ORDER BY id LIMIT 512
+            """, new { universe }).ToArray();
+    }
+
+    // Reserve before reading the cast. If a roster change invalidates the row during inference,
+    // the final UPDATE cannot resurrect stale evidence. Interrupted reservations expire.
+    public Task ReserveAsync(NarrationSample sample, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            db.Execute("""
+                INSERT INTO narration_evidence(asset_id,content_hash,work_qid,universe_qid,samples,hits,retry_after)
+                SELECT id,@Hash,@Work,@Universe,@Samples,@Hits,unixepoch()+600 FROM media_assets
+                WHERE id=@Asset AND content_hash=@Hash AND (@Samples=0 OR EXISTS
+                    (SELECT 1 FROM narration_evidence WHERE asset_id=@Asset AND samples=@Samples))
+                ON CONFLICT(asset_id) DO UPDATE SET content_hash=@Hash,work_qid=@Work,
+                    universe_qid=@Universe,samples=@Samples,hits=@Hits,retry_after=excluded.retry_after
+                """, sample, tx);
+        }, ct);
+
+    public Task FinishNarrationAsync(NarrationSample sample, string hits, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            db.Execute("""
+                UPDATE narration_evidence SET hits=@hits,samples=samples+1,retry_after=0
+                WHERE asset_id=@Asset AND content_hash=@Hash AND work_qid=@Work AND universe_qid=@Universe
+                  AND samples=@Samples
+                """, new { hits, sample.Asset, sample.Hash, sample.Work, sample.Universe, sample.Samples }, tx);
+        }, ct);
+}

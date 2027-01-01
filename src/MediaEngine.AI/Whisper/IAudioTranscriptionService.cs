@@ -6,6 +6,9 @@ public interface IAudioTranscriptionService
         string wavFilePath,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<TranscriptionSegment>> TranscribeNarrationAsync(
+        string wavFilePath, bool english, CancellationToken ct = default) => TranscribeAsync(wavFilePath, ct);
+
     Task<IReadOnlyList<TranscriptionSegment>> TranscribeWordsAsync(string wavFilePath, CancellationToken ct) =>
         TranscribeAsync(wavFilePath, ct);
 

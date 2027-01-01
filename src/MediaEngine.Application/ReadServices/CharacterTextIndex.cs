@@ -5,7 +5,7 @@ namespace MediaEngine.Application.ReadServices;
 /// <summary>English dialogue attribution is evidence of participation. Frequency alone never is.</summary>
 internal sealed partial class CharacterTextIndex
 {
-    internal sealed record Hit(Guid Person, long Mention, long? Appearance);
+    internal sealed record Hit(Guid Person, long Mention, long? Appearance, long? Speech = null);
     private readonly Dictionary<string, Guid> _names;
     private readonly Dictionary<Guid, (long First, long? Speech, long? Confirmed)> _found = [];
 
@@ -74,7 +74,19 @@ internal sealed partial class CharacterTextIndex
         }
     }
 
-    internal Hit[] Results() => _found.Select(p => new Hit(p.Key, p.Value.First, p.Value.Confirmed)).ToArray();
+    internal Hit[] Results() => _found.Select(p => new Hit(p.Key, p.Value.First, p.Value.Confirmed, p.Value.Speech)).ToArray();
+
+    // A second independent attribution in a later clip unlocks at that later cue.
+    internal static Hit[] MergeSamples(IEnumerable<Hit> hits) => hits.GroupBy(h => h.Person).Select(group =>
+    {
+        var speech = group.Select(h => h.Speech).OfType<long>().Distinct().Order().Take(2).ToArray();
+        var appearance = group.Min(h => h.Appearance);
+        if (speech.Length == 2 && (appearance == null || speech[1] < appearance))
+        {
+            appearance = speech[1];
+        }
+        return new Hit(group.Key, group.Min(h => h.Mention), appearance, group.Min(h => h.Speech));
+    }).ToArray();
 
     [GeneratedRegex(@"[\p{L}\p{M}]+")]
     private static partial Regex Word();

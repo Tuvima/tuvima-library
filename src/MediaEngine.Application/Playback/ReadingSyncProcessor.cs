@@ -7,7 +7,7 @@ using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
-public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegService ffmpeg, IAudioTranscriptionService speech,
+public sealed partial class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegService ffmpeg, IAudioTranscriptionService speech,
     ReadingSyncService sync)
 {
     private ReadingSyncIndex? _index;

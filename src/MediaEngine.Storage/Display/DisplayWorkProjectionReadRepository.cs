@@ -58,6 +58,11 @@ public static class DisplayWorkProjectionReadRepository
                     ROW_NUMBER() OVER (
                         PARTITION BY w.id, ma.library_id
                         ORDER BY CASE WHEN w.media_type = 'Books' AND LOWER(ma.file_path_root) LIKE '%.epub' THEN 0 ELSE 1 END,
+                                 -- Multipart recordings carry retail identity and series placement on part one.
+                                 CASE WHEN w.media_type = 'Audiobooks' AND EXISTS (
+                                     SELECT 1 FROM canonical_values part
+                                     WHERE part.entity_id=ma.id AND part.key='audiobook_part_number' AND part.value='1'
+                                 ) THEN 0 ELSE 1 END,
                                  CASE WHEN mc.claimed_at IS NULL THEN 1 ELSE 0 END, mc.claimed_at ASC, ma.id
                     ) AS AssetRank
                 FROM works w

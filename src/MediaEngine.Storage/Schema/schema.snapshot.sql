@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0146 manual_copies_and_review).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0147 narration_evidence).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2091,6 +2091,16 @@ CREATE TABLE music_play_stats (
     play_count             INTEGER NOT NULL DEFAULT 0,
     last_played_at         TEXT NOT NULL,
     PRIMARY KEY (profile_id, work_id)
+);
+
+CREATE TABLE narration_evidence (
+    asset_id BLOB PRIMARY KEY NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    content_hash TEXT NOT NULL,
+    work_qid TEXT NOT NULL,
+    universe_qid TEXT NOT NULL,
+    samples INTEGER NOT NULL,
+    hits TEXT NOT NULL,
+    retry_after INTEGER NOT NULL
 );
 
 CREATE TABLE narrative_root_user_overrides (
@@ -4940,6 +4950,28 @@ END;
 CREATE TRIGGER adaptation_track_deleted AFTER DELETE ON subtitle_index_tracks
 BEGIN
     DELETE FROM adaptation_alignments WHERE screen_id = OLD.asset_id;
+END;
+
+CREATE TRIGGER clear_changed_character AFTER UPDATE ON fictional_entities
+WHEN (OLD.entity_sub_type='Character' OR NEW.entity_sub_type='Character') AND
+    (OLD.label IS NOT NEW.label OR OLD.entity_sub_type IS NOT NEW.entity_sub_type OR
+     OLD.fictional_universe_qid IS NOT NEW.fictional_universe_qid OR OLD.added_by_user IS NOT NEW.added_by_user) BEGIN
+    DELETE FROM narration_evidence WHERE universe_qid IN (OLD.fictional_universe_qid, NEW.fictional_universe_qid);
+END;
+
+CREATE TRIGGER clear_new_character AFTER INSERT ON fictional_entities
+WHEN NEW.entity_sub_type='Character' BEGIN
+    DELETE FROM narration_evidence WHERE universe_qid = NEW.fictional_universe_qid;
+END;
+
+CREATE TRIGGER clear_removed_character AFTER DELETE ON fictional_entities
+WHEN OLD.entity_sub_type='Character' BEGIN
+    DELETE FROM narration_evidence WHERE universe_qid = OLD.fictional_universe_qid;
+END;
+
+CREATE TRIGGER clear_replaced_narration AFTER UPDATE OF content_hash ON media_assets
+WHEN OLD.content_hash <> NEW.content_hash BEGIN
+    DELETE FROM narration_evidence WHERE asset_id = OLD.id;
 END;
 
 CREATE TRIGGER lens_return AFTER UPDATE OF last_accessed,content_hash ON user_states

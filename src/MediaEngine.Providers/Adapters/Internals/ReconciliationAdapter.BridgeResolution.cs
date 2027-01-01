@@ -489,8 +489,37 @@ public sealed partial class ReconciliationAdapter
         WikidataResolveRequest? input,
         CancellationToken ct)
     {
-        foreach (var attempt in BuildBridgeCandidateAttempts(libResult))
+        var ranked = BuildBridgeCandidateAttempts(libResult);
+        for (var i = 0; i <= ranked.Count; i++)
         {
+            var recovery = i == ranked.Count;
+            (BridgeCandidate? Candidate, string Qid, bool UsePrimaryRollup) attempt;
+            if (recovery)
+            {
+                // Type-filtered search can omit a volume even when the exact label exists.
+                // Try one unseen exact label, then require independent work and author evidence.
+                if (libResult.MatchedBy != BridgeResolutionStrategy.TextSearch ||
+                    input is not { MediaType: MediaType.Audiobooks, AllowConstrainedTextFallback: true } ||
+                    string.IsNullOrWhiteSpace(input.Title) || string.IsNullOrWhiteSpace(input.Author))
+                {
+                    break;
+                }
+
+                var matches = await ReconcileAsync(input.Title, null, ct, fileLanguage: input.FileLanguage).ConfigureAwait(false);
+                var match = matches.FirstOrDefault(m => m.Name.Equals(input.Title, StringComparison.OrdinalIgnoreCase)
+                    && !ranked.Any(r => r.Qid == m.Id));
+                if (match == null)
+                {
+                    break;
+                }
+
+                attempt = (null, match.Id, false);
+            }
+            else
+            {
+                attempt = ranked[i];
+            }
+
             var finalQid = attempt.UsePrimaryRollup
                 ? libResult.ResolvedEntityQid!
                 : attempt.Qid;
@@ -582,7 +611,7 @@ public sealed partial class ReconciliationAdapter
                         .Where(c => c.Key == MetadataFieldConstants.Title)
                         .Select(c => c.Value)
                         .Append(attempt.Candidate?.Label);
-                    if (input.RequireBookEvidence)
+                    if (recovery || input.RequireBookEvidence)
                     {
                         var entity = (await _reconciler!.GetEntitiesAsync([finalWorkQid], resolveEntityLabels: false,
                             input.FileLanguage ?? "en", ct).ConfigureAwait(false)).GetValueOrDefault(finalWorkQid);
