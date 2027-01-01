@@ -1,7 +1,6 @@
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Playback;
-using VersOne.Epub;
 
 namespace MediaEngine.Application.Playback;
 
@@ -141,9 +140,8 @@ public sealed partial class AdaptationAlignmentService
                 {
                     continue;
                 }
-                var epub = await EpubReader.ReadBookAsync(source.BookPath).ConfigureAwait(false);
-                book = new DialogueBook(epub.ReadingOrder.Select(x => AdaptationIndex.SectionText(x.Content ?? "")).ToArray(),
-                    epub.Schema?.Package?.Metadata?.Languages?.FirstOrDefault());
+                var (sections, languageTag) = await AdaptationIndex.ReadSectionsAsync(source.BookPath).ConfigureAwait(false);
+                book = new DialogueBook(sections, languageTag);
             }
             var quotes = book.Quotes(lines, request.BookSpine, request.BookWord, at, ct).Take(65).ToArray();
             quoted |= quotes.Length > 0;
@@ -153,10 +151,13 @@ public sealed partial class AdaptationAlignmentService
                 {
                     var tracks = store.DialogueTracks(source.Screen);
                     var language = LanguageCode(tracks.FirstOrDefault(t => t.Id == track).Language);
-                    var direct = false;
-                    foreach (var (item, text) in book.Rewrites(lines, request.BookSpine, request.BookWord, at, ct, language))
+                    var matches = book.Rewrites(lines, request.BookSpine, request.BookWord, at, ct, language).Take(2).ToArray();
+                    if (matches.Length == 0)
                     {
-                        direct = true;
+                        matches = book.ContextMatches(lines, request.BookSpine, request.BookWord, at, ct, language).Take(2).ToArray();
+                    }
+                    foreach (var (item, text) in matches)
+                    {
                         if (possible != null)
                         {
                             ambiguous = true;
@@ -167,7 +168,7 @@ public sealed partial class AdaptationAlignmentService
                             possible = new(source, item, preview.Text, text, item.Screen.Start, item.Screen.End!.Value, true);
                         }
                     }
-                    if (!direct && book.Language.Length > 0 && language.Length > 0 &&
+                    if (matches.Length == 0 && book.Language.Length > 0 && language.Length > 0 &&
                         book.Language != language)
                     {
                         var alternatives = tracks.Where(t => LanguageCode(t.Language) == book.Language).Take(2).ToArray();

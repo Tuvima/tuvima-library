@@ -12,6 +12,10 @@ The editor compares overlapping passages in other accessible episodes and films 
 
 The assisted review keeps the standard candidates and can propose additional ones. It stores the positions and short clues in a separate cache for that edition and track. Each mode has its own profile decisions. Switching modes never copies a decision by row number. The model can mistake an object for a character or an ordinary word for an action. Compare both excerpts and play the scene before choosing **Keep match** or **Related only**. There is no automatic approval.
 
+For a heavily rewritten scene, the comparison can use a cluster of distinctive details spread over nearby paragraphs. With no usable subtitles, select speech before starting a comparison. Library groups locally recognized words into short utterances and uses the programme audio language when available. Review the proposed scene with **Play scene**. A shared setting or character can be misleading.
+
+After **Keep match**, open Lens from the passage or the corresponding scene under the same administrator profile. A speech-only comparison shows the book text and screen time once the relevant moment has been reached and spoiler settings permit it. Opening Lens does not start speech recognition. It takes a separate action to jump to the other version.
+
 Review the screen time and nearby subtitles alongside the passage. A speech-only result has a timestamp without a stored transcript. Section numbers follow the EPUB reading order, which can include front matter. Word numbers in the editor start at one. Reviewing the whole adaptation can reveal later events.
 
 - **Keep match** confirms the same event. **Related only** records a parallel, reference or recap. **Reject** records a false match.

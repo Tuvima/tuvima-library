@@ -98,7 +98,7 @@ public sealed partial class AdaptationAlignmentService
         }
 
         internal IEnumerable<(AdaptationCandidate Item, string Text)> Rewrites(IReadOnlyList<SubtitleLine> lines,
-            int? spine, int? word, long at, CancellationToken ct, string? trackLanguage = null)
+            int? spine, int? word, long? at, CancellationToken ct, string? trackLanguage = null)
         {
             var anchors = Anchors(ct);
             var timed = lines.OrderBy(l => l.StartMs).ToArray();

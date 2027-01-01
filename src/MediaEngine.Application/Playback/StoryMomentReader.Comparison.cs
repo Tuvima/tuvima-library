@@ -169,7 +169,7 @@ public sealed partial class StoryMomentReader
 
                 var reordered = await Reordered(pair.Source, pair.Book, pair.Screen.Start);
                 var captionText = await alignment.ReviewedCaptionAsync(pair.Source, profile, pair.Book, pair.Screen.Start, end, ct);
-                if (captionText == null ||
+                if (captionText == null && !pair.Source.Speech ||
                     await AdaptationPreview.ReadAsync(pair.Source.BookPath, pair.Book, null, null, ct) is not { } passage ||
                     adaptations.KeptPassage(asset, profile, screens, spine, word, ct) != kept ||
                     level != await settings.GetSpoilerLevelAsync(profile, ct))
@@ -254,7 +254,11 @@ public sealed partial class StoryMomentReader
             }
 
             var line = await alignment.ReviewedCaptionAsync(scene.Source, profile, scene.Book, scene.Start, at, ct);
-            if (line == null)
+            if (line == null && (!scene.Source.Speech ||
+                adaptations.KeptPassage(scene.Source.Book, profile, new HashSet<Guid> { asset }, index,
+                    (int)scene.Book.Start, ct) is not { } keptSpeech || keptSpeech.Source != scene.Source ||
+                keptSpeech.Book != scene.Book || keptSpeech.Screen.Start != scene.Start ||
+                keptSpeech.Screen.End > at))
             {
                 return null;
             }

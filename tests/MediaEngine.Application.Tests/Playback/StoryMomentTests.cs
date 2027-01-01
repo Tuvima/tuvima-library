@@ -119,6 +119,47 @@ public sealed class StoryMomentTests
             0, 3, 0, default, "es"));
     }
 
+    private sealed class SpanishSpeech : IAdaptationSpeech
+    {
+        public int Reads { get; private set; }
+        public bool CanStart => true;
+
+        public Task<(IReadOnlyList<SubtitleLine> Words, string? Language)> ReadAsync(string path, CancellationToken ct)
+        {
+            Reads++;
+            const string scene = "Al amanecer junto al faro Mara salvó al marinero";
+            var words = scene.Split(' ').Select((w, i) => new SubtitleLine(i, 10000 + i * 200, 10200 + i * 200, w)).ToArray();
+            return Task.FromResult<(IReadOnlyList<SubtitleLine>, string?)>((words, "spa"));
+        }
+    }
+
+    [Fact]
+    public void CompressedSpeechUsesDistinctiveContextAndRetainsOnlyCoordinates()
+    {
+        var filler = string.Join(' ', Enumerable.Repeat("rain", 260));
+        var passage = $"{filler} clockmaker brass raven {string.Join(' ', Enumerable.Repeat("rain", 70))} observatory {filler}";
+        var book = new AdaptationAlignmentService.DialogueBook([passage]);
+        const string scene = "At the observatory the clockmaker revealed a raven made of brass";
+        var words = scene.Split(' ').Select((w, i) => new SubtitleLine(i, i * 300, i * 300 + 250, w)).ToArray();
+        var candidate = Assert.Single(AdaptationAlignmentService.AddSpeechScenes(book, [], words, default));
+        Assert.Equal(AlignmentDecision.Pending, candidate.Decision);
+        Assert.Equal(AlignmentEvidence.Similarity, candidate.Evidence);
+        Assert.Equal(words[^1].EndMs, candidate.Screen.End);
+        Assert.NotNull(book.Preview(candidate.Book, default));
+        Assert.DoesNotContain("clockmaker", System.Text.Json.JsonSerializer.Serialize(candidate));
+        var cues = new SubtitleLine[] { new(0, 0, 4000, scene) };
+        Assert.Equal(candidate.Book, Assert.Single(book.ContextMatches(cues, 0, 260, 0, default)).Item.Book);
+        Assert.Empty(book.ContextMatches(cues, 0, 100, 0, default));
+        Assert.Empty(book.ContextMatches(cues, null, null, 3999, default));
+        Assert.Empty(book.ContextMatches([cues[0], new(1, 8000, 12000, scene)], null, null, 4000, default));
+        Assert.Empty(new AdaptationAlignmentService.DialogueBook([passage, passage])
+            .ContextMatches(cues, 0, 260, 0, default));
+        Assert.Empty(new AdaptationAlignmentService.DialogueBook([passage.Replace("brass", "never brass")])
+            .ContextMatches(cues, 0, 260, 0, default));
+        Assert.Empty(AdaptationAlignmentService.AddSpeechScenes(book, [],
+            words.Select(w => w.Index < 5 ? w : w with { StartMs = w.StartMs + 3000, EndMs = w.EndMs + 3000 }).ToArray(), default));
+    }
+
     [Fact]
     public void ParallelCaptionsRejectDriftOverlapsAndUnreachedWords()
     {
@@ -155,6 +196,8 @@ public sealed class StoryMomentTests
     [InlineData("TV", true, true)]
     [InlineData("Movies", true, true, "es-MX")]
     [InlineData("TV", true, true, "es-MX")]
+    [InlineData("Movies", false, true, "speech")]
+    [InlineData("TV", false, true, "speech")]
     [InlineData("Movies", true, true, "parallel")]
     [InlineData("TV", true, true, "parallel")]
     public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic,
@@ -317,6 +360,34 @@ public sealed class StoryMomentTests
                 Assert.Null(await Read(film.AssetId, scene));
                 return;
             }
+            if (mode == "speech")
+            {
+                var audio = new SpanishSpeech();
+                var alignmentWithSpeech = new AdaptationAlignmentService(repo, new SubtitleIndexRepository(database), audio, null!);
+                var speechPair = new AdaptationRequest(profile, book.AssetId, UseSpeech: true);
+                var proposals = await alignmentWithSpeech.MatchAsync(film.AssetId, speechPair, default);
+                var candidate = Assert.Single(proposals!.Candidates);
+                Assert.Null(proposals.SubtitleTrackId);
+                Assert.Equal(AlignmentDecision.Pending, candidate.Decision);
+                var lens = new StoryMomentReader(new(database), new(database), new MediaAssetRepository(database), repo);
+                var prefs = new UserPlaybackSettingsService(database, new ProfileRepository(database));
+                await prefs.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+                Task<VersionComparison?> Get(Guid id, StoryMomentRequest input) =>
+                    lens.CompareAsync(id, input, [film, book], true, null!, alignmentWithSpeech,
+                        new UserStateRepository(database), prefs, default);
+                var reading = new StoryMomentRequest(profile, book.WorkId, 0, CompareVersions: true, BookSpine: 0, BookWord: 5);
+                var watching = new StoryMomentRequest(profile, film.WorkId, 12, CompareVersions: true);
+                Assert.Null(await Get(book.AssetId, reading));
+                Assert.Null(await Get(film.AssetId, watching));
+                Assert.True(await repo.ReviewAsync(film.AssetId, new(profile, book.AssetId, proposals.Revision,
+                    candidate.Index, AlignmentDecision.Keep, 0, UseSpeech: true), default));
+                var fromPage = await Get(book.AssetId, reading);
+                Assert.Equal(candidate.Screen.Start, fromPage!.Second.AtMs);
+                Assert.Null(fromPage.Second.Text);
+                Assert.Equal(fromPage.First, (await Get(film.AssetId, watching))!.Second);
+                Assert.Equal(1, audio.Reads);
+                return;
+            }
             var source = repo.Resolve(film.AssetId, book.AssetId, null, true)!;
             var position = AdaptationPreview.Find(["At sea The crew watched a ship appear in the harbour."],
                 new(PlacementKind.Passage, 0, 8, 0, 1), "crew", null, default)!.Position;
@@ -332,6 +403,26 @@ public sealed class StoryMomentTests
             var result = await service.ReadAsync(film.AssetId, request, visible, default);
             Assert.Contains("ship appear", result!.KeptScene!.Text);
             var subtitles = new SubtitleIndexRepository(database);
+            var speechReader = new StoryMomentReader(new(database), new(database), new MediaAssetRepository(database), repo);
+            var speechSettings = new UserPlaybackSettingsService(database, new ProfileRepository(database));
+            var speechAlignment = new AdaptationAlignmentService(repo, subtitles, null!, null!);
+            var speechStates = new UserStateRepository(database);
+            Task<VersionComparison?> SpeechComparison(Guid id, StoryMomentRequest input) =>
+                speechReader.CompareAsync(id, input, visible, true, null!, speechAlignment, speechStates, speechSettings, default);
+            var speechBook = new StoryMomentRequest(profile, book.WorkId, 0, CompareVersions: true, BookSpine: 0, BookWord: 5);
+            var speechScreen = new StoryMomentRequest(profile, film.WorkId, 12, CompareVersions: true);
+            Assert.Null(await SpeechComparison(book.AssetId, speechBook));
+            await speechSettings.SetSpoilerLevelAsync(profile, SpoilerLevels.Everything);
+            Assert.Null(await SpeechComparison(film.AssetId, speechScreen with { PositionSeconds = 11 }));
+            var keptSpeech = await SpeechComparison(book.AssetId, speechBook);
+            Assert.Equal(10000, keptSpeech!.Second.AtMs);
+            Assert.Null(keptSpeech.Second.Text);
+            Assert.Equal(keptSpeech.First, (await SpeechComparison(film.AssetId, speechScreen))!.Second);
+            var other = Guid.NewGuid();
+            db.Execute("INSERT INTO profiles(id,display_name,created_at) VALUES(@other,'B',datetime('now'))", new { other });
+            await speechSettings.SetSpoilerLevelAsync(other, SpoilerLevels.Everything);
+            Assert.Null(await SpeechComparison(book.AssetId, speechBook with { ProfileId = other }));
+            await speechSettings.SetSpoilerLevelAsync(profile, SpoilerLevels.Strict);
             var track = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
                 null, 2, "eng", "v1", null);
             await subtitles.SaveIndexedTrackAsync(track, [new(0, 10000, 12000, "A ship on the horizon.")], [], "", DateTimeOffset.UtcNow);
