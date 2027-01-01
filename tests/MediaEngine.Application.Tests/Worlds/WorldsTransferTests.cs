@@ -47,7 +47,9 @@ public sealed class WorldsTransferTests
         Assert.True(_fixture.Switch(profile));
         Assert.NotEqual(session, _fixture.Session);
         foreach (var copy in _fixture.Open(new("book", "demo-work:1")))
+        {
             Assert.Null(_fixture.Begin(Fixture.Persona, new("book", copy.Reference), Date));
+        }
         Assert.True(_fixture.Switch("Adult"));
         Assert.Null(_fixture.Approve(nonce, Fixture.Persona, Guid.NewGuid()));
     }

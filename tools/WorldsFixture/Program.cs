@@ -9,7 +9,9 @@ var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
 if (!builder.Environment.IsDevelopment()
     || Environment.GetEnvironmentVariable("WORLDS_FIXTURE_KEY") is not { } encoded
     || Convert.FromBase64String(encoded) is not { Length: 32 } key)
+{
     throw new InvalidOperationException("Only available in Development with a per-run 32-byte fixture key.");
+}
 
 builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 5197));
 builder.Services.AddRouting();
@@ -45,7 +47,9 @@ app.MapGet("/tokens.css", () => Asset("tokens.css", "text/css"));
 app.MapPost("/session", () =>
 {
     lock (fixture)
+    {
         return Results.Ok(fixture.State());
+    }
 });
 
 app.MapPost("/action", (Command command) =>
@@ -53,7 +57,9 @@ app.MapPost("/action", (Command command) =>
     lock (fixture)
     {
         if (command.Session != fixture.Session)
+        {
             return Results.Conflict();
+        }
         var lookup = new WorldsLookup(command.Medium, command.Reference);
         return command.Action switch
         {

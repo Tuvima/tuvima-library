@@ -53,7 +53,9 @@ internal sealed class Fixture(TimeProvider clock, byte[] key) : IWorldsLocalRead
     internal bool Switch(string? profile)
     {
         if (profile is not ("Adult" or "Child" or "Shared" or "Guest" or "Signed out"))
+        {
             return false;
+        }
         _profile = profile;
         Session = Guid.NewGuid();
         _pending = null;
@@ -78,10 +80,14 @@ internal sealed class Fixture(TimeProvider clock, byte[] key) : IWorldsLocalRead
     internal Offer? Begin(Guid personaId, WorldsLookup lookup, DateOnly date)
     {
         if (personaId != Persona || date == default || Open(lookup) is not [var item] || item.Reference != lookup.Reference)
+        {
             return null;
+        }
         var copy = _copies.Single(row => row.Item == item).Copy;
         if (WorldsSelection.Preview(this, Choice(copy), lookup) is not { } selection)
+        {
             return null;
+        }
         var offer = new Offer(Guid.NewGuid(), lookup.Medium, lookup.Reference, date);
         _pending = new Pending(offer, selection, clock.GetTimestamp());
         return offer;
@@ -90,7 +96,9 @@ internal sealed class Fixture(TimeProvider clock, byte[] key) : IWorldsLocalRead
     internal bool Cancel(Guid nonce)
     {
         if (_pending?.Offer.Nonce != nonce)
+        {
             return false;
+        }
         _pending = null;
         return true;
     }
@@ -102,7 +110,9 @@ internal sealed class Fixture(TimeProvider clock, byte[] key) : IWorldsLocalRead
         if (_pending is not { } pending || !Cancel(nonce) || personaId != Persona || ticket == Guid.Empty
             || clock.GetElapsedTime(pending.Start) >= TimeSpan.FromMinutes(2)
             || pending.Selection.Confirm(this, true) is not { } lookup)
+        {
             return null;
+        }
         var message = FormattableString.Invariant(
             $"worlds.private.v1|{Persona:D}|{ticket:D}|{nonce:D}|{lookup.Medium}|{lookup.Reference}|{pending.Offer.Date:yyyy-MM-dd}");
         return Convert.ToBase64String(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(message)));
