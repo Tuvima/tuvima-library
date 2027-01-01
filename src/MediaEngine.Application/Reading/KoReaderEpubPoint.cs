@@ -46,7 +46,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         {
             return null;
         }
-        var (opfPath, items, entries) = package;
+        var (opfPath, items, entries, _) = package;
         var index = 1;
         if (match.Groups[1].Success)
         {
@@ -163,7 +163,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
     }
 
-    private static (string Path, XElement[] Items, Dictionary<string, XElement> Entries)? ReadSpine(ZipArchive zip)
+    private static (string Path, XElement[] Items, Dictionary<string, XElement> Entries, XElement Package)? ReadSpine(ZipArchive zip)
     {
         if (zip.Entries.Count > 10000)
         {
@@ -192,7 +192,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         {
             return null;
         }
-        return (opfPath, items, entries);
+        return (opfPath, items, entries, opf);
     }
 
     // Notebook can propose a new spine number only for an unchanged, unique
@@ -218,7 +218,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
 
     // Incomplete scans cannot prove uniqueness. Fail the whole request if a
     // chapter is unreadable or the shared decompression budget is exceeded.
-    private static IEnumerable<(int Step, string Id, XElement Body, bool Navigation)> Chapters(Stream stream, CancellationToken ct)
+    private static IEnumerable<(int Step, string Id, XElement Body, bool Navigation, string Language)> Chapters(Stream stream, CancellationToken ct)
     {
         stream.Position = 0;
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
@@ -230,6 +230,11 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
 
         XNamespace ns = "http://www.w3.org/1999/xhtml";
         var root = package.Path[..(package.Path.LastIndexOf('/') + 1)];
+        var languages = package.Package
+            .Elements().Where(e => e.Name.LocalName == "metadata")
+            .SelectMany(e => e.Elements("{http://purl.org/dc/elements/1.1/}language"))
+            .Select(e => Playback.AdaptationAlignmentService.LanguageCode(e.Value)).Distinct().Take(2).ToArray();
+        var language = languages switch { [var code] => code, [] => "", _ => "mixed" };
         var budget = 16L * 1024 * 1024;
         for (var i = 0; i < package.Items.Length; i++)
         {
@@ -255,7 +260,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
                 }
             }
             yield return ((i + 1) * 2, (string)doc.Attribute("id")!, candidate,
-                ((string?)doc.Attribute("properties"))?.Split(' ').Contains("nav") == true);
+                ((string?)doc.Attribute("properties"))?.Split(' ').Contains("nav") == true, language);
         }
     }
 

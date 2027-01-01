@@ -27,7 +27,7 @@ public sealed partial class AdaptationAlignmentService
         // is English, Spanish, French, German, Italian and Portuguese respectively.
         private static readonly Dictionary<(string Language, string Word), string> Concepts = BuildConcepts();
 
-        private static Dictionary<(string, string), string> BuildConcepts()
+        private static Dictionary<(string, string), string> BuildConcepts(bool notebook = false)
         {
             var map = new Dictionary<(string, string), string>();
             string[] languages = ["en", "es", "fr", "de", "it", "pt"];
@@ -76,6 +76,30 @@ public sealed partial class AdaptationAlignmentService
             Add("jewel", "gem gemstone", "joya", "bijou", "juwel", "gioiello", "joia");
             Add("sword", "", "espada", "épée lépée", "schwert", "spada", "espada");
             Add("dragon", "", "dragón", "", "drache drachen", "drago", "dragão");
+            if (notebook)
+            {
+                // Keep the additional prose vocabulary out of subtitle scoring.
+                Add("@read", "read reread", "leyó leyeron", "lu relu", "las gelesen", "lesse letto", "leu lido");
+                Add("@write", "wrote written penned", "escribió escrito", "écrit rédigé", "schrieb geschrieben", "scrisse scritto", "escreveu escrito");
+                Add("@open", "opened", "abrió abierto", "ouvert ouverte", "öffnete geöffnet", "aprì aperto", "abriu aberto");
+                Add("@close", "closed shut", "cerró cerrado", "fermé fermée", "geschlossen", "chiuse chiuso", "fechou fechado");
+                Add("@lose", "lost misplaced", "perdió perdido", "perdu perdue", "verlor verloren", "perse perso", "perdeu perdido");
+                Add("mother", "mom mum", "madre mamá", "mère maman", "mutter", "madre mamma", "mãe");
+                Add("father", "dad", "padre papá", "père papa", "vater", "padre papà", "pai");
+                Add("brother", "", "hermano", "frère", "bruder", "fratello", "irmão");
+                Add("sister", "", "hermana", "sœur", "schwester", "sorella", "irmã");
+                Add("train", "", "tren", "train", "zug", "treno", "trem comboio");
+                Add("window", "", "ventana", "fenêtre", "fenster", "finestra", "janela");
+                Add("door", "", "puerta", "porte", "tür", "porta", "porta");
+                Add("key", "", "llave", "clé clef", "schlüssel", "chiave", "chave");
+                Add("book", "", "libro", "livre", "buch", "libro", "livro");
+                Add("diary", "journal", "diario", "journal", "tagebuch", "diario", "diário");
+                Add("house", "home", "casa", "maison", "haus hause", "casa", "casa");
+                Add("school", "", "escuela", "école lécole", "schule", "scuola", "escola");
+                Add("hospital", "", "hospital", "hôpital lhôpital", "krankenhaus", "ospedale lospedale", "hospital");
+                Add("morning", "", "mañana", "matin", "morgen", "mattina", "manhã");
+                Add("evening", "", "anochecida", "soir", "abend", "sera", "entardecer");
+            }
             return map;
         }
 
@@ -117,6 +141,50 @@ public sealed partial class AdaptationAlignmentService
                 result[i] = Concepts.GetValueOrDefault((language == "" ? "en" : language, word), word);
             }
             return result;
+        }
+
+        // Notebook can compare the same local clues without using subtitle
+        // timings or treating an arbitrary word as a translated concept.
+        private static readonly Dictionary<(string Language, string Word), string> Prose = BuildConcepts(notebook: true);
+        private static readonly HashSet<string> SceneConcepts = Prose.Values
+            .Where(k => k is not ("" or "never")).ToHashSet(StringComparer.Ordinal);
+
+        internal static string[]? PassageConcepts(string text, string language)
+        {
+            if (language is not ("" or "en" or "es" or "fr" or "de" or "it" or "pt"))
+            {
+                return null;
+            }
+            var words = ReadingSyncIndex.Words(text.Normalize());
+            var mapped = SceneWords(words, language);
+            var clues = new List<string>();
+            for (var i = 0; i < mapped.Length; i++)
+            {
+                var word = mapped[i];
+                if (word.Length > 0 && word.All(char.IsDigit))
+                {
+                    clues.Add("#" + word);
+                    continue;
+                }
+                if (Negative(word) || word is "ni" or "ningún" or "ninguna" or "ninguno" or "ne" or "keinen" or "keinem" or "keiner")
+                {
+                    return null;
+                }
+                if (word == words[i] && Prose.TryGetValue((language == "" ? "en" : language, word), out var meaning))
+                {
+                    word = meaning;
+                }
+                else if (language is not ("" or "en") && word == words[i])
+                {
+                    continue;
+                }
+                var key = word == "key" ? word : Key(word);
+                if (key.StartsWith('@') || SceneConcepts.Contains(key))
+                {
+                    clues.Add(key);
+                }
+            }
+            return clues.ToArray();
         }
 
         private static bool SharedEvent(HashSet<string> shared, HashSet<string> dialogue, string[] passage)

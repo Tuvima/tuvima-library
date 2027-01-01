@@ -1,0 +1,131 @@
+using System.Xml.Linq;
+using MediaEngine.Application.Playback;
+
+namespace MediaEngine.Application.Reading;
+
+internal sealed partial record KoReaderEpubPoint
+{
+    private static string TextLanguage(XElement element, string fallback)
+    {
+        foreach (var node in element.AncestorsAndSelf())
+        {
+            if (((string?)node.Attribute(XNamespace.Xml + "lang") ?? (string?)node.Attribute("lang")) is { } tag)
+            {
+                var code = AdaptationAlignmentService.LanguageCode(tag);
+                return code.Length == 0 ? "unknown" : code;
+            }
+        }
+        return fallback;
+    }
+
+    private sealed record Sentence(int Start, int End, string Language, string[] Clues);
+
+    // Keep original UTF-16 boundaries even when an idiom collapses to one
+    // clue. An incomplete sentence at the lookahead limit is never a match.
+    private static IEnumerable<Sentence> Sentences(Passage passage, CancellationToken ct)
+    {
+        var text = passage.Text;
+        var chunk = 0;
+        for (var start = 0; start < text.Length;)
+        {
+            ct.ThrowIfCancellationRequested();
+            var end = start;
+            while (end < text.Length && text[end] is not ('.' or '!' or '?' or '\n' or '…'))
+            {
+                end++;
+            }
+            if (end == text.Length && passage.Truncated)
+            {
+                yield break;
+            }
+            var next = end + 1;
+            while (start < end && !char.IsLetterOrDigit(text[start])) start++;
+            while (end > start && !char.IsLetterOrDigit(text[end - 1])) end--;
+            if (end > start)
+            {
+                while (passage.Chunks[chunk].Offset + passage.Chunks[chunk].Length <= start) chunk++;
+                var language = passage.Chunks[chunk].Language;
+                while (chunk + 1 < passage.Chunks.Count && passage.Chunks[chunk + 1].Offset < end)
+                {
+                    if (passage.Chunks[++chunk].Language != language) language = "mixed";
+                }
+                var clues = end - start > 4000 ? null :
+                    AdaptationAlignmentService.DialogueBook.PassageConcepts(text[start..end], language);
+                yield return new(start, end, language, clues ?? []);
+            }
+            start = next;
+        }
+    }
+
+    private static Highlight? MatchScene(Stream original, Stream alternate, Passage passage,
+        int start, int end, CancellationToken ct)
+    {
+        var text = passage.Text;
+        var suffix = end > start && text[end - 1] is '.' or '!' or '?' or '…';
+        while (start < end && !char.IsLetterOrDigit(text[start])) start++;
+        while (end > start && !char.IsLetterOrDigit(text[end - 1])) end--;
+        var units = Sentences(passage, ct).SkipWhile(s => s.End <= start).TakeWhile(s => s.Start < end).Take(5).ToArray();
+        if (units.Length is 0 or > 4 || units[0].Start != start || units[^1].End != end ||
+            units.Any(s => s.Language != units[0].Language || s.Clues.Length == 0))
+        {
+            return null;
+        }
+        var clues = units.SelectMany(s => s.Clues).ToArray();
+        // Time and place can move in translation. A single verb can move
+        // too (e.g. German inversion), but participants must keep their
+        // order. For multiple actions retain their positions among them.
+        static bool Setting(string key) => key is "dawn" or "dusk" or "midnight" or "castle" or "forest" or
+            "river" or "bridge" or "harbor" or "station" or "lighthouse" or "school" or "hospital" or "house" or "morning" or "evening";
+        if (clues.Where(k => !k.StartsWith('#')).Distinct().Count() < 5 || !clues.Any(k => k.StartsWith('@')) ||
+            !clues.Any(Setting) || clues.Count(k => !k.StartsWith('@') && !k.StartsWith('#') && !Setting(k)) < 2)
+        {
+            return null;
+        }
+        var singleAction = clues.Count(k => k.StartsWith('@')) == 1;
+        bool Movable(string key) => Setting(key) || singleAction && key.StartsWith('@');
+        var ordered = clues.Where(k => !Movable(k)).ToArray();
+        var settings = clues.Where(Movable).Order(StringComparer.Ordinal).ToArray();
+        if (UniqueScene(original)?.Locator != passage.Range(start, end))
+        {
+            return null;
+        }
+        return UniqueScene(alternate, suffix);
+
+        Highlight? UniqueScene(Stream stream, bool punctuation = false)
+        {
+            Highlight? found = null;
+            var remaining = 100000;
+            foreach (var p in Passages(stream, ct))
+            {
+                var window = new Queue<Sentence>();
+                foreach (var sentence in Sentences(p, ct))
+                {
+                    if (--remaining < 0) return null;
+                    if (window.TryPeek(out var head) && head.Language != sentence.Language) window.Clear();
+                    if (sentence.Clues.Length == 0)
+                    {
+                        window.Clear();
+                        continue;
+                    }
+                    window.Enqueue(sentence);
+                    while (window.Count > 4 || window.Sum(s => s.Clues.Length) > clues.Length) window.Dequeue();
+                    if (window.Count == 0 || window.Peek().Start >= p.StartLimit ||
+                        window.Sum(s => s.Clues.Length) != clues.Length) continue;
+                    var candidate = window.SelectMany(s => s.Clues);
+                    if (!candidate.Where(k => !Movable(k)).SequenceEqual(ordered) ||
+                        !candidate.Where(Movable).Order(StringComparer.Ordinal).SequenceEqual(settings)) continue;
+
+                    var left = window.Peek().Start;
+                    var right = sentence.End;
+                    if (punctuation && right < p.Text.Length && p.Text[right] is '.' or '!' or '?' or '…') right++;
+                    if (found != null || right - left > 4000 || p.Range(left, right) is not { } locator)
+                    {
+                        return null;
+                    }
+                    found = new(locator, p.Text[left..right]);
+                }
+            }
+            return found;
+        }
+    }
+}
