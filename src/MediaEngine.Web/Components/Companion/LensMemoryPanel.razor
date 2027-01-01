@@ -99,6 +99,8 @@
     {
         "page" => L["ProgressChoices_Page", p.Position],
         "time" => L["ProgressChoices_Seconds", p.Position],
+        "text" when ReaderLocation.ChapterRange(p.Locator) is { } range =>
+            L["ProgressChoices_Chapter", range.First].Value + " – " + L["ProgressChoices_Chapter", range.Last].Value,
         _ => L["ProgressChoices_Chapter", (ReaderLocation.TryParse(p.Locator?.Split(',')[0].TrimEnd(')') + ")")?.Chapter ?? 0) + 1],
     };
 

@@ -83,7 +83,41 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         using var hidden = HighlightEdition(intro + a + "</p><p hidden='hidden'>Secret</p><p>" + b + tail);
         Assert.Null(NotebookEquivalent.Locate(joined, hidden, single, default));
         using var separate = HighlightEdition(intro + a, b + tail);
-        Assert.Null(NotebookEquivalent.Locate(joined, separate, single, default));
+        var cross = $"epubcfi(/6,/2!/4/2/1:{intro.Length},/4!/4/2/1:{b.Length})";
+        Assert.Equal(cross, NotebookEquivalent.Locate(joined, separate, single, default)?.Locator);
+        Assert.Equal(single, NotebookEquivalent.Locate(separate, joined, cross, default)?.Locator);
+        Assert.Equal(cross, KoReaderEpubPoint.FindExcerpt(separate, a + " " + b, default)?.Locator);
+        Assert.False(PrivateWorldService.Reached(new("text", 0, cross), request));
+        Assert.False(PrivateWorldService.Reached(new("text", 0, cross),
+            request with { Locator = $"epubcfi(/6/4!/4/2/1:{b.Length - 1})" }));
+        Assert.True(PrivateWorldService.Reached(new("text", 0, cross),
+            request with { Locator = $"epubcfi(/6/4!/4/2/1:{b.Length})" }));
+        using var blocked = HighlightEdition(intro + a, "<span hidden='hidden'>Secret</span>", b + tail);
+        Assert.Null(NotebookEquivalent.Locate(joined, blocked, single, default));
+    }
+
+    [Fact]
+    public void HeavyRewriteRequiresDetailsSpreadAcrossBothChaptersInOrder()
+    {
+        const string before = "Beyond the harbour wall ";
+        const string after = " before the tide turned.";
+        const string source = "Captain Tobias lifted a lantern above his shoulders and called towards the lighthouse near Brighton";
+        const string first = "Young Tobias raised one lantern high";
+        const string last = "then shouted for help from lighthouse keepers outside Brighton";
+        using var original = HighlightEdition(before + source + after);
+        using var revised = HighlightEdition(before + first, last + after);
+        var cfi = $"epubcfi(/6/2!/4/2,/1:{before.Length},/1:{before.Length + source.Length})";
+        var cross = $"epubcfi(/6,/2!/4/2/1:{before.Length},/4!/4/2/1:{last.Length})";
+        var match = NotebookEquivalent.Locate(original, revised, cfi, default);
+        Assert.Equal(cross, match?.Locator);
+        Assert.Equal(first + "\n" + last, match?.ChangedText);
+        Assert.Equal(cfi, NotebookEquivalent.Locate(revised, original, cross, default)?.Locator);
+        using var reordered = HighlightEdition(before + last, first + after);
+        Assert.Null(NotebookEquivalent.Locate(original, reordered, cfi, default));
+        using var clustered = HighlightEdition(before + "Tobias lantern lighthouse Brighton. Everyone went away without further discussion" + after);
+        Assert.Null(NotebookEquivalent.Locate(original, clustered, cfi, default));
+        using var duplicate = HighlightEdition(before + first, last + after, before + first, last + after);
+        Assert.Null(NotebookEquivalent.Locate(original, duplicate, cfi, default));
     }
 
     [Fact]

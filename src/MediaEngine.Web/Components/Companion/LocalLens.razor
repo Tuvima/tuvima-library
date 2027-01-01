@@ -318,7 +318,7 @@
         Close();
         if (point.Kind == "time") await Seek.InvokeAsync(point.Position);
         else if (point.Kind == "page") await GoPage.InvokeAsync((int)point.Position);
-        else if (point.Locator is { } cfi) await GoCfi.InvokeAsync(cfi);
+        else if (point.Locator is { } cfi) await GoCfi.InvokeAsync(ReaderLocation.ChapterRange(cfi)?.Start ?? cfi);
     }
     private async Task Poll(CancellationToken token)
     {
