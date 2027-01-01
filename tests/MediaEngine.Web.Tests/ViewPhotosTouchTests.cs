@@ -645,7 +645,9 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
         Assert.Equal(3, cut.FindAll(".view-day-place").Count);
         Assert.Single(cut.FindAll(".media-section-shell--collapsed"));
         if (Environment.GetEnvironmentVariable("TUVIMA_PHOTO_FIXTURES") is { Length: > 0 } directory)
+        {
             File.WriteAllText(Path.Combine(directory, mode + ".html"), cut.Markup);
+        }
         cut.Find(".photo-title button").Click();
         Assert.Empty(cut.FindAll(".media-section-shell--collapsed"));
     }
