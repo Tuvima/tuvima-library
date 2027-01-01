@@ -143,6 +143,9 @@ public static class MetadataFieldConstants
     public const string Characters = "characters";
     public const string ComicCharacterId = "comicvine_character";
     public const string CharacterAlias = "character_external_alias";
+
+    // Provider-supported familiar names for local narration matching only.
+    public const string NarrationName = "character_narration_name";
     public const string NarrativeLocation = "narrative_location";
     public const string NarrativeEvent = "narrative_event";
     public const string NarrativeObject = "narrative_object";

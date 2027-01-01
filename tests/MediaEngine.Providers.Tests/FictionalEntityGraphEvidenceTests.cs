@@ -6,6 +6,21 @@ namespace MediaEngine.Providers.Tests;
 
 public sealed class FictionalEntityGraphEvidenceTests
 {
+    [Fact]
+    public void NarrationUsesOnlyCorroboratedFamiliarNames()
+    {
+        var entity = new WikidataEntityInfo
+        {
+            Id = "Q123",
+            Label = "Alexandra Diaz",
+            Aliases = ["Ali", "Ali Diaz", "Alex", "Other Name", "Ally Diaz"],
+            Claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>(),
+        };
+        var facts = ReconciliationAdapter.BuildFictionalEntityGraphEvidence(entity,
+            new DataExtensionPropertyGroup(), new Dictionary<string, string>()).ScalarStatements;
+        Assert.Equal("Ali", Assert.Single(facts, f => f.ClaimKey == MediaEngine.Domain.MetadataFieldConstants.NarrationName).Value);
+    }
+
     [Theory]
     [InlineData("A traveler", true)]
     [InlineData("Q123", false)]

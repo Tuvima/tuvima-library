@@ -261,6 +261,64 @@ public sealed class FictionalEntityWorkerTests : IDisposable
         return assetId;
     }
 
+    [Theory]
+    [InlineData("Q123456789", false, FictionalEntityType.Character)]
+    [InlineData("Q14514600", false, FictionalEntityType.Organization)]
+    [InlineData("Q123456789", true, FictionalEntityType.Organization)]
+    public async Task IndividualEvidenceRequiresCorroborationAndRespectsExplicitTypes(string kind, bool manual, string expected)
+    {
+        var item = new FictionalEntity
+        {
+            Id = Guid.NewGuid(),
+            WikidataQid = "Q2201",
+            Label = "Explorer",
+            EntitySubType = FictionalEntityType.Organization,
+            AddedByUser = manual,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        await _fictionalEntityRepo.CreateAsync(item);
+        await SeedCanonicalsAsync(item.Id, ("instance_of_qid", kind), ("father_qid", "Q2202"));
+        Assert.Equal(FictionalEntityType.Organization, (await _fictionalEntityRepo.FindByIdAsync(item.Id))!.EntitySubType);
+        await SeedCanonicalsAsync(item.Id, ("gender_qid", "Q2203"));
+        Assert.Equal(expected, (await _fictionalEntityRepo.FindByIdAsync(item.Id))!.EntitySubType);
+    }
+
+    [Fact]
+    public async Task OnlyChangesToCurrentNarrationNamesInvalidateCoverage()
+    {
+        var person = Guid.NewGuid();
+        await _fictionalEntityRepo.CreateAsync(new FictionalEntity
+        {
+            Id = person,
+            Label = "Alexandra Diaz",
+            WikidataQid = "Q2210",
+            EntitySubType = FictionalEntityType.Character,
+            FictionalUniverseQid = "Q2200",
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        var parent = await _workRepo.InsertParentAsync(MediaType.Books, "series:names", null, null);
+        var work = await _workRepo.InsertChildAsync(MediaType.Books, parent, 1);
+        var asset = await SeedAssetForExistingWorkAsync(work, "novel.epub");
+        var claims = new MetadataClaimRepository(_db);
+        var sync = new MediaEngine.Storage.Playback.ReadingSyncRepository(_db);
+        const string key = MetadataFieldConstants.NarrationName;
+        Task Refresh(bool include) => claims.ReplaceCurrentProviderClaimsAsync(person, WellKnownProviders.Wikidata,
+            [key], include ? [new MetadataClaim
+            {
+                Id = Guid.NewGuid(), EntityId = person, ProviderId = WellKnownProviders.Wikidata,
+                ClaimKey = key, ClaimValue = "Ali", Confidence = 1, ClaimedAt = DateTimeOffset.UtcNow,
+            }] : []);
+        await Refresh(true);
+        Assert.Contains((person, "Ali"), sync.NarrationCast("Q2200"));
+        using var connection = _db.CreateConnection();
+        connection.Execute("INSERT INTO narration_evidence VALUES (@asset,'hash','Q123','Q2200',2,'[]',0)", new { asset });
+        await Refresh(true);
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT count(*) FROM narration_evidence"));
+        await Refresh(false);
+        Assert.DoesNotContain((person, "Ali"), sync.NarrationCast("Q2200"));
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT count(*) FROM narration_evidence"));
+    }
+
     private Task SeedCanonicalsAsync(Guid entityId, params (string Key, string Value)[] values)
     {
         return _canonicalRepo.UpsertBatchAsync(values

@@ -147,6 +147,27 @@ public sealed class RelationshipPopulationServiceTests : IDisposable
         Assert.Equal("wikidata", appearance.SourceProvider);
     }
 
+    [Theory]
+    [InlineData("Q14514600::ensemble", false, FictionalEntityType.Character)]
+    [InlineData("Q14514600", true, FictionalEntityType.Character)]
+    [InlineData("Q43229::organization", false, FictionalEntityType.Organization)]
+    [InlineData("Q145146000::other", false, FictionalEntityType.Organization)]
+    public async Task GroupPartsUseTheSourceClass(string classes, bool alreadyKnown, string expected)
+    {
+        var group = await CreateEntityAsync("Q-group", FictionalEntityType.Organization);
+        if (alreadyKnown)
+        {
+            await CreateEntityAsync("Q-member", FictionalEntityType.Character);
+        }
+
+        await CreateService().PopulateAsync(group.WikidataQid,
+            new Dictionary<string, string> { ["instance_of_qid"] = classes }, "Q-universe", "Universe",
+            statementEvidence: [Statement("has_parts_qid", "Q-member", [])], maxDepth: 0);
+
+        Assert.Equal(expected, (await _entities.FindByQidAsync("Q-member"))!.EntitySubType);
+        Assert.Equal(FictionalEntityType.Organization, (await _entities.FindByQidAsync("Q-group"))!.EntitySubType);
+    }
+
     [Fact]
     public async Task PopulateAsync_CreatesEventAndObjectTargetsWithTheirFirstClassTypes()
     {

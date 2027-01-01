@@ -181,6 +181,11 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
             .GroupBy(statement => statement.ClaimKey, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<FictionalEntityRelationshipStatement>)group.ToList(), StringComparer.OrdinalIgnoreCase);
 
+        // P527 identifies individuals for a group of fictional characters. Ordinary
+        // organizations can contain suborganizations and objects can contain components.
+        var characterGroup = GetCanonicalFallbackStatements(canonicalValues, "instance_of_qid")
+            .Any(type => NormalizeQid(type.TargetQid) == "Q14514600");
+
         foreach (var (claimKey, (relType, targetEntityType)) in RelationshipClaimMap.Map)
         {
             ct.ThrowIfCancellationRequested();
@@ -207,7 +212,7 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
                                 targetQid,
                                 FictionalEntity.ReadableLabel(statement.TargetLabel)
                                     ?? canonicalTargets.FirstOrDefault(t => NormalizeQid(t.TargetQid) == targetQid)?.TargetLabel,
-                                ResolveTargetEntityType(claimKey, targetEntityType, sourceEntity?.EntitySubType),
+                                ResolveTargetEntityType(claimKey, targetEntityType, sourceEntity?.EntitySubType, characterGroup),
                                 universeQid,
                                 universeLabel,
                                 currentDepth,
@@ -381,10 +386,11 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
     private static string ResolveTargetEntityType(
         string claimKey,
         string configuredTargetType,
-        string? sourceEntityType) => claimKey switch
+        string? sourceEntityType, bool characterGroup) => claimKey switch
         {
             "part_of_qid" when sourceEntityType is FictionalEntityType.Event or FictionalEntityType.Object => sourceEntityType,
             "has_parts_qid" when sourceEntityType == FictionalEntityType.Object => FictionalEntityType.Object,
+            "has_parts_qid" when characterGroup => FictionalEntityType.Character,
             _ => configuredTargetType,
         };
 

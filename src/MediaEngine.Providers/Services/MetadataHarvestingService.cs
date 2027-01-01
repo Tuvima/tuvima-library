@@ -310,13 +310,16 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
 
             // A successful graph refresh may withdraw a character identifier. Retain its history
             // but only trust the current observation. An unavailable graph leaves it untouched.
-            if (request.EntityType == EntityType.Character && graphEvidence is not null
+            if (request.EntityType is EntityType.Character or EntityType.Organization && graphEvidence is not null
                 && provider.ProviderId == WellKnownProviders.Wikidata)
             {
-                var aliases = domainClaims.Where(c => c.ClaimKey == MetadataFieldConstants.CharacterAlias).ToList();
+                string[] fields = request.EntityType == EntityType.Character
+                    ? [MetadataFieldConstants.CharacterAlias, MetadataFieldConstants.NarrationName]
+                    : [MetadataFieldConstants.NarrationName];
+                var aliases = domainClaims.Where(c => fields.Contains(c.ClaimKey)).ToList();
                 await _claimRepo.ReplaceCurrentProviderClaimsAsync(request.EntityId, provider.ProviderId,
-                    [MetadataFieldConstants.CharacterAlias], aliases, ct).ConfigureAwait(false);
-                domainClaims.RemoveAll(c => c.ClaimKey == MetadataFieldConstants.CharacterAlias);
+                    fields, aliases, ct).ConfigureAwait(false);
+                domainClaims.RemoveAll(c => fields.Contains(c.ClaimKey));
             }
             if (domainClaims.Count > 0)
             {

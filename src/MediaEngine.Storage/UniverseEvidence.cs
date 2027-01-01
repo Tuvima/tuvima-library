@@ -45,7 +45,7 @@ internal static class UniverseEvidence
     internal static void RefreshBook(SqliteConnection connection, SqliteTransaction transaction, Guid asset)
         => connection.Execute(BookIdentitySql, new { asset }, transaction);
 
-    // P31 class IDs only. Keep ambiguous evidence unchanged. Positions and literary
+    // Prefer P31 class IDs. Keep ambiguous evidence unchanged. Positions and literary
     // series are contextual facts, never characters or story events.
     internal const string ClassifySql = """
         WITH RECURSIVE types(id,part,rest) AS (
@@ -74,6 +74,18 @@ internal static class UniverseEvidence
             END kind FROM types
         ), classified AS (
             SELECT id,min(kind) kind FROM evidence GROUP BY id HAVING count(distinct kind)=1
+            UNION ALL
+            -- A relationship target can arrive as an organization before its own
+            -- enrichment. For an unknown class require two independent personal facts.
+            SELECT f.id,'Character' FROM fictional_entities f
+            WHERE f.id=@entity AND f.entity_sub_type='Organization'
+              AND EXISTS (SELECT 1 FROM types WHERE id=f.id AND part GLOB 'Q[1-9]*')
+              AND NOT EXISTS (SELECT 1 FROM evidence WHERE id=f.id AND kind IS NOT NULL)
+              AND EXISTS (SELECT 1 FROM canonical_values WHERE entity_id=f.id AND key='gender_qid'
+                          AND value GLOB 'Q[1-9]*' AND is_conflicted=0 AND needs_review=0)
+              AND EXISTS (SELECT 1 FROM canonical_values WHERE entity_id=f.id
+                          AND key IN ('father_qid','mother_qid','sibling_qid','spouse_qid','child_qid')
+                          AND value GLOB 'Q[1-9]*' AND is_conflicted=0 AND needs_review=0)
         )
         UPDATE fictional_entities AS f SET entity_sub_type=c.kind FROM classified c
         WHERE f.id=c.id AND f.added_by_user=0 AND f.entity_sub_type<>c.kind;
