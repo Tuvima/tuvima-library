@@ -523,7 +523,9 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
             if (gallery.GalleryKind == "manual" || (gallery.SmartRuleJson is { } rule
                 && !ViewSmartGalleryRules.IsDocumentView(rule)
                 && MatchesItem(connection, itemId, gallery.PersonalSpaceId, rule, ct)))
+            {
                 result.Add(gallery.Id);
+            }
         }
         return result;
     }

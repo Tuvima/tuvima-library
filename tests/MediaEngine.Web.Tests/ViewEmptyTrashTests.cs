@@ -832,8 +832,11 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         var items = Enumerable.Range(0, 12).Select(i => Photo($"Photo-{i}")).ToArray();
         items[5] = items[5] with
         {
-            Description = "Lunch above the beach in Positano.", LocationName = "Positano, Italy",
-            Rating = 4, DeviceModel = "iPhone 15 Pro", Tags = ["Summer", "Food"]
+            Description = "Lunch above the beach in Positano.",
+            LocationName = "Positano, Italy",
+            Rating = 4,
+            DeviceModel = "iPhone 15 Pro",
+            Tags = ["Summer", "Food"]
         };
         LocalAssetDto? picked = null;
         var viewer = Render<ViewImmersiveViewer>(parameters => parameters
@@ -857,7 +860,10 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         Assert.Equal("true", strip[4].GetAttribute("aria-current"));
         strip[6].Click();
         Assert.Equal(items[7], picked);
-        if (!viewer.FindAll(".media-viewer__info").Any()) viewer.Find(".photo-actions button[aria-pressed]").Click();
+        if (!viewer.FindAll(".media-viewer__info").Any())
+        {
+            viewer.Find(".photo-actions button[aria-pressed]").Click();
+        }
         var info = viewer.Find(".media-viewer__info");
         Assert.Contains("Lunch above the beach", info.TextContent);
         Assert.Contains("★★★★☆", info.TextContent);

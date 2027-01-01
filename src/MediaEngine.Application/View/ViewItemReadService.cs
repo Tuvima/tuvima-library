@@ -36,12 +36,16 @@ internal sealed class ViewItemReadService(
         }
 
         if (!decision.IsAllowed || assets.Find(id, ct) is not { } item)
+        {
             return ViewOutcome.Denied(decision.Outcome);
+        }
 
         var viewer = (await identity.ResolveAuthorityAsync(ct)).ActiveProfileId;
         var visible = ViewItemCapabilities.ForViewer(item, viewer);
         if (viewer is { } owner && item.OwnerProfileId == owner && item.MediaKind == "image")
+        {
             visible = visible with { GalleryIds = galleries.GetContainingGalleryIds(id, owner, ct) };
+        }
         return visible;
     }
 
