@@ -11,6 +11,58 @@ namespace MediaEngine.Application.Tests;
 public sealed class AdaptationAlignmentTests
 {
     [Fact]
+    public void ShortQuotesNeedDistinguishingWordsInsideTheQuote()
+    {
+        const string familiar = "I really do not know";
+        const string specific = "Check the cobalt compass again";
+        var filler = string.Join(" ", Enumerable.Repeat("rain", 4000));
+        var index = new AdaptationIndex([filler, $"{familiar} why the bronze lantern fell. {specific}."], default);
+        Assert.Empty(index.Match([new(0, 10000, 12000, $"Lantern? {familiar}")], [], default));
+        Assert.Single(index.Match([new(0, 10000, 12000, specific)], [], default));
+    }
+
+    [Fact]
+    public void ExchangesRequireDistinctDetailsCloseTogetherInOneUnambiguousPassage()
+    {
+        var filler = string.Join(" ", Enumerable.Repeat("rain", 4000));
+        const string paragraph = "The cobalt compass was locked inside the amber lighthouse beside the bronze lantern.";
+        string[] sections = [filler, paragraph];
+        var index = new AdaptationIndex(sections, default);
+        var first = new SubtitleLine(0, 10000, 12000, "Look at the cobalt compass.");
+        var last = new SubtitleLine(1, 13000, 15000, "Try the amber lighthouse.");
+        SubtitleLine[] lines = [first, last];
+        var hit = Assert.Single(index.AddExchanges([], lines, default));
+        Assert.Equal(1, hit.Book.SpineIndex);
+        Assert.Equal(10000, hit.Screen.Start);
+        Assert.Equal(15000, hit.Screen.End);
+        Assert.Equal(0, hit.PhraseLength);
+        Assert.Equal(4, hit.SharedWords);
+        Assert.Equal(hit, Assert.Single(index.AddExchanges([hit], lines, default)));
+        Assert.Empty(index.Exchanges([first, last with { Text = first.Text }], default));
+        Assert.Empty(index.Exchanges([first, last with { StartMs = 16000, EndMs = 18000 }], default));
+        Assert.Empty(new AdaptationIndex([filler, paragraph, paragraph], default).Exchanges(lines, default));
+
+        var book = new AdaptationAlignmentService.DialogueBook(sections);
+        Assert.Empty(book.Exchanges(lines, null, null, 14999, default));
+        Assert.Equal(hit, Assert.Single(book.Exchanges(lines, null, null, 15000, default)).Item);
+        Assert.Empty(book.Exchanges(lines, 0, 1, 0, default));
+        Assert.Equal(hit, Assert.Single(book.Exchanges(lines, 1, 1, 0, default)).Item);
+    }
+
+    [Fact]
+    public void RecapEvidenceRequiresContinuousDialogueOutsideTheEarlierOpening()
+    {
+        const string caption = "The crew watched a ship appear in the harbour.";
+        var first = new SubtitleLine(0, 100000, 102000, "The crew watched a ship");
+        var last = new SubtitleLine(1, 103000, 105000, "appear in the harbour.");
+        Assert.True(AdaptationAlignmentService.RepeatsDialogue(caption, [first, last], default));
+        Assert.False(AdaptationAlignmentService.RepeatsDialogue(first.Text, [first, last], default));
+        Assert.False(AdaptationAlignmentService.RepeatsDialogue(caption,
+            [first, last with { StartMs = 106000, EndMs = 109000 }], default));
+        Assert.False(AdaptationAlignmentService.RepeatsDialogue(caption, [new(0, 10000, 13000, caption)], default));
+    }
+
+    [Fact]
     public void AutomaticQuotesRequireDistinctiveContinuousDialogueUniqueInBothFiles()
     {
         const string line = "The crew watched a ship appear in the harbour.";

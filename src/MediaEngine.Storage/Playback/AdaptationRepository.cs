@@ -131,36 +131,24 @@ public sealed partial class AdaptationRepository(IDatabaseConnection database)
             var json = JsonSerializer.Serialize(new { Version = version, row.ScreenHash, row.BookHash, row.Track, row.Stamp, speech });
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         }
-        // Speech proposals now include compressed scene matches. Leave any reviewed
-        // list pinned, including other profiles' decisions and corrections.
-        if (speech)
+        // Reviews are keyed by revision and proposal index. Preserve the exact
+        // reviewed list for any profile, mode, edition and track. Only rebuild
+        // unreviewed lists when adding multi-line caption candidates.
+        int[] revisions = (speech, localAi) switch
         {
-            var previousSpeech = Revision(localAi ? 5 : 4);
-            var original = Revision(localAi ? 3 : 2);
-            var legacy = Revision(1);
-            var existing = db.QueryFirstOrDefault<string>("""
-                SELECT revision FROM adaptation_reviews WHERE screen_id=@screen AND book_id=@book
-                AND (revision=@previousSpeech OR revision=@original OR (@localAi=0 AND revision=@legacy))
-                ORDER BY revision=@legacy DESC, revision=@original DESC LIMIT 1
-                """, new { screen, book, previousSpeech, original, legacy, localAi }, tx);
-            return new(screen, book, row.Track, row.ScreenPath, row.BookPath,
-                existing ?? Revision(localAi ? 7 : 6), true, localAi);
-        }
-
-        // Keep assisted proposals separate. Never replace an existing list or transfer decisions by index.
-        if (localAi)
-        {
-            return new(screen, book, row.Track, row.ScreenPath, row.BookPath, Revision(3), speech, true);
-        }
-
-        // An existing decision references an immutable candidate by revision and index.
-        // Pin reviewed lists rather than silently moving someone's approved position.
-        var previous = Revision(1);
-        var reviewed = db.ExecuteScalar<int>("""
-            SELECT EXISTS(SELECT 1 FROM adaptation_reviews
-                WHERE screen_id=@screen AND book_id=@book AND revision=@previous)
-            """, new { screen, book, previous }, tx) != 0;
-        return new(screen, book, row.Track, row.ScreenPath, row.BookPath, reviewed ? previous : Revision(2), speech);
+            (true, true) => [3, 5, 7],
+            (true, false) => [1, 2, 4, 6],
+            (false, true) => [3],
+            _ => [1, 2]
+        };
+        var prior = revisions.Select(Revision).ToArray();
+        var reviewed = db.Query<string>("""
+            SELECT DISTINCT revision FROM adaptation_reviews
+            WHERE screen_id=@screen AND book_id=@book AND revision IN @prior
+            """, new { screen, book, prior }, tx).ToHashSet();
+        var current = row.Track == null ? revisions[^1] : localAi ? 9 : 8;
+        return new(screen, book, row.Track, row.ScreenPath, row.BookPath,
+            prior.FirstOrDefault(reviewed.Contains) ?? Revision(current), speech, localAi);
     }
 
     internal static bool LooksEnglish(IEnumerable<string> sample)

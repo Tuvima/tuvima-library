@@ -200,6 +200,7 @@ public sealed class StoryMomentTests
     [InlineData("TV", false, true, "speech")]
     [InlineData("Movies", true, true, "parallel")]
     [InlineData("TV", true, true, "parallel")]
+    [InlineData("TV", true, false, "recap")]
     public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic,
         bool rewrite = false, string mode = "eng")
     {
@@ -268,7 +269,7 @@ public sealed class StoryMomentTests
             {
                 var subtitlesForMatch = new SubtitleIndexRepository(database);
                 var indexed = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
-                    null, 2, parallel ? "eng" : mode, "v1", null);
+                    null, 2, parallel || mode == "recap" ? "eng" : mode, "v1", null);
                 if (parallel)
                 {
                     await subtitlesForMatch.SaveIndexedTrackAsync(indexed with
@@ -310,6 +311,33 @@ public sealed class StoryMomentTests
                         confidence,source_provider,provenance,is_supplemental,discovered_at)
                         VALUES(@edge,'work-adaptation|test','Q101',@predicate,'Q102',0.9,'wikidata','Wikidata',0,datetime('now'));
                     """, new { show, book.WorkId, edge = Guid.NewGuid(), predicate = kind == "TV" ? "derivative_work" : "based_on" });
+                if (mode == "recap")
+                {
+                    film.RootWorkId = show;
+                    film.SeasonNumber = "1";
+                    film.EpisodeNumber = "2";
+                    var original = Insert(kind, "original.mkv");
+                    original.RootWorkId = show;
+                    original.SeasonNumber = "1";
+                    original.EpisodeNumber = "1";
+                    db.Execute("UPDATE works SET parent_work_id=@show,work_kind='child' WHERE id=@WorkId",
+                        new { show, original.WorkId });
+                    await subtitlesForMatch.SaveIndexedTrackAsync(indexed with
+                    {
+                        TrackId = Guid.NewGuid(),
+                        AssetId = original.AssetId,
+                        Language = "eng"
+                    }, [new(0, 240000, 243000, "The crew watched a ship appear in the harbour.")],
+                        [], "", DateTimeOffset.UtcNow);
+                    Task<VersionComparison?> Both(Guid id, StoryMomentRequest input) =>
+                        automaticReader.CompareAsync(id, input, [film, original, book], true, null!, pair, state, preferences, default);
+                    Assert.Null(await Both(film.AssetId, scene));
+                    Assert.Equal(original.AssetId, (await Both(book.AssetId, page))?.ScreenAsset);
+                    Assert.Equal(film.AssetId, (await Read(book.AssetId, page))?.ScreenAsset);
+                    original.RootWorkId = Guid.NewGuid();
+                    Assert.Null(await Both(book.AssetId, page));
+                    return;
+                }
                 Assert.Null(await Read(book.AssetId, page, false));
                 Assert.Null(await Read(film.AssetId, scene with { PositionSeconds = 11 }));
                 var match = await Read(book.AssetId, page);

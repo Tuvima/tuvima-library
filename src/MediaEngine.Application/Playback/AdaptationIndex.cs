@@ -363,6 +363,14 @@ public sealed partial class AdaptationIndex
                     continue;
                 }
             }
+            // In a novel, stock lines turn up even in unrelated episodes. A
+            // short quotation must carry its own distinguishing evidence.
+            // Rewritten exchanges are evaluated separately across nearby cues.
+            if (subtitles.Count > 0 && _passages.Count >= 100 && hit.Phrase < 9 && !agree &&
+                (hit.Phrase < 5 || !SpecificPhrase(w.Words, p.Words, hit.Phrase)))
+            {
+                continue;
+            }
             var phraseLength = hit.Phrase;
             SubtitleLine? cue = null;
             if (subtitles.Count == 0 && hit.Phrase >= 5)

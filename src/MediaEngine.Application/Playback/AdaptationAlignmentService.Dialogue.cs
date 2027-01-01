@@ -1,6 +1,7 @@
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Playback;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Application.Playback;
 
@@ -17,6 +18,28 @@ public sealed partial class AdaptationAlignmentService
     {
         internal string Language { get; } = LanguageCode(language);
         private readonly string[][] _words = sections.Select(ReadingSyncIndex.Words).ToArray();
+
+        private AdaptationIndex? _index;
+
+        internal IEnumerable<(AdaptationCandidate Item, string Text)> Exchanges(IReadOnlyList<SubtitleLine> lines,
+            int? spine, int? word, long at, CancellationToken ct)
+        {
+            _index ??= new AdaptationIndex(sections, ct);
+            foreach (var item in _index.Exchanges(lines, ct))
+            {
+                if (spine != null ? item.Book.SpineIndex != spine || word == null || word < item.Book.Start || word > item.Book.End :
+                    item.Screen.End > at || at - item.Screen.Start >= 45000)
+                {
+                    continue;
+                }
+                var text = string.Join(" ", lines.Where(c => c.StartMs >= item.Screen.Start && c.EndMs <= item.Screen.End)
+                    .OrderBy(c => c.StartMs).Select(c => c.Text));
+                if (text.Length is > 0 and <= 600)
+                {
+                    yield return (item, text);
+                }
+            }
+        }
 
         internal IEnumerable<Quote> Quotes(IReadOnlyList<SubtitleLine> lines, int? spine, int? word, long at, CancellationToken ct)
         {
@@ -107,7 +130,7 @@ public sealed partial class AdaptationAlignmentService
     }
 
     internal async Task<Dialogue?> AutomaticAsync(Guid asset, StoryMomentRequest request, IReadOnlySet<Guid> visible,
-        CancellationToken ct)
+        IReadOnlyDictionary<Guid, DisplayWorkRow> files, CancellationToken ct)
     {
         var reading = request.BookSpine != null;
         var ids = store.LinkedAssets(asset, reading, visible, ct);
@@ -156,8 +179,16 @@ public sealed partial class AdaptationAlignmentService
                     {
                         matches = book.ContextMatches(lines, request.BookSpine, request.BookWord, at, ct, language).Take(2).ToArray();
                     }
+                    if (matches.Length == 0)
+                    {
+                        matches = book.Exchanges(lines, request.BookSpine, request.BookWord, at, ct).Take(2).ToArray();
+                    }
                     foreach (var (item, text) in matches)
                     {
+                        if (await RepriseAsync(source, item.Screen.Start, text, files, ct))
+                        {
+                            continue;
+                        }
                         if (possible != null)
                         {
                             ambiguous = true;
@@ -173,7 +204,8 @@ public sealed partial class AdaptationAlignmentService
                     {
                         var alternatives = tracks.Where(t => LanguageCode(t.Language) == book.Language).Take(2).ToArray();
                         if (alternatives.Length == 1 &&
-                            await ParallelAsync(source, book, lines, alternatives[0], request, at, ct) is { } translated)
+                            await ParallelAsync(source, book, lines, alternatives[0], request, at, ct) is { } translated &&
+                            !await RepriseAsync(source, translated.Start, translated.Caption, files, ct))
                         {
                             ambiguous = possible != null;
                             possible = translated;
@@ -203,7 +235,8 @@ public sealed partial class AdaptationAlignmentService
                 var quote = quotes.Where(q => q.Spine == item.Book.SpineIndex && q.Word >= item.Book.Start &&
                     q.Word + q.Length - 1 <= item.Book.End && q.Start <= item.Screen.Start && item.Screen.End <= q.End)
                     .OrderByDescending(q => q.Length).FirstOrDefault();
-                if (quote == null || book.Preview(item.Book, ct) is not { } preview)
+                if (quote == null || book.Preview(item.Book, ct) is not { } preview ||
+                    await RepriseAsync(source, quote.Start, quote.Text, files, ct))
                 {
                     continue;
                 }
