@@ -95,6 +95,23 @@ public sealed class PlatformServicePinTests
     }
 
     [Fact]
+    public async Task StatusPollYieldsWhileOpenButDoesNotRestartTheNarrationQuietPeriod()
+    {
+        var tracker = new InteractiveRequestTracker();
+        var quiet = TimeSpan.FromMilliseconds(100);
+        using (tracker.Begin(statusPoll: true))
+        {
+            await Task.Delay(quiet + TimeSpan.FromMilliseconds(25));
+            Assert.True(tracker.HasForegroundPressure(quiet));
+        }
+
+        Assert.False(tracker.HasForegroundPressure(quiet));
+        Assert.True(tracker.HasPressure(TimeSpan.FromSeconds(10)));
+        tracker.Begin().Dispose();
+        Assert.True(tracker.HasForegroundPressure(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public void InteractiveRequestTracker_ReportsPressureWhileARequestIsOpenAndAfterItEnds()
     {
         var tracker = new InteractiveRequestTracker();

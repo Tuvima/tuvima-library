@@ -15,7 +15,11 @@ public sealed class InteractiveRequestTrackingMiddleware(
             return;
         }
 
-        using var request = tracker.Begin();
+        var http = context.Request;
+        var statusPoll = HttpMethods.IsGet(http.Method) &&
+            (http.Path == "/playback/playing-now" || http.Path == "/api/v1/watch-together/invites")
+            || HttpMethods.IsPost(http.Method) && http.Path == "/auth/session/validate";
+        using var request = tracker.Begin(statusPoll);
         await next(context).ConfigureAwait(false);
     }
 

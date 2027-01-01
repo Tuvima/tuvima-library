@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1884; api=0; web-client=56
+# scopes: contracts=1885; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -16682,6 +16682,12 @@
   HiddenForSpoilers: System.Boolean | json=hidden_for_spoilers | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"universe_qid":"sample","subject_kind":"sample","subject_label":"sample","subject_qid":"sample","person_id":"11111111-2222-3333-4444-555555555555","groups":[],"total_works":7,"works_without_character_data":7,"works_not_yet_checked":7,"hidden_for_spoilers":true}
 
+[contracts] MediaEngine.Contracts.Universe.NarrationCoverageDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  CheckedSeconds: System.Int64 | json=checked_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  TotalSeconds: System.Int64 | json=total_seconds | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  State: System.String | json=state | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Universe.SharedEntityArtworkDto
   kind=class | converter=default | number-handling=default | unmapped=default
   id: System.Guid | json=id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -16893,6 +16899,7 @@
 
 [contracts] MediaEngine.Contracts.Universe.UniverseContentsDto
   kind=class | converter=default | number-handling=default | unmapped=default
+  Narration: MediaEngine.Contracts.Universe.NarrationCoverageDto | json=narration | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=WhenWritingNull | converter=default | number-handling=default | extension-data=no
   Links: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseLinkDto> | json=links | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Sections: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseContentsSectionDto> | json=sections | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Timeline: MediaEngine.Contracts.Universe.UniverseTimelineDto | json=timeline | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no

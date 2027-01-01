@@ -68,6 +68,7 @@ public sealed class EngineApiClientUniversePageTests
                 "links": [ { "from": "11111111-1111-1111-1111-111111111111", "to": "22222222-2222-2222-2222-222222222222", "kind": "part_of" } ],
                 "sections": [ { "key": "factions", "label": "Factions", "count": 1, "tiles": [ { "id": "11111111-1111-1111-1111-111111111111", "label": "House Test", "picture_url": "/stream/artwork/a?size=m", "logo_url": "/stream/artwork/b?size=m" } ] } ],
                 "timeline": { "default_order": "release", "stops": [ { "id": "22222222-2222-2222-2222-222222222222", "label": "The Battle", "kind": "events", "picture_url": "/stream/artwork/c?size=m" } ] },
+                "narration": { "checked_seconds": 72, "total_seconds": 3600, "state": "pending" },
                 "hidden_count": 2
               }
             }
@@ -81,6 +82,9 @@ public sealed class EngineApiClientUniversePageTests
         Assert.Equal("http://localhost:61495/stream/artwork/b?size=m", tile.LogoUrl);
         Assert.Equal("http://localhost:61495/stream/artwork/c?size=m", contents.Timeline!.Stops.Single().PictureUrl);
         Assert.Equal(2, contents.HiddenCount);
+        Assert.Equal(72, contents.Narration!.CheckedSeconds);
+        Assert.Equal(3600, contents.Narration.TotalSeconds);
+        Assert.Equal("pending", contents.Narration.State);
         Assert.Equal(tile.Id, Assert.Single(contents.Links).From);
     }
 

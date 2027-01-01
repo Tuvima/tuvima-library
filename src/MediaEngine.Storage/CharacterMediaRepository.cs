@@ -34,6 +34,8 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
         public string? Seconds { get; init; }
         public string? Recording { get; init; }
         public string? Narration { get; init; }
+        public long Duration { get; init; }
+        public long Samples { get; init; }
         public Guid? Track { get; init; }
     }
 
@@ -41,7 +43,10 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
     {
         using var connection = db.CreateConnection();
         return connection.Query<FileRow>(new CommandDefinition("""
-            SELECT selected.id SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash, n.hits Narration,
+            SELECT min(selected.id) SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash, n.hits Narration,
+                   coalesce(n.samples,0) Samples,
+                   CASE WHEN w.media_type='Audiobooks' THEN (SELECT CAST(value AS INTEGER)
+                       FROM canonical_values WHERE entity_id=a.id AND key='duration_sec') ELSE 0 END Duration,
                    (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='audiobook_recording_key') Recording,
                    CAST(COALESCE(s.progress_pct,0) AS REAL) Progress,
                    CASE WHEN json_valid(s.extended_properties) THEN json_extract(s.extended_properties,'$.cfi') END Cfi,
@@ -63,6 +68,9 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
             LEFT JOIN user_states s ON s.asset_id=a.id AND s.user_id=@profile AND s.content_hash=a.content_hash
             WHERE selected.id IN @assets AND a.is_orphaned=0 AND a.derived_from_asset_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id=a.library_id COLLATE NOCASE)
+            -- Several selected parts can expand to the same recording. Count each
+            -- file once before applying the read limit, with one stable group key.
+            GROUP BY a.id
             ORDER BY a.edition_id,a.id LIMIT 512
             """, new { profile, assets = assets.Select(GuidSql.ToBlob).ToArray() }, cancellationToken: ct)).AsList();
     }

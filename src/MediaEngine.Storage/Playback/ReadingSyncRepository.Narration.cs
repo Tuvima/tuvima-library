@@ -15,16 +15,42 @@ public sealed class NarrationSample
     public int Samples { get; init; }
     public required string Hits { get; init; }
 
-    // Preserve the original three checkpoints. Each subsequent round advances within
-    // those same thirds, without reusing any audio as independent dialogue evidence.
-    public long StartSeconds
+    public long StartSeconds => new NarrationPlan(Duration).Window(Samples).Start;
+    public long LengthSeconds => new NarrationPlan(Duration).Window(Samples).Length;
+}
+
+// Keep every previously persisted checkpoint at its original offset. After all
+// full rounds, read the opening and the seams between thirds exactly once.
+public readonly record struct NarrationPlan(long Seconds)
+{
+    private long Lanes => Math.Clamp(Seconds / 32, 1, 3);
+    private long Span => Seconds / Lanes;
+    private long Rounds => (Span - 8) / 24;
+    private long Regular => Rounds * Lanes;
+    private long Gap => Span - Rounds * 24;
+    private long Tail => Gap - 8 + Seconds % Lanes;
+
+    public long Count => Seconds < 32 ? 0 : Regular + Lanes + (Tail > 0 ? 1 : 0);
+
+    public (long Start, long Length) Window(long index)
     {
-        get
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+        if (index < Regular)
         {
-            var lanes = Math.Min(3, Duration / 32);
-            ArgumentOutOfRangeException.ThrowIfZero(lanes);
-            return 8 + Duration / lanes * (Samples % lanes) + Samples / lanes * 24;
+            return (8 + Span * (index % Lanes) + index / Lanes * 24, 24);
         }
+        var lane = index - Regular;
+        return lane == 0 ? (0, 8) : (lane * Span + 8 - Gap, lane == Lanes ? Tail : Gap);
+    }
+
+    public long Covered(long completed)
+    {
+        if (completed >= Count)
+        {
+            return Count == 0 ? 0 : Seconds;
+        }
+        return completed <= Regular ? Math.Max(0, completed) * 24 : Regular * 24 + 8 + (completed - Regular - 1) * Gap;
     }
 }
 
@@ -34,6 +60,7 @@ public sealed partial class ReadingSyncRepository
     public NarrationSample? NextNarration(CancellationToken ct)
     {
         using var db = database.CreateConnection();
+        db.CreateFunction("narration_windows", static (long duration) => new NarrationPlan(duration).Count, isDeterministic: true);
         return db.QueryFirstOrDefault<NarrationSample>(new CommandDefinition("""
             SELECT a.id Asset, a.file_path_root Path, a.content_hash Hash,
                    w.wikidata_qid Work, c.universe_qid Universe,
@@ -51,9 +78,7 @@ public sealed partial class ReadingSyncRepository
               AND a.is_orphaned=0 AND a.derived_from_asset_id IS NULL
               AND coalesce(n.retry_after,0)<=unixepoch()
               AND CAST(d.value AS INTEGER)>=32
-              AND coalesce(n.samples,0)<CASE WHEN CAST(d.value AS INTEGER)<96
-                  THEN CAST(d.value AS INTEGER)/32
-                  ELSE 3*min(8,(CAST(d.value AS INTEGER)/3-8)/24) END
+              AND coalesce(n.samples,0)<narration_windows(CAST(d.value AS INTEGER))
               AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id=a.library_id COLLATE NOCASE)
               AND NOT EXISTS (SELECT 1 FROM subtitle_index_tracks t WHERE t.asset_id=a.id AND t.state='Indexed')
               AND EXISTS (SELECT 1 FROM fictional_entities f WHERE f.fictional_universe_qid=c.universe_qid

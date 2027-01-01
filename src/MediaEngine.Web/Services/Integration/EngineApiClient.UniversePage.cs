@@ -114,6 +114,7 @@ public sealed partial class EngineApiClient
     // Pictures come from the Engine as addresses on the Engine; the Dashboard is served from elsewhere, so each is made absolute.
     private UniverseContentsDto NormalizeUniverseContents(UniverseContentsDto contents) => new()
     {
+        Narration = contents.Narration,
         Links = contents.Links,
         Sections = contents.Sections.Select(section => new UniverseContentsSectionDto
         {

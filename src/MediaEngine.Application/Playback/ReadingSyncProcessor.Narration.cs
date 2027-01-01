@@ -28,7 +28,7 @@ public sealed partial class ReadingSyncProcessor
             var decoded = await ffmpeg.RunBackgroundAsync(new string[]
             {
                 "-nostdin", "-v", "error", "-ss", start.ToString(CultureInfo.InvariantCulture),
-                "-i", sample.Path, "-t", "24", "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000",
+                "-i", sample.Path, "-t", sample.LengthSeconds.ToString(CultureInfo.InvariantCulture), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000",
                 "-c:a", "pcm_s16le", "-n", path
             }, ct).ConfigureAwait(false);
             if (decoded.ExitCode != 0)
@@ -50,7 +50,7 @@ public sealed partial class ReadingSyncProcessor
                 }
                 _englishRecordings.Add((sample.Work, sample.Recording));
             }
-            foreach (var cue in WithinExcerpt(segments, 24000).OrderBy(c => c.EndMs))
+            foreach (var cue in WithinExcerpt(segments, (int)sample.LengthSeconds * 1000).OrderBy(c => c.EndMs))
             {
                 if (cue.StartMs >= 0 && cue.EndMs > cue.StartMs)
                 {

@@ -14229,6 +14229,11 @@ MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.EntityAppearancesD
   WorksNotYetChecked: System.Int32 | nullability=not-null | accessors=get,init
   HiddenForSpoilers: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.NarrationCoverageDto
+  CheckedSeconds: System.Int64 | nullability=not-null | accessors=get,init
+  TotalSeconds: System.Int64 | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.SharedEntityArtworkDto
   id: System.Guid | nullability=not-null | accessors=get,init
   asset_type: System.String | nullability=not-null | accessors=get,init
@@ -14411,6 +14416,7 @@ MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseConnection
   Adaptations: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseSourcedAdaptationDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.UniverseContentsDto
+  Narration: MediaEngine.Contracts.Universe.NarrationCoverageDto | nullability=nullable | accessors=get,init
   Links: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseLinkDto> | nullability=not-null | accessors=get,init
   Sections: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Universe.UniverseContentsSectionDto> | nullability=not-null | accessors=get,init
   Timeline: MediaEngine.Contracts.Universe.UniverseTimelineDto | nullability=nullable | accessors=get,init

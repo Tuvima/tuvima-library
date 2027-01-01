@@ -57,7 +57,7 @@ public sealed partial class UniverseContentsReadService(
         var visibleLinks = classified.VisibleLinks;
         var story = classified.View.Story;
 
-        if (shown.Count == 0)
+        if (shown.Count == 0 && classified.Narration == null)
         {
             return null;
         }
@@ -128,6 +128,7 @@ public sealed partial class UniverseContentsReadService(
 
         return new UniverseContentsDto
         {
+            Narration = classified.Narration,
             Sections = sections,
             Links = await LoadLinksAsync(sections, classified.View, ct).ConfigureAwait(false),
             Timeline = UniverseTimelineBuilder.Build(candidates),
@@ -169,7 +170,8 @@ public sealed partial class UniverseContentsReadService(
         IReadOnlyDictionary<Guid, FictionalEntityUserLinks> UserLinks,
         CharacterSpoilerView View,
         ILookup<Guid, CharacterMediaReader.Evidence> Local,
-        HashSet<Guid> ReferenceOnly);
+        HashSet<Guid> ReferenceOnly,
+        NarrationCoverageDto? Narration);
 
     /// <summary>
     /// Applies the one visibility rule to every thing of a Universe: hand-hidden things are skipped, Concepts need Fandom Lore
@@ -187,9 +189,10 @@ public sealed partial class UniverseContentsReadService(
         var visibleLinks = links.Where(link => visibleWorkQids.Contains(link.WorkQid)).ToLookup(link => link.FictionalEntityId);
         var userLinks = await entities.GetUserLinksAsync(allIds, ct).ConfigureAwait(false);
         var view = await spoilers.LoadAsync(profile, ct).ConfigureAwait(false);
-        var local = (profile is null
-            ? new List<CharacterMediaReader.Evidence>()
-            : await media.ReadAsync(universeQid, all, visibleWorkQids, view, profile.Id, ct).ConfigureAwait(false))
+        var scan = profile is null
+            ? new CharacterMediaReader.ScanResult([], null)
+            : await media.ReadAsync(universeQid, all, visibleWorkQids, view, profile.Id, ct).ConfigureAwait(false);
+        var local = scan.Hits
             .Where(hit => view.Level == SpoilerLevel.Everything ||
                 !links.Any(l => l.FictionalEntityId == hit.Person && !string.IsNullOrEmpty(l.SpoilerForWorkQid)))
             .ToLookup(hit => hit.Person);
@@ -247,7 +250,7 @@ public sealed partial class UniverseContentsReadService(
             }
         }
 
-        return new Classified(shown, hiddenCount, visibleLinks, userLinks, view, local, referenceOnly);
+        return new Classified(shown, hiddenCount, visibleLinks, userLinks, view, local, referenceOnly, scan.Narration);
     }
 
     private static UniverseContentsTileDto ToTile(
