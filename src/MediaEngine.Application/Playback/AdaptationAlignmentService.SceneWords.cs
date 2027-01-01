@@ -4,9 +4,19 @@ public sealed partial class AdaptationAlignmentService
 {
     internal static string LanguageCode(string? tag) => tag?.Trim().ToLowerInvariant().Split('-', '_')[0] switch
     {
-        "eng" => "en", "spa" => "es", "fra" or "fre" => "fr", "deu" or "ger" => "de",
-        "ita" => "it", "por" => "pt", "jpn" => "ja", "kor" => "ko", "zho" or "chi" => "zh",
-        "rus" => "ru", "ara" => "ar", "nld" or "dut" => "nl", "hin" => "hi",
+        "eng" => "en",
+        "spa" => "es",
+        "fra" or "fre" => "fr",
+        "deu" or "ger" => "de",
+        "ita" => "it",
+        "por" => "pt",
+        "jpn" => "ja",
+        "kor" => "ko",
+        "zho" or "chi" => "zh",
+        "rus" => "ru",
+        "ara" => "ar",
+        "nld" or "dut" => "nl",
+        "hin" => "hi",
         null or "und" or "mul" or "zxx" or "unknown" => "",
         var code => code
     };
