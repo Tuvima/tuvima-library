@@ -20,7 +20,9 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
-    private static MemoryStream HighlightEdition(params string[] paragraphs)
+    private static MemoryStream HighlightEdition(params string[] paragraphs) => EditionIn("", paragraphs);
+
+    private static MemoryStream EditionIn(string language, params string[] paragraphs)
     {
         var file = new MemoryStream();
         file.Write(EpubBuilder.Create("Harbour", "Example", "0000000000000", 2026, "Example"));
@@ -40,7 +42,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             spine.Append($"<itemref idref='s{i}'/>");
             Write($"s{i}.xhtml", $"<html xmlns='http://www.w3.org/1999/xhtml'><head><title>{i}</title></head><body><p>{paragraphs[i]}</p></body></html>");
         }
-        Write("content.opf", $"<package><metadata/><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
+        Write("content.opf", $"<package><metadata><dc:language xmlns:dc='http://purl.org/dc/elements/1.1/'>{language}</dc:language></metadata><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
         return file;
     }
 
@@ -118,6 +120,70 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(NotebookEquivalent.Locate(original, clustered, cfi, default));
         using var duplicate = HighlightEdition(before + first, last + after, before + first, last + after);
         Assert.Null(NotebookEquivalent.Locate(original, duplicate, cfi, default));
+    }
+
+    [Theory]
+    [InlineData("en", "First light. One mariner rescued some kid near his vessel off that beacon.")]
+    [InlineData("es-MX", "El marinero salvó al niño del barco junto al faro al amanecer.")]
+    [InlineData("fra", "À l’aube le marin a sauvé l’enfant du navire près du phare.")]
+    [InlineData("de", "Bei Sonnenaufgang rettete der Seemann das Kind vom Schiff am Leuchtturm.")]
+    [InlineData("it", "All’alba il marinaio salvò il bambino dalla nave vicino al faro.")]
+    [InlineData("pt", "Ao amanhecer o marinheiro salvou a criança do navio junto ao farol.")]
+    public void NotebookSceneFindsRewordedOrTranslatedSentencesInBothDirections(string language, string replacement)
+    {
+        const string source = "At dawn the sailor saved a child from the ship beside the lighthouse.";
+        const string intro = "A new beginning. ";
+        using var original = EditionIn("en", source);
+        using var alternate = EditionIn(language, intro + replacement + " More follows.");
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{source.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:{intro.Length},/1:{intro.Length + replacement.Length})";
+        var match = NotebookEquivalent.Locate(original, alternate, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(replacement, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(alternate, original, to, default)?.Locator);
+        Assert.Null(KoReaderEpubPoint.FindExcerpt(alternate, source, default));
+    }
+
+    [Fact]
+    public void NotebookSceneUsesInlineLanguageAndPreservesTranslatedChapterBoundaries()
+    {
+        const string source = "Por la mañana en la estación 12 la madre leyó la carta.";
+        const string opening = "Le matin à la gare";
+        const string closing = "la mère a lu la lettre";
+        using var original = EditionIn("es", source);
+        using var alternate = EditionIn("de", $"<span xml:lang='fr'>{opening}</span>",
+            $"<span lang='fr'>12 {closing}.</span>");
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{source.Length})";
+        var to = $"epubcfi(/6,/2!/4/2/2/1:0,/4!/4/2/2/1:{closing.Length + 4})";
+        var match = NotebookEquivalent.Locate(original, alternate, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(opening + "\n12 " + closing + ".", match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(alternate, original, to, default)?.Locator);
+        using var changed = EditionIn("fr", opening + " 37 " + closing + ".");
+        Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
+    }
+
+    [Fact]
+    public void NotebookSceneRefusesConflictsAmbiguityAndPartialSelections()
+    {
+        const string source = "At dawn the sailor saved a child from the ship beside the lighthouse.";
+        const string translated = "Al amanecer el marinero salvó al niño del barco junto al faro.";
+        using var original = EditionIn("en", source);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{source.Length})";
+        using var alternate = EditionIn("es", translated);
+        using var duplicate = EditionIn("es", translated, translated);
+        using var repeated = EditionIn("en", source, "At sunrise a mariner rescued the kid off the vessel near the beacon.");
+        using var negated = EditionIn("es", translated.Replace("salvó", "no salvó", StringComparison.Ordinal));
+        using var changed = EditionIn("es", translated.Replace("salvó", "capturó", StringComparison.Ordinal));
+        using var wrong = EditionIn("fr", translated);
+        using var swapped = EditionIn("es", "Al amanecer el niño salvó al marinero del barco junto al faro.");
+        Assert.Null(NotebookEquivalent.Locate(original, swapped, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, duplicate, from, default));
+        Assert.Null(NotebookEquivalent.Locate(repeated, alternate, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, negated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, wrong, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, alternate, $"epubcfi(/6/2!/4/2,/1:3,/1:{source.Length})", default));
     }
 
     [Fact]

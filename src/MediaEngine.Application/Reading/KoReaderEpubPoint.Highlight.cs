@@ -7,8 +7,8 @@ namespace MediaEngine.Application.Reading;
 
 internal sealed partial record KoReaderEpubPoint
 {
-    private sealed record Chunk(string Path, int Offset, int Length, string Id);
-    private sealed record Passage(string Text, List<Chunk> Chunks, int StartLimit)
+    private sealed record Chunk(string Path, int Offset, int Length, string Id, string Language);
+    private sealed record Passage(string Text, List<Chunk> Chunks, int StartLimit, bool Truncated = false)
     {
         internal int? Offset(Match point)
         {
@@ -100,7 +100,7 @@ internal sealed partial record KoReaderEpubPoint
                         break;
                     }
                 }
-                yield return new(text.ToString(), chunks, first.Text.Length);
+                yield return new(text.ToString(), chunks, first.Text.Length, text.Length < first.Text.Length + length + pending.Count);
             }
         }
     }
@@ -109,7 +109,7 @@ internal sealed partial record KoReaderEpubPoint
     {
         XNamespace ns = "http://www.w3.org/1999/xhtml";
         var visited = 0;
-        foreach (var (step, id, body, navigation) in Chapters(stream, ct))
+        foreach (var (step, id, body, navigation, language) in Chapters(stream, ct))
         {
             if (navigation || body.Descendants(ns + "script").Any() || Excluded(body) || !body.HasElements)
             {
@@ -195,7 +195,8 @@ internal sealed partial record KoReaderEpubPoint
                             }
                             else if (part is XText value && !previousText && value.Value.Length <= 8192 - text.Length)
                             {
-                                chunks.Add(new(FormattableString.Invariant($"{prefix}/{n}"), text.Length, value.Value.Length, id));
+                                chunks.Add(new(FormattableString.Invariant($"{prefix}/{n}"), text.Length, value.Value.Length, id,
+                                    TextLanguage(element, language)));
                                 text.Append(value.Value);
                                 previousText = true;
                             }
@@ -287,11 +288,13 @@ internal sealed partial record KoReaderEpubPoint
                 frame.Text, frame.Offset);
             // Verify both directions so two identical selections cannot collapse
             // to one reference when the other edition removes one occurrence.
-            if (p.Range(start, end) is not { } expected || UniqueHighlight(original, selection, ct)?.Locator != expected)
+            if (p.Range(start, end) is not { } expected || UniqueHighlight(original, selection, ct, out _)?.Locator != expected)
             {
                 return null;
             }
-            return UniqueHighlight(alternate, selection, ct);
+            var match = UniqueHighlight(alternate, selection, ct, out var complete);
+            return match != null || !complete ? match :
+                MatchScene(original, alternate, p, start, end, ct);
         }
         return null;
     }
@@ -313,7 +316,7 @@ internal sealed partial record KoReaderEpubPoint
         }
         var selection = new Selection(words, 0, words.Length, text, text[..tokens[0].Index],
             text[(tokens[^1].Index + tokens[^1].Length)..], "", 0);
-        return UniqueHighlight(target, selection, ct, exactOnly: true);
+        return UniqueHighlight(target, selection, ct, out _, exactOnly: true);
     }
 
     private static string Key(Match word) => word.Value.Normalize().ToUpperInvariant();
@@ -337,8 +340,9 @@ internal sealed partial record KoReaderEpubPoint
         return (string.Join(" ", words, left, right - left + 1), first - left);
     }
 
-    private static Highlight? UniqueHighlight(Stream stream, Selection source, CancellationToken ct, bool exactOnly = false)
+    private static Highlight? UniqueHighlight(Stream stream, Selection source, CancellationToken ct, out bool complete, bool exactOnly = false)
     {
+        complete = false;
         Highlight? result = null;
         var selected = source.Words.AsSpan(source.First, source.Count);
         var work = 0;
@@ -433,6 +437,7 @@ internal sealed partial record KoReaderEpubPoint
                 }
             }
         }
+        complete = true;
         return result;
     }
 
