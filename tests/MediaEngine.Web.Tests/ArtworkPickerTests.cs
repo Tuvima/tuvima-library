@@ -93,6 +93,16 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     };
 
     [Fact]
+    public void CharacterArtworkOpensOnTheMainPictureAndUsesTheEnginePortraitRole()
+    {
+        var tabs = ArtworkPickerRules.TabsFor(["Background", "CharacterPortrait"], "Character");
+        Assert.Equal("CharacterPortrait", tabs.First().Slot);
+        Assert.Equal("Main picture", tabs.First().Label);
+        Assert.Equal("Portrait", ArtworkPickerRules.RoleFor(tabs.First().Slot));
+        Assert.Equal("Portrait", ArtworkPickerRules.RoleFor("Headshot"));
+    }
+
+    [Fact]
     public async Task FetchAllStills_AppliesAStillForEveryEpisodeAtOnce_AndStagesNothing()
     {
         var context = SeasonContext();
