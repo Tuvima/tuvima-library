@@ -68,6 +68,7 @@ public sealed partial class AdaptationAlignmentService
             return true;
         }
 
+        private string[][]? _sceneWords;
         private Dictionary<string, (int Spine, int Word)>? _anchors;
 
         // Two independently unique landmarks must be close together in both
@@ -78,13 +79,15 @@ public sealed partial class AdaptationAlignmentService
             {
                 return _anchors;
             }
+            _sceneWords = new string[_words.Length][];
             var map = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
             for (var s = 0; s < _words.Length; s++)
             {
                 ct.ThrowIfCancellationRequested();
+                _sceneWords[s] = SceneWords(_words[s], Language);
                 for (var w = 0; w < _words[s].Length; w++)
                 {
-                    var key = Key(_words[s][w]);
+                    var key = Key(_sceneWords[s][w]);
                     if (key.Length > 0 && !key.StartsWith('@') && !map.TryAdd(key, (s, w)))
                     {
                         map[key] = (-1, -1);
@@ -95,11 +98,12 @@ public sealed partial class AdaptationAlignmentService
         }
 
         internal IEnumerable<(AdaptationCandidate Item, string Text)> Rewrites(IReadOnlyList<SubtitleLine> lines,
-            int? spine, int? word, long at, CancellationToken ct)
+            int? spine, int? word, long at, CancellationToken ct, string? trackLanguage = null)
         {
             var anchors = Anchors(ct);
             var timed = lines.OrderBy(l => l.StartMs).ToArray();
-            var tokens = timed.Select(l => ReadingSyncIndex.Words(l.Text)).ToArray();
+            var language = LanguageCode(trackLanguage);
+            var tokens = timed.Select(l => SceneWords(ReadingSyncIndex.Words(l.Text), language)).ToArray();
             var unique = tokens.SelectMany(t => t).Select(Key).CountBy(k => k)
                 .Where(p => p.Value == 1 && anchors.TryGetValue(p.Key, out var a) && a.Spine >= 0)
                 .ToDictionary(p => p.Key, p => anchors[p.Key]);
@@ -124,7 +128,7 @@ public sealed partial class AdaptationAlignmentService
                     }
                     keys.UnionWith(tokens[j].Select(Key));
                     keys.Remove("");
-                    if (keys.Count < 5)
+                    if (keys.Count < 4)
                     {
                         continue;
                     }
@@ -147,10 +151,11 @@ public sealed partial class AdaptationAlignmentService
                     {
                         continue;
                     }
-                    var local = words[Math.Max(0, first - 10)..Math.Min(words.Length, last + 11)];
+                    var local = _sceneWords![section][Math.Max(0, first - 10)..Math.Min(words.Length, last + 11)];
                     var shared = local.Select(Key).Where(keys.Contains).ToHashSet();
-                    if (local.Any(Negative) || shared.Count < 5 || shared.Count * 4 < keys.Count * 3 ||
-                        !shared.Any(k => k.StartsWith('@')) && !SameSequence(tokens[i..(j + 1)].SelectMany(t => t), local, shared) ||
+                    var similar = shared.Count >= 5 && shared.Count * 4 >= keys.Count * 3 &&
+                        (shared.Any(k => k.StartsWith('@')) || SameSequence(tokens[i..(j + 1)].SelectMany(t => t), local, shared));
+                    if (local.Any(Negative) || !similar && !SharedEvent(shared, keys, local) ||
                         !tokens[i].Select(Key).Any(shared.Contains) || !tokens[j].Select(Key).Any(shared.Contains))
                     {
                         continue;

@@ -51,6 +51,16 @@ public sealed partial class AdaptationRepository
         return ids.Where(visible.Contains).Take(65).ToArray();
     }
 
+    public (Guid Id, string Language, string Stamp)[] DialogueTracks(Guid screen)
+    {
+        using var db = database.CreateConnection();
+        return db.Query<(Guid, string, string)>("""
+            SELECT id, coalesce(language,''), source_stamp FROM subtitle_index_tracks
+            WHERE asset_id=@screen AND state='Indexed' AND line_count BETWEEN 1 AND 12000
+            ORDER BY line_count DESC,id LIMIT 32
+            """, new { screen }).ToArray();
+    }
+
     // Preserve every existing review index, including other profiles' edits.
     // Store only coordinates and evidence, never snippets or profile decisions.
     public Task<bool> AppendSuggestionAsync(AdaptationSource source, AdaptationCandidate item, CancellationToken ct) =>

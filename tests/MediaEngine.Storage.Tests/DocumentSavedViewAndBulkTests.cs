@@ -115,9 +115,16 @@ public sealed class DocumentSavedViewAndBulkTests : IDisposable
         var older = await AddDocument(alice, 'b');
         var lastYear = await AddDocument(alice, 'c');
         var undated = await AddDocument(alice, 'd');
-        await Save(alice, recent, date: today.AddDays(-5));
-        await Save(alice, older, date: today.AddDays(-60));
-        await Save(alice, lastYear, date: new DateOnly(today.Year - 1, 6, 1));
+        (Guid Id, DateOnly Date)[] dated =
+        [
+            (recent, today.AddDays(-5)),
+            (older, today.AddDays(-60)),
+            (lastYear, new DateOnly(today.Year - 1, 6, 1))
+        ];
+        foreach (var document in dated)
+        {
+            await Save(alice, document.Id, date: document.Date);
+        }
         var fixedDay = Iso(today.AddDays(-60));
 
         Assert.Equal(Ids(older), Match(alice, C("document_date", "eq", fixedDay)));
@@ -127,7 +134,9 @@ public sealed class DocumentSavedViewAndBulkTests : IDisposable
         Assert.Contains(recent, Match(alice, C("document_date", "within", "last_30_days")));
         Assert.DoesNotContain(older, Match(alice, C("document_date", "within", "last_30_days")));
         Assert.Contains(older, Match(alice, C("document_date", "within", "last_90_days")));
-        Assert.Equal(Ids(lastYear), Match(alice, C("document_date", "within", "last_year")));
+        // Early in the year, one or both rolling dates also belong to the previous calendar year.
+        var previousYear = dated.Where(d => d.Date.Year == today.Year - 1).Select(d => d.Id).ToArray();
+        Assert.Equal(Ids(previousYear), Match(alice, C("document_date", "within", "last_year")));
         // A document with no date of its own counts by the day it was added, which is today.
         Assert.Contains(undated, Match(alice, C("document_date", "within", "last_7_days")));
         Assert.Equal(Ids(recent, older, lastYear), Match(alice, C("document_date", "known")));
