@@ -126,10 +126,12 @@ public sealed class ReadingSyncTests
                 """, new { asset, series = Guid.NewGuid(), work = Guid.NewGuid(), edition = Guid.NewGuid(), person = Guid.NewGuid() });
 
             Assert.Equal("Jim Holden", Assert.Single(store.NarrationCast("Q20")).Name);
-            for (var i = 0; i < 3; i++)
+            var starts = new long[] { 8, 72, 136, 32, 96, 160 };
+            for (var i = 0; i < starts.Length; i++)
             {
                 var sample = store.NextNarration(ct)!;
                 Assert.Equal(i, sample.Samples);
+                Assert.Equal(starts[i], sample.StartSeconds);
                 await store.ReserveAsync(sample, ct);
                 Assert.Null(store.NextNarration(ct));
                 await store.FinishNarrationAsync(sample, "[]", ct);

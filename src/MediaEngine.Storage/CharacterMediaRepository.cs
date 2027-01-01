@@ -32,6 +32,7 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
         public double Progress { get; init; }
         public string? Cfi { get; init; }
         public string? Seconds { get; init; }
+        public string? Recording { get; init; }
         public string? Narration { get; init; }
         public Guid? Track { get; init; }
     }
@@ -41,6 +42,7 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
         using var connection = db.CreateConnection();
         return connection.Query<FileRow>(new CommandDefinition("""
             SELECT selected.id SelectedAssetId, a.id AssetId, a.file_path_root Path, a.content_hash Hash, n.hits Narration,
+                   (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='audiobook_recording_key') Recording,
                    CAST(COALESCE(s.progress_pct,0) AS REAL) Progress,
                    CASE WHEN json_valid(s.extended_properties) THEN json_extract(s.extended_properties,'$.cfi') END Cfi,
                    CASE WHEN json_valid(s.extended_properties) THEN CAST(json_extract(s.extended_properties,'$.position_seconds') AS TEXT) END Seconds,
@@ -52,7 +54,9 @@ public sealed class CharacterMediaRepository(IDatabaseConnection db)
             JOIN editions e ON e.work_id=w.id
             JOIN media_assets a ON a.edition_id=e.id AND a.library_id=selected.library_id
                 AND (a.id=selected.id OR (w.media_type='Audiobooks' AND lower(a.file_path_root) LIKE '%.mp3'
-                    AND lower(selected.file_path_root) LIKE '%.mp3'))
+                    AND lower(selected.file_path_root) LIKE '%.mp3'
+                    AND (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='audiobook_recording_key')
+                     IS (SELECT value FROM canonical_values WHERE entity_id=selected.id AND key='audiobook_recording_key')))
             LEFT JOIN collections c ON c.id=w.collection_id
             LEFT JOIN narration_evidence n ON n.asset_id=a.id AND n.content_hash=a.content_hash
                 AND n.work_qid=w.wikidata_qid AND n.universe_qid=c.universe_qid

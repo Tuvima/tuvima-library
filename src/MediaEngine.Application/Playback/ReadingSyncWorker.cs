@@ -51,6 +51,7 @@ public sealed class ReadingSyncWorker(
     ReadingSyncService sync,
     IConfigurationLoader configuration,
     ResourceMonitorService resources,
+    IBackgroundQuietPeriod quiet,
     WorkSignal signals,
     AdaptiveHlsService hls,
     EncodeQueueService encodes,
@@ -134,8 +135,9 @@ public sealed class ReadingSyncWorker(
                     // Do not rescan the full cache on every idle wake.
                     nextGapScan = DateTimeOffset.UtcNow.AddMinutes(15);
                 }
-                var sample = job == null && bulk && sync.MayCheck(bulk) && !sync.HintPending &&
-                    hls.PictureEncodes.Length == 0 ? store.NextNarration(stoppingToken) : null;
+                bool CanSample() => quiet.IsQuiet && sync.MayCheck(InWindow()) && !sync.HintPending &&
+                    hls.PictureEncodes.Length == 0;
+                var sample = job == null && CanSample() ? store.NextNarration(stoppingToken) : null;
                 if (job == null && sample == null)
                 {
                     sync.End();
@@ -152,8 +154,7 @@ public sealed class ReadingSyncWorker(
                     (idle && (sync.HintPending || !InWindow() || !sync.MayPredict(true) ||
                         hls.PictureEncodes.Length > 0)) ||
                     (prediction != null && (prediction.Token.IsCancellationRequested || !sync.MayPredict(InWindow()) || hls.PictureEncodes.Length > 0)) ||
-                    (sample != null && (!sync.MayCheck(InWindow()) || !InWindow() || sync.HintPending ||
-                        hls.PictureEncodes.Length > 0)) ||
+                    (sample != null && !CanSample()) ||
                     (job is { DurationMs: > 0 } &&
                     (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
                 if (Suspended())

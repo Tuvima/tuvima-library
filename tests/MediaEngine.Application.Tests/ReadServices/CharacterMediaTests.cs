@@ -41,6 +41,24 @@ public sealed class CharacterMediaTests
     }
 
     [Fact]
+    public void TwoPartsRequireIndependentReachedCuesWithinOneRecording()
+    {
+        var selected = Guid.NewGuid();
+        CharacterMediaRepository.FileRow Part(string recording) =>
+            new() { SelectedAssetId = selected, AssetId = Guid.NewGuid(), Recording = recording };
+        var speakers = new CharacterMediaReader.RecordingSpeakers();
+        var first = Part("one");
+        var second = Part("one");
+        var hit = new CharacterTextIndex.Hit(Guid.NewGuid(), 1000, null, 2000);
+        Assert.False(speakers.Appears(first, hit, 1999));
+        Assert.False(speakers.Appears(second, hit, 2000));
+        Assert.False(speakers.Appears(second, hit, 3000));
+        Assert.False(speakers.Appears(Part("other"), hit, 2000));
+        Assert.False(speakers.Appears(first, hit with { Speech = null }, 3000));
+        Assert.True(speakers.Appears(first, hit, 2000));
+    }
+
+    [Fact]
     public void ARepeatedSampleDoesNotUnlockAnAppearance()
     {
         var person = Guid.NewGuid();

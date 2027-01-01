@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1440 registrations
+# 1441 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -781,6 +781,7 @@ Singleton MediaEngine.Domain.Contracts.IAssetExportService -> MediaEngine.Applic
 Singleton MediaEngine.Domain.Contracts.IAuthorizationAuditWriter -> MediaEngine.Api.Security.AuthorizationAuditWriter
 Scoped    MediaEngine.Domain.Contracts.IAuthorizationEvaluator -> MediaEngine.Api.Security.AuthorizationEvaluator
 Singleton MediaEngine.Domain.Contracts.IAutoOrganizeService -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
+Singleton MediaEngine.Domain.Contracts.IBackgroundQuietPeriod -> factory in MediaEngine.Api.DependencyInjection.TuvimaAiServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IBookFormatSiblingFinder -> MediaEngine.Storage.Services.BookFormatSiblingFinder
 Singleton MediaEngine.Domain.Contracts.IBridgeIdRepository -> MediaEngine.Storage.BridgeIdRepository
 Singleton MediaEngine.Domain.Contracts.ICanonicalValueArrayRepository -> MediaEngine.Storage.CanonicalValueArrayRepository
