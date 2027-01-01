@@ -166,6 +166,24 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
             }
             var refreshedKeys = keys.Where(key => !rejected.Contains(key)).ToArray();
             var accepted = claims.Where(claim => !rejected.Contains(claim.ClaimKey)).ToArray();
+            if (providerId == WellKnownProviders.Wikidata && refreshedKeys.Contains(MetadataFieldConstants.NarrationName))
+            {
+                // Like a label change, a new or withdrawn alias can make another
+                // character ambiguous. Identical refreshes must retain checkpoints.
+                const string key = MetadataFieldConstants.NarrationName;
+                var priorNames = conn.Query<string>("""
+                    SELECT claim_value FROM metadata_claims
+                    WHERE entity_id=@entityId AND provider_id=@providerId AND claim_key=@key AND is_current=1
+                    """, new { entityId, providerId, key }, tx).ToHashSet(StringComparer.Ordinal);
+                if (!priorNames.SetEquals(accepted.Where(c => c.ClaimKey == key).Select(c => c.ClaimValue)))
+                {
+                    conn.Execute("""
+                        DELETE FROM narration_evidence WHERE universe_qid IN
+                          (SELECT fictional_universe_qid FROM fictional_entities
+                           WHERE id=@entityId AND entity_sub_type='Character' AND added_by_user=0)
+                        """, new { entityId }, tx);
+                }
+            }
             EnsureBuiltInProvidersExist(conn, tx, accepted);
             conn.Execute("""
                 UPDATE metadata_claims

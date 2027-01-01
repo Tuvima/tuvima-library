@@ -22,6 +22,50 @@ public sealed class CharacterMediaTests
     }
 
     [Fact]
+    public void AccentVariantsAndActionsRequireIndependentCues()
+    {
+        var id = Guid.NewGuid();
+        var index = new CharacterTextIndex([(id, "Élodie Caron")]);
+        index.Add("They remembered Elodie.", 1);
+        index.Add("If Elodie stepped forward, they would see.", 2);
+        index.Add("Elodie turned. Élodie smiled.", 7);
+        var first = Assert.Single(index.Results());
+        Assert.Equal(1, first.Mention);
+        Assert.Equal(7, first.Speech);
+        Assert.Null(first.Appearance);
+        index.Add("Wait, murmured Élodie.", 13);
+        Assert.Equal(13, Assert.Single(index.Results()).Appearance);
+    }
+
+    [Fact]
+    public void FoldedNamesAndFamiliarNamesMustBeUnique()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var index = new CharacterTextIndex([(a, "René Vega"), (b, "Rene Stone"), (a, "Ren"), (b, "Ren")]);
+        index.Add("René smiled. Ren said hello.", 4);
+        Assert.Empty(index.Results());
+        index.Add("Rene Vega stepped aboard.", 7);
+        Assert.Equal(a, Assert.Single(index.Results()).Person);
+    }
+
+    [Fact]
+    public void FamiliarNameNeedsAnExplicitIdentityAndSubtitleActionsRemainMentions()
+    {
+        var person = Guid.NewGuid();
+        var index = new CharacterTextIndex([(person, "Alexandra Diaz"), (person, "Ali")]);
+        index.Add("Ali stood up.", 3, subtitles: true);
+        index.Add("Ali spoke.", 8, subtitles: true);
+        Assert.Null(Assert.Single(index.Results()).Speech);
+        index.Add("Ali sprang forward.", 10);
+        index.Add("Ali got up.", 11);
+        Assert.Equal(11, Assert.Single(index.Results()).Appearance);
+        var absent = new CharacterTextIndex([(person, "Alexandra Diaz")]);
+        absent.Add("Ali spoke.", 8);
+        Assert.Empty(absent.Results());
+    }
+
+    [Fact]
     public void PublisherTeasersDoNotCountAsBookEvidence()
     {
         Assert.Matches(CharacterMediaReader.Supplement(), "s006-Teaser-01");

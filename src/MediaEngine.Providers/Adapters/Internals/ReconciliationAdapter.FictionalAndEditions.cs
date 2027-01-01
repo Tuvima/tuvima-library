@@ -399,6 +399,19 @@ public sealed partial class ReconciliationAdapter
         if (FictionalEntity.ReadableLabel(entity.Label) is { } name)
         {
             scalarStatements.Add(new("name", name, "Text", ClaimConfidence.WikidataProperty, []));
+            // Limit matching to familiar names independently listed alone and with
+            // the same family name. Do not treat every alternate identity as an alias.
+            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2)
+            {
+                var aliases = entity.Aliases.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var alias in aliases.Where(a => a.Length is >= 3 and <= 32 && char.IsUpper(a[0])
+                             && a.All(char.IsLetter) && a[0] == name[0] && a != parts[0]
+                             && aliases.Contains($"{a} {parts[1]}")).Order(StringComparer.Ordinal).Take(8))
+                {
+                    scalarStatements.Add(new(MetadataFieldConstants.NarrationName, alias, "Text", ClaimConfidence.WikidataProperty, []));
+                }
+            }
         }
         if (!string.IsNullOrWhiteSpace(entity.Description))
         {

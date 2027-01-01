@@ -137,9 +137,10 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
         {
             UniverseEvidence.RefreshBook(conn, tx, id);
         }
-        foreach (var value in scalarValues.Where(v => v.Key == "instance_of_qid"))
+        foreach (var id in scalarValues.Where(v => v.Key is "instance_of_qid" or "gender_qid" or "father_qid"
+                     or "mother_qid" or "sibling_qid" or "spouse_qid" or "child_qid").Select(v => v.EntityId).Distinct())
         {
-            UniverseEvidence.RefreshType(conn, tx, value.EntityId);
+            UniverseEvidence.RefreshType(conn, tx, id);
         }
     }
 

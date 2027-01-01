@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Domain;
 
 namespace MediaEngine.Storage.Playback;
 
@@ -95,9 +96,15 @@ public sealed partial class ReadingSyncRepository
     {
         using var db = database.CreateConnection();
         return db.Query<(Guid, string)>("""
-            SELECT id,label FROM fictional_entities WHERE fictional_universe_qid=@universe
-              AND entity_sub_type='Character' AND added_by_user=0 ORDER BY id LIMIT 512
-            """, new { universe }).ToArray();
+            WITH roster AS (
+                SELECT id,label FROM fictional_entities WHERE fictional_universe_qid=@universe
+                  AND entity_sub_type='Character' AND added_by_user=0 ORDER BY id LIMIT 512
+            )
+            SELECT id,label FROM roster
+            UNION ALL
+            SELECT r.id,m.claim_value FROM roster r JOIN metadata_claims m ON m.entity_id=r.id
+            WHERE m.provider_id=@provider AND m.claim_key=@key AND m.is_current=1
+            """, new { universe, provider = WellKnownProviders.Wikidata, key = MetadataFieldConstants.NarrationName }).ToArray();
     }
 
     // Reserve before reading the cast. If a roster change invalidates the row during inference,
