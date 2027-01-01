@@ -108,6 +108,49 @@ internal sealed partial class PrivateWorldService
         return false;
     }
 
+    // Search literal words, including names the catalogue has never seen. Return
+    // only the requested label and its location, never a transcript or identity.
+    private static IEnumerable<double> CaptionHits(PrivateWorldStore store, WorldFile file, double seconds,
+        string term, CancellationToken ct)
+    {
+        static string Clean(string text) => string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var query = Clean(term);
+        if (!query.Any(char.IsLetterOrDigit))
+        {
+            yield break;
+        }
+
+        var breaks = Enumerable.Range(0, query.Length).Where(i => query[i] == ' ').ToArray();
+        (int Index, long Start, long End, string Text)? previous = null;
+        foreach (var cue in store.EarlierDialogue(file, seconds))
+        {
+            ct.ThrowIfCancellationRequested();
+            var text = Clean(cue.Text);
+            if (previous is { } prior && cue.Index == prior.Index + 1 && cue.Start - prior.End is >= 0 and <= 1500)
+            {
+                foreach (var split in breaks)
+                {
+                    var start = prior.Text.Length - split;
+                    var end = query.Length - split - 1;
+                    if (start >= 0 && end <= text.Length &&
+                        (start == 0 || !char.IsLetterOrDigit(prior.Text[start - 1])) &&
+                        (end == text.Length || !char.IsLetterOrDigit(text[end])) &&
+                        prior.Text.EndsWith(query[..split], StringComparison.OrdinalIgnoreCase) &&
+                        text.StartsWith(query[(split + 1)..], StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return prior.Start / 1000d;
+                        break;
+                    }
+                }
+            }
+            if (ContainsName(text, query))
+            {
+                yield return cue.Start / 1000d;
+            }
+            previous = (cue.Index, cue.Start, cue.End, text);
+        }
+    }
+
     private static LensMemory Memory(PrivateWorldStore store, WorldFile file, LensRequest request,
         SpoilerLevel level, WorldLink[] visible, CancellationToken ct, BookHints? book)
     {
@@ -183,7 +226,7 @@ internal sealed partial class PrivateWorldService
             }
         }
 
-        if (request.Seconds is double seconds && seconds >= 0 && file.Media is "Movies" or "TV")
+        if (request.Seconds is double seconds && double.IsFinite(seconds) && seconds >= 0 && file.Media is "Movies" or "TV")
         {
             foreach (var cue in store.Mentions(file, seconds))
             {
@@ -195,6 +238,18 @@ internal sealed partial class PrivateWorldService
 
                 var speaker = cue.Text.TrimStart().StartsWith(cue.Name + ":", StringComparison.OrdinalIgnoreCase);
                 Record(new(speaker ? "Speaker" : "Mention", cue.Name, new("time", cue.Start / 1000d), "Subtitle"));
+            }
+            if (term.Length > 0)
+            {
+                // Keep a tagged speaker or mention at the same instant only once.
+                var known = encounters.Where(item => item.Source == "Subtitle").Select(item => item.Position.Position).ToHashSet();
+                foreach (var at in CaptionHits(store, file, seconds, term, ct))
+                {
+                    if (known.Add(at))
+                    {
+                        Record(new("Mention", term, new("time", at), "Subtitle"));
+                    }
+                }
             }
         }
 

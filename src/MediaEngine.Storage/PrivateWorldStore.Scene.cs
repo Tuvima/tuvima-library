@@ -19,8 +19,7 @@ public sealed partial class PrivateWorldStore
 {
     // The durable subtitle index is filled by SubtitleIndexHostedService. Never probe the
     // file or contact a provider while a viewer is seeking. Never combine translations.
-    public IReadOnlyList<LensCueRow> Dialogue(WorldFile file, double seconds) =>
-        _observer.Query<LensCueRow>("""
+    private const string LensTrack = """
             WITH track AS (
                 SELECT t.id FROM subtitle_index_tracks t
                 LEFT JOIN text_tracks s ON t.text_track_id=s.id
@@ -30,11 +29,16 @@ public sealed partial class PrivateWorldStore
                 ORDER BY CASE WHEN lower(t.language) IN ('eng','en') THEN 0 ELSE 1 END,
                          CASE WHEN t.source_kind='Embedded' THEN 0 ELSE 1 END, t.line_count DESC, t.id LIMIT 1
             )
+            """;
+
+    public IReadOnlyList<LensCueRow> Dialogue(WorldFile file, double seconds) =>
+        _observer.Query<LensCueRow>(LensTrack + """
+
             SELECT l.start_ms Start,l.end_ms End,l.text Text
             FROM subtitle_lines l JOIN track t ON l.track_id=t.id
             WHERE l.end_ms<=@through AND l.end_ms>=l.start_ms AND length(l.text) BETWEEN 1 AND 600
             ORDER BY l.end_ms DESC,l.line_index DESC LIMIT 5000
-            """, new { file.Asset, file.Hash, through = Math.Ceiling(seconds * 1000) }).AsList();
+            """, new { file.Asset, file.Hash, through = Math.Floor(seconds * 1000) }).AsList();
 
     private const string SceneScope = """
         WITH RECURSIVE titles(id,parent,qid) AS (

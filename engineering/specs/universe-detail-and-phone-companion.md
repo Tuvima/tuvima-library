@@ -12,6 +12,8 @@ Library uses the active profile, edition and playback position. A viewer can pau
 
 Music and audiobook players use the cover to tint Now playing. Close the desktop view with the X to keep listening. The phone shows an output picker when the browser and current item support remote playback. Universe Explorer sits with the secondary title actions. A standalone film can show its cast even when it has no universe link. Connections show known links between entries and do not imply geographic coordinates.
 
+In Lens, use **Find earlier encounters** to search for a name, place or phrase heard in a movie or episode, even if it has no catalog entry. Results include the first and latest mentions and a history with links back to the dialogue. A phrase spanning two consecutive captions links to the first caption once both have finished. Search stays within the current cut and subtitle track. A text match alone establishes only a mention.
+
 Desktop pause and seek show a compact Lens card. Following in Companion adds Profile, Connections and Earlier. A scene uses one current subtitle track, preferring embedded English when present. Only completed cues count. A matching name is a mention. Identifying a speaker requires a label and an earlier introduction. An uncredited speaker needs two labels. A family link requires a unique matching Wikidata edge and explicit English dialogue naming the relationship. Seeking back removes later evidence. No speech analysis, image matching or provider requests run during playback.
 
 ### What works locally through [#1751](https://github.com/Tuvima/tuvima-library/pull/1751)
