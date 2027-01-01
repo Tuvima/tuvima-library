@@ -21,6 +21,46 @@ namespace MediaEngine.Api.Tests;
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
     [Fact]
+    public void NotebookMovesOnlyUniqueUnchangedChaptersAndPreservesBothEndpoints()
+    {
+        static MemoryStream Edition(params string[] paragraphs)
+        {
+            var file = new MemoryStream();
+            file.Write(EpubBuilder.Create("Harbour", "Example", "0000000000000", 2026, "Example"));
+            file.Position = 0;
+            using var zip = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true);
+            zip.GetEntry("OEBPS/content.opf")!.Delete();
+            void Write(string name, string xml)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry("OEBPS/" + name).Open());
+                writer.Write(xml);
+            }
+            var manifest = new StringBuilder();
+            var spine = new StringBuilder();
+            for (var i = 0; i < paragraphs.Length; ++i)
+            {
+                manifest.Append($"<item id='s{i}' href='s{i}.xhtml' media-type='application/xhtml+xml'/>");
+                spine.Append($"<itemref idref='s{i}'/>");
+                Write($"s{i}.xhtml", $"<html xmlns='http://www.w3.org/1999/xhtml'><head><title>{i}</title></head><body><p>{paragraphs[i]}</p></body></html>");
+            }
+            Write("content.opf", $"<package><metadata/><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
+            return file;
+        }
+
+        const string chapter = "The ship entered the harbour at dawn.";
+        using var original = Edition(chapter);
+        using var moved = Edition("A <em>new</em> preface", chapter);
+        using var duplicate = Edition("Preface", chapter, chapter);
+        using var altered = Edition("Preface", chapter + " Another sentence.");
+        const string range = "epubcfi(/6/2[s0]!/4/2,/1:4,/1:8)";
+        Assert.Equal("epubcfi(/6/4!/4/2,/1:4,/1:8)", NotebookEquivalent.Equivalent(original, moved, range, default));
+        Assert.Equal("epubcfi(/6/2!/4/2/1:5)", NotebookEquivalent.Equivalent(moved, original, "epubcfi(/6/4!/4/2/1:5)", default));
+        Assert.Null(NotebookEquivalent.Equivalent(original, duplicate, range, default));
+        Assert.Null(NotebookEquivalent.Equivalent(duplicate, original, "epubcfi(/6/4!/4/2/1:5)", default));
+        Assert.Null(NotebookEquivalent.Equivalent(original, altered, range, default));
+    }
+
+    [Fact]
     public async Task KoReader_UsesSparseBinarySamples()
     {
         using var file = new MemoryStream(Enumerable.Range(0, 7000).Select(n => (byte)(n % 251)).ToArray());
