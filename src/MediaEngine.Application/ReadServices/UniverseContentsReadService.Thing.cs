@@ -92,7 +92,7 @@ public sealed partial class UniverseContentsReadService
         var related = classified.ReferenceOnly.Contains(entity.Id) || (detailsHidden && entity.EntitySubType == FictionalEntityType.Character)
             ? Array.Empty<RelatedGroup>() : await BuildRelatedAsync(entity, classified, shownById, qidToId, ct).ConfigureAwait(false);
         var pictureIds = new[] { entity.Id }.Concat(related.SelectMany(group => group.Members.Select(member => member.Id)));
-        var pictures = await LoadPicturesAsync(pictureIds, ct).ConfigureAwait(false);
+        var pictures = await LoadPicturesAsync(pictureIds, classified.UserLinks, ct).ConfigureAwait(false);
         pictures.TryGetValue(entity.Id, out var own);
 
         var (description, source) = detailsHidden
@@ -243,7 +243,7 @@ public sealed partial class UniverseContentsReadService
             Label = member.Label,
             KindKey = KindKey(member.EntitySubType),
             PictureUrl = picture?.PictureUrl,
-            LogoUrl = member.EntitySubType is FictionalEntityType.Organization or FictionalEntityType.Object ? picture?.LogoUrl : null,
+            LogoUrl = picture?.LogoUrl,
             AddedByUser = member.AddedByUser,
         };
     }

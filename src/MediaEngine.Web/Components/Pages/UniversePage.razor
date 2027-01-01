@@ -65,7 +65,7 @@
                 var characters = overview.Contents?.Sections.FirstOrDefault(x => x.Key == "characters" && x.Tiles.Count > 0);
                 var series = UniverseBookSeries.From(overview);
                 <UniverseHero Series="@series"
-                              Compact='@(series != null && _tab != "overview")'
+                              Compact='@(_tab != "overview")'
                               Characters="@(characters?.Tiles.Count ?? 0)"
                               Places="@(places?.Tiles.Count(t => !t.NoPlotDetails) ?? 0)"
                               OnMap='@(() => _tab = "map")'

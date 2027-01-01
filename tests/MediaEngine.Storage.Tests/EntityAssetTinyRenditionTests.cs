@@ -100,6 +100,43 @@ public sealed class EntityAssetTinyRenditionTests : IDisposable
         Assert.True(AssetFileReferences.IsReferenced(referenced, asset.LocalImagePathTiny));
     }
 
+    [Theory]
+    [InlineData("FictionalEntity", "CharacterPortrait")]
+    [InlineData("Universe", "Background")]
+    public async Task RefreshCannotReplaceUserArtworkOrUndoALaterChoice(string kind, string slot)
+    {
+        var owner = Guid.NewGuid().ToString();
+        EntityAsset Picture(string name, bool preferred) => new()
+        {
+            Id = Guid.NewGuid(),
+            EntityId = owner,
+            EntityType = kind,
+            AssetTypeValue = slot,
+            ImageUrl = $"https://example.test/{name}.jpg",
+            LocalImagePath = $"/assets/{name}.jpg",
+            SourceProvider = "wikidata_reconciliation",
+            IsPreferred = preferred,
+        };
+
+        var picked = Picture("picked", true);
+        var other = Picture("other", false);
+        await _assets.UpsertAsync(picked);
+        await _assets.UpsertAsync(other);
+        await _assets.SetUserChoiceAsync(picked.Id);
+
+        // Simulate stale provider results arriving after the editor committed.
+        picked.LocalImagePath = "/assets/replaced.jpg";
+        await _assets.UpsertAsync(picked);
+        await _assets.UpsertAsync(Picture("fresh", true));
+        await _assets.SetPreferredAsync(other.Id);
+        var winner = Assert.Single(await _assets.GetPreferredByEntitiesAsync([owner]));
+        Assert.True(winner.IsUserOverride);
+        Assert.Equal("/assets/picked.jpg", winner.LocalImagePath);
+
+        await _assets.SetUserChoiceAsync(other.Id);
+        Assert.Equal(other.Id, (await _assets.GetPreferredAsync(owner, slot))!.Id);
+    }
+
     private static EntityAsset NewAsset() => new()
     {
         Id = Guid.NewGuid(),

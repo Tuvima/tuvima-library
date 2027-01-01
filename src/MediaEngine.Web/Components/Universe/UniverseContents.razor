@@ -14,7 +14,7 @@
 else
 {
     var contents = Contents;
-    <div class="universe-contents" data-directory="@(Directory ? "true" : null)">
+    <div class="universe-contents">
         @if (Gathering)
         {
             <p class="universe-contents__note" data-contents-gathering>@L["UniverseContents_Gathering"]</p>
@@ -40,22 +40,22 @@ else
                 {
                     <p class="universe-contents__note">@L["UniverseContents_SpoilerNote"]</p>
                 }
-                <ul class="universe-contents__rail @(section.Tiles.All(t => string.IsNullOrWhiteSpace(PictureFor(section, t))) ? "universe-contents__rail--names" : null)" aria-label="@section.Label">
+                <ul class="universe-contents__rail @(Directory || section.Tiles.Any(t => PictureFor(section, t) is null) ? "universe-contents__rail--names" : null)" aria-label="@section.Label">
                     @foreach (var tile in section.Tiles)
                     {
                         <li class="universe-contents__tile @TileClass(section, tile)" @key="tile.Id">
                             <a class="universe-contents__link" href="@ThingHref(tile.Id)" data-thing-link>
-                                <span class="universe-contents__picture" aria-hidden="true">
-                                    @if (PictureFor(section, tile) is { } url && !_failedPictures.Contains(url))
+                                <span class="entry-art" aria-hidden="true">
+                                    @if (PictureFor(section, tile) is { } url)
                                     {
                                         <img @onerror="() => _failedPictures.Add(url)" src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(url, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
-                                        <span class="universe-contents__initial">@(Directory ? string.Concat(tile.Label.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(Initial)) : Initial(tile.Label))</span>
+                                        <UniverseMark Label="@tile.Label" Universe="@UniverseQid" Kind="@section.Key" />
                                     }
                                 </span>
-                                <span class="universe-contents__name">@tile.Label</span>
+                                <span class="universe-contents__name entry-name">@tile.Label</span>
                                 @if (tile.NoPlotDetails)
                                 {
                                     <span class="universe-contents__sr">@L["UniverseContents_NoPlotDetails"]</span>
@@ -99,17 +99,17 @@ else
                         <li class="universe-contents__stop" @key="stop.Id">
                             <a class="universe-contents__link" href="@ThingHref(stop.Id)" data-thing-link>
                                 <span class="universe-contents__stop-when">@WhenLabel(timeline, stop)</span>
-                                <span class="universe-contents__picture universe-contents__picture--stop" aria-hidden="true">
-                                    @if (stop.PictureUrl is { Length: > 0 } stopPicture)
+                                <span class="entry-art entry-art--stop" aria-hidden="true">
+                                    @if (stop.PictureUrl is { Length: > 0 } stopPicture && !_failedPictures.Contains(stopPicture))
                                     {
-                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(stopPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(stopPicture, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
+                                        <img @onerror="() => _failedPictures.Add(stopPicture)" src="@MediaTileArtworkUrl.ForDrawnSize(stopPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(stopPicture, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
-                                        <span class="universe-contents__initial">@Initial(stop.Label)</span>
+                                        <UniverseMark Label="@stop.Label" Universe="@UniverseQid" Kind="events" />
                                     }
                                 </span>
-                                <span class="universe-contents__name">@stop.Label</span>
+                                <span class="universe-contents__name entry-name">@stop.Label</span>
                                 @if (stop.WorkLabel is { Length: > 0 } work)
                                 {
                                     <span class="universe-contents__note">@work</span>
@@ -150,15 +150,17 @@ else
     private static string SectionId(UniverseContentsSectionDto section) => $"universe-contents-{section.Key}";
 
     // Factions and Objects show their logo when they have one, on a plain tile so a wide logo is never cropped.
-    private static string? PictureFor(UniverseContentsSectionDto section, UniverseContentsTileDto tile) =>
-        section.Key is "factions" or "objects" ? tile.LogoUrl ?? tile.PictureUrl : tile.PictureUrl;
+    private string? PictureFor(UniverseContentsSectionDto section, UniverseContentsTileDto tile) =>
+        section.Key is "factions" or "objects" or "places" or "species" && Usable(tile.LogoUrl)
+            ? tile.LogoUrl : Usable(tile.PictureUrl) ? tile.PictureUrl : null;
 
-    private static string TileClass(UniverseContentsSectionDto section, UniverseContentsTileDto tile) =>
-        section.Key is "factions" or "objects" && tile.LogoUrl is { Length: > 0 } ? "universe-contents__tile--logo" :
+    private bool Usable(string? url) => !string.IsNullOrWhiteSpace(url) && !_failedPictures.Contains(url);
+
+    private string TileClass(UniverseContentsSectionDto section, UniverseContentsTileDto tile) =>
+        Usable(tile.LogoUrl) && PictureFor(section, tile) == tile.LogoUrl ? "universe-contents__tile--logo" :
         section.Key is "places" or "events" ? "universe-contents__tile--scene" : string.Empty;
 
-    private static string Initial(string label) =>
-        label.Trim() is { Length: > 0 } text ? text[..1].ToUpperInvariant() : "?";
+
 
     internal static string HeldBackLine(int count) =>
         count == 1 ? "1 more is held back to avoid spoilers." : $"{count} more are held back to avoid spoilers.";

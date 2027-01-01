@@ -1,0 +1,22 @@
+.universe-mark {
+    --ink: var(--tl-tone-accent);
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    color: color-mix(in srgb, var(--ink) 55%, var(--tl-text-primary));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 23%, var(--tl-bg-root)),
+        color-mix(in srgb, var(--ink) 7%, var(--tl-bg-root)));
+    border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+    border-radius: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--tl-type-control-size);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+.universe-mark[data-tone="1"] { --ink: var(--tl-accent-secondary); }
+.universe-mark[data-tone="2"] { --ink: var(--tl-tone-success); }
+.universe-mark[data-tone="3"] { --ink: var(--tl-tone-info); }
+.universe-mark[data-tone="4"] { --ink: var(--tl-tone-warning); }

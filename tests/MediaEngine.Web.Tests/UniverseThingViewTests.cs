@@ -17,6 +17,28 @@ public sealed class UniverseThingViewTests : AsyncBunitContext
     }
 
     [Fact]
+    public void BrokenPortraitReturnsToInitials()
+    {
+        var cut = Render(new UniverseThingDto
+        {
+            Label = "James S. A. Corey",
+            KindKey = "characters",
+            PictureUrl = "/stream/artwork/1?size=m",
+        });
+        cut.Find(".universe-thing__picture img").TriggerEvent("onerror", EventArgs.Empty);
+        Assert.Equal("JC", cut.Find("[data-no-art] .universe-mark").TextContent.Trim());
+        Assert.Empty(cut.FindAll(".universe-thing__picture img"));
+    }
+
+    [Fact]
+    public void PlaceWithoutArtworkUsesAnIcon()
+    {
+        var cut = Render(new UniverseThingDto { Label = "The Shire", KindKey = "places" });
+        Assert.NotNull(cut.Find("[data-no-art] .universe-mark"));
+        Assert.Empty(cut.FindAll(".universe-contents__initial"));
+    }
+
+    [Fact]
     public void KeepsReferencesSeparateFromAppearances()
     {
         var cut = Render(new UniverseThingDto

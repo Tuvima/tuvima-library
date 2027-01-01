@@ -745,15 +745,16 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
         return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
             conn.Execute("""
-                INSERT INTO fictional_entity_user_overrides (entity_id, aliases_json, belongs_to_entity_id, is_hidden, updated_at)
-                VALUES (@entityId, @aliasesJson, @belongsTo, @hidden, datetime('now'))
+                INSERT INTO fictional_entity_user_overrides (entity_id, aliases_json, belongs_to_entity_id, is_hidden, hide_provider_artwork, updated_at)
+                VALUES (@entityId, @aliasesJson, @belongsTo, @hidden, @hideArt, datetime('now'))
                 ON CONFLICT(entity_id) DO UPDATE SET
                     aliases_json = excluded.aliases_json,
                     belongs_to_entity_id = excluded.belongs_to_entity_id,
                     is_hidden = excluded.is_hidden,
+                    hide_provider_artwork = excluded.hide_provider_artwork,
                     updated_at = datetime('now');
                 """,
-                new { entityId, aliasesJson, belongsTo = links.BelongsToEntityId, hidden = links.IsHidden ? 1 : 0 }, tx);
+                new { entityId, aliasesJson, belongsTo = links.BelongsToEntityId, hidden = links.IsHidden ? 1 : 0, hideArt = links.HideProviderArtwork ? 1 : 0 }, tx);
         }, ct);
     }
 
@@ -762,8 +763,8 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<(string? AliasesJson, Guid? BelongsTo, long Hidden)?>(
-            "SELECT aliases_json, belongs_to_entity_id, is_hidden FROM fictional_entity_user_overrides WHERE entity_id = @entityId LIMIT 1;",
+        var row = conn.QueryFirstOrDefault<(string? AliasesJson, Guid? BelongsTo, long Hidden, long HideArt)?>(
+            "SELECT aliases_json, belongs_to_entity_id, is_hidden, hide_provider_artwork FROM fictional_entity_user_overrides WHERE entity_id = @entityId LIMIT 1;",
             new { entityId });
         if (row is null)
         {
@@ -773,7 +774,7 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
         IReadOnlyList<string> aliases = string.IsNullOrWhiteSpace(row.Value.AliasesJson)
             ? []
             : System.Text.Json.JsonSerializer.Deserialize<string[]>(row.Value.AliasesJson) ?? [];
-        return Task.FromResult<FictionalEntityUserLinks?>(new FictionalEntityUserLinks(aliases, row.Value.BelongsTo, row.Value.Hidden != 0));
+        return Task.FromResult<FictionalEntityUserLinks?>(new FictionalEntityUserLinks(aliases, row.Value.BelongsTo, row.Value.Hidden != 0, row.Value.HideArt != 0));
     }
 
     /// <inheritdoc/>
@@ -792,15 +793,15 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
         foreach (var batch in ids.Chunk(SqliteBatching.MaxParametersPerQuery))
         {
             ct.ThrowIfCancellationRequested();
-            var rows = conn.Query<(Guid EntityId, string? AliasesJson, Guid? BelongsTo, long Hidden)>(
-                "SELECT entity_id AS EntityId, aliases_json AS AliasesJson, belongs_to_entity_id AS BelongsTo, is_hidden AS Hidden FROM fictional_entity_user_overrides WHERE entity_id IN @ids;",
+            var rows = conn.Query<(Guid EntityId, string? AliasesJson, Guid? BelongsTo, long Hidden, long HideArt)>(
+                "SELECT entity_id AS EntityId, aliases_json AS AliasesJson, belongs_to_entity_id AS BelongsTo, is_hidden AS Hidden, hide_provider_artwork AS HideArt FROM fictional_entity_user_overrides WHERE entity_id IN @ids;",
                 new { ids = batch });
             foreach (var row in rows)
             {
                 IReadOnlyList<string> aliases = string.IsNullOrWhiteSpace(row.AliasesJson)
                     ? []
                     : System.Text.Json.JsonSerializer.Deserialize<string[]>(row.AliasesJson) ?? [];
-                result[row.EntityId] = new FictionalEntityUserLinks(aliases, row.BelongsTo, row.Hidden != 0);
+                result[row.EntityId] = new FictionalEntityUserLinks(aliases, row.BelongsTo, row.Hidden != 0, row.HideArt != 0);
             }
         }
 

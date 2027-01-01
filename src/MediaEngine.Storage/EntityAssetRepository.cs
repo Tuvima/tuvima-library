@@ -197,19 +197,26 @@ public sealed class EntityAssetRepository : IEntityAssetRepository
         }
 
         using var conn = _db.CreateConnection();
-        conn.Execute("""
+        // A provider download may finish after an editor save. Check the choice in
+        // the write itself and leave both artwork stores untouched on a stale write.
+        var changed = conn.Execute("""
             INSERT INTO entity_assets
                 (id, entity_id, entity_type, asset_type, image_url,
                  local_image_path, local_image_path_t, local_image_path_s, local_image_path_m, local_image_path_l,
                  source_provider, width_px, height_px, aspect_class, primary_hex, secondary_hex, accent_hex,
                  asset_class, storage_location, owner_scope,
                  is_preferred, is_user_override, is_locally_exported, is_preferred_exported, created_at)
-            VALUES
-                (@Id, @EntityId, @EntityType, @AssetTypeValue, @ImageUrl,
+            SELECT @Id, @EntityId, @EntityType, @AssetTypeValue, @ImageUrl,
                  @LocalImagePath, @LocalImagePathTiny, @LocalImagePathSmall, @LocalImagePathMedium, @LocalImagePathLarge,
                  @SourceProvider, @WidthPx, @HeightPx, @AspectClass, @PrimaryHex, @SecondaryHex, @AccentHex,
                  @AssetClassValue, @StorageLocationValue, @OwnerScope,
-                 @IsPreferred, @IsUserOverride, @IsLocallyExported, @IsPreferredExported, @CreatedAt)
+                 @IsPreferred, @IsUserOverride, @IsLocallyExported, @IsPreferredExported, @CreatedAt
+            WHERE @EntityType NOT IN ('FictionalEntity','Universe') OR @IsUserOverride=1
+               OR NOT EXISTS (
+                    SELECT 1 FROM entity_assets picked
+                    WHERE picked.entity_id=@EntityId AND picked.asset_type=@AssetTypeValue
+                      AND picked.is_user_override=1
+                      AND (picked.id=@Id OR (@IsPreferred=1 AND picked.is_preferred=1)))
             ON CONFLICT(id) DO UPDATE SET
                 image_url        = excluded.image_url,
                 local_image_path = excluded.local_image_path,
@@ -261,7 +268,10 @@ public sealed class EntityAssetRepository : IEntityAssetRepository
                 CreatedAt = asset.CreatedAt.ToString("O"),
             });
 
-        SyncCanonicalArtwork(conn, asset);
+        if (changed != 0)
+        {
+            SyncCanonicalArtwork(conn, asset);
+        }
 
         return Task.CompletedTask;
     }
@@ -513,7 +523,22 @@ public sealed class EntityAssetRepository : IEntityAssetRepository
     {
         ct.ThrowIfCancellationRequested();
 
-        return _db.ExecuteWriteAsync((conn, tx, innerCt) => SetPreferred(conn, tx, assetId), ct);
+        return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
+        {
+            // Explicit changes go through SetUserChoiceAsync. A refresh must not
+            // promote a cached candidate over a picture selected in the meantime.
+            var protectedChoice = conn.ExecuteScalar<bool>("""
+                SELECT EXISTS (
+                    SELECT 1 FROM entity_assets incoming JOIN entity_assets picked
+                        ON picked.entity_id=incoming.entity_id AND picked.asset_type=incoming.asset_type
+                    WHERE incoming.id=@assetId AND incoming.entity_type IN ('FictionalEntity','Universe')
+                      AND picked.is_preferred=1 AND picked.is_user_override=1 AND picked.id<>incoming.id)
+                """, new { assetId }, tx);
+            if (!protectedChoice)
+            {
+                SetPreferred(conn, tx, assetId);
+            }
+        }, ct);
     }
 
     /// <inheritdoc/>
