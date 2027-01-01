@@ -365,6 +365,34 @@ public sealed class PrivateWorldTests
                 Assert.Equal("James", rewind.Scene?.Name);
                 Assert.Null(rewind.Scene?.Speaker);
             }
+            // These words have no entity or ingestion tags. The second reference spans two cues.
+            sql.Execute("""
+                UPDATE subtitle_index_tracks SET language='eng' WHERE asset_id=@asset;
+                INSERT INTO subtitle_lines(track_id,line_index,start_ms,end_ms,text)
+                    SELECT id,4,42000,44000,'Visit Port Meridian tonight' FROM subtitle_index_tracks WHERE asset_id=@asset
+                    UNION ALL SELECT id,5,45000,46000,'Return to Port' FROM subtitle_index_tracks WHERE asset_id=@asset
+                    UNION ALL SELECT id,6,47000,48000,'Meridian at dusk' FROM subtitle_index_tracks WHERE asset_id=@asset
+                    UNION ALL SELECT id,7,49000,50000,'Port Meridianville' FROM subtitle_index_tracks WHERE asset_id=@asset
+                    UNION ALL SELECT id,8,51000,52000,'Port' FROM subtitle_index_tracks WHERE asset_id=@asset
+                    UNION ALL SELECT id,9,60000,61000,'Meridian' FROM subtitle_index_tracks WHERE asset_id=@asset;
+                INSERT INTO subtitle_index_tracks(id,asset_id,source_kind,state,source_stamp,language,indexed_at)
+                    VALUES(@alternate,@asset,'Embedded','Indexed','second','fra',datetime('now'));
+                INSERT INTO subtitle_lines(track_id,line_index,start_ms,end_ms,text)
+                    VALUES(@alternate,0,1000,2000,'Port Meridian');
+                """, new { asset, alternate = Guid.NewGuid() });
+            async Task<LensMoment[]> Lookup(double seconds, string term = "port meridian") =>
+                (await service.LensAsync(asset, recall with { Selection = term, Seconds = seconds }, Allow,
+                    () => Task.FromResult(SpoilerLevel.Strict), default))!.Memory!.Encounters;
+            var places = await Lookup(62);
+            Assert.Equal([42d, 45d], places.Select(x => x.Position.Position));
+            Assert.All(places, place => Assert.Equal(("Mention", "Subtitle", null), (place.Kind, place.Source, place.Reference)));
+            Assert.Equal(42d, Assert.Single(await Lookup(47.999)).Position.Position);
+            Assert.Empty(await Lookup(43));
+            sql.Execute("""
+                INSERT INTO fictional_entity_user_overrides(entity_id,is_hidden)
+                    SELECT id,1 FROM fictional_entities WHERE wikidata_qid='Q123';
+                """);
+            Assert.Empty(await Lookup(10, "Holden"));
             var otherProfile = await service.LensAsync(asset, recall with { Profile = reader }, Allow,
                 () => Task.FromResult(SpoilerLevel.Strict), default);
             Assert.False(otherProfile!.OfferRecap);
@@ -401,6 +429,7 @@ public sealed class PrivateWorldTests
             Assert.Empty(changed!.Links);
             Assert.DoesNotContain(changed.Marks!, x => x.Category is "World" or "Shared");
             var replaced = await service.LensAsync(asset, recall, Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.Empty(await Lookup(62));
             Assert.Empty(replaced!.Memory!.Encounters);
             Assert.Empty(replaced.Memory.Timeline);
             Assert.False(replaced.OfferRecap);

@@ -47,18 +47,31 @@ public sealed partial class PrivateWorldStore
             """, new { profile, user = profile.ToString("D"), file.Asset, file.Hash, assetText = file.Asset.ToString("D") });
 
     public IEnumerable<(string Name, long Start, long End, string Text)> Mentions(WorldFile file, double seconds) =>
-        _observer.Query<(string, long, long, string)>("""
+        _observer.Query<(string, long, long, string)>(LensTrack + """
+
             SELECT DISTINCT n.matched_text,l.start_ms,l.end_ms,l.text
-            FROM subtitle_index_tracks t
+            FROM track t
             JOIN subtitle_name_tags n ON n.track_id=t.id
             JOIN subtitle_lines l ON l.track_id=t.id AND l.line_index BETWEEN n.first_line_index AND n.last_line_index
-            LEFT JOIN text_tracks s ON t.text_track_id=s.id
             LEFT JOIN fictional_entity_user_overrides u ON u.entity_id=n.entity_id
-            WHERE t.asset_id=@Asset AND t.lens_source_hash=@Hash AND t.state='Indexed' AND COALESCE(u.is_hidden,0)=0
-              AND (t.source_kind='Embedded' OR (s.asset_id=@Asset AND s.kind='Subtitles'
-                AND t.source_stamp=COALESCE(s.updated_at,s.created_at)||'|'||s.local_path))
-              AND l.end_ms<=@through AND n.window_start_ms<=@through
+            WHERE COALESCE(u.is_hidden,0)=0 AND l.end_ms<=@through AND n.window_start_ms<=@through
               AND length(n.matched_text) BETWEEN 1 AND 120
             ORDER BY l.start_ms
             """, new { file.Asset, file.Hash, through = seconds * 1000 });
+
+    // Stream only on explicit lookup. Keep line numbers so omitted or unfinished
+    // cues break a phrase. A free-text lookup must not reopen hidden tag ranges.
+    public IEnumerable<(int Index, long Start, long End, string Text)> EarlierDialogue(WorldFile file, double seconds) =>
+        _observer.Query<(int, long, long, string)>(LensTrack + """
+            , hidden AS MATERIALIZED (
+                SELECT n.first_line_index first, n.last_line_index last
+                FROM track t JOIN subtitle_name_tags n ON n.track_id=t.id
+                JOIN fictional_entity_user_overrides u ON u.entity_id=n.entity_id AND u.is_hidden=1
+            )
+            SELECT l.line_index,l.start_ms,l.end_ms,l.text
+            FROM track t JOIN subtitle_lines l ON l.track_id=t.id
+            WHERE l.end_ms<=@through AND l.end_ms>l.start_ms AND length(l.text) BETWEEN 1 AND 600
+              AND NOT EXISTS (SELECT 1 FROM hidden h WHERE l.line_index BETWEEN h.first AND h.last)
+            ORDER BY l.line_index
+            """, new { file.Asset, file.Hash, through = seconds * 1000 }, buffered: false);
 }
