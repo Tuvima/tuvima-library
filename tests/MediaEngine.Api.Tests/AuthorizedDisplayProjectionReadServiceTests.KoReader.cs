@@ -45,6 +45,23 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public void ImportedExcerptRequiresUniqueCompleteWordsAcrossVisibleParagraphs()
+    {
+        const string first = "Lanterns lit the harbour";
+        const string last = "while fishing boats returned at dusk.";
+        const string quote = first + " " + last;
+        const string body = first + "</p><p><em>" + last + "</em>";
+        using var book = HighlightEdition(body);
+        var hit = KoReaderEpubPoint.FindExcerpt(book, quote, default);
+        Assert.Equal($"epubcfi(/6/2!/4,/2/1:0,/4/2/1:{last.Length})", hit?.Locator);
+        Assert.Equal(first + "\n" + last, hit?.ChangedText);
+        using var repeated = HighlightEdition(body, quote);
+        Assert.Null(KoReaderEpubPoint.FindExcerpt(repeated, quote, default));
+        Assert.Null(KoReaderEpubPoint.FindExcerpt(book, first, default));
+        Assert.Null(KoReaderEpubPoint.FindExcerpt(book, quote.Replace("fishing", "larger", StringComparison.Ordinal), default));
+    }
+
+    [Fact]
     public void MultiParagraphHighlightCanSplitAndJoinButNeverSkipHiddenContent()
     {
         const string intro = "At dawn we saw ";

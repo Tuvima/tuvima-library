@@ -232,6 +232,26 @@ internal sealed partial record KoReaderEpubPoint
         return null;
     }
 
+    // An imported quote has no verified surroundings. Require its entire
+    // word sequence, with enough detail to avoid matching a short refrain.
+    internal static Highlight? FindExcerpt(Stream target, string excerpt, CancellationToken ct)
+    {
+        if (excerpt.Length > 4000)
+        {
+            return null;
+        }
+        var text = excerpt.Trim();
+        var tokens = Tokens(text);
+        var words = tokens.Select(Key).ToArray();
+        if (words.Length < 8 || words.Where(w => w.Length >= 4).Distinct().Take(4).Count() < 4)
+        {
+            return null;
+        }
+        var selection = new Selection(words, 0, words.Length, text, text[..tokens[0].Index],
+            text[(tokens[^1].Index + tokens[^1].Length)..], "", 0);
+        return UniqueHighlight(target, selection, ct, exactOnly: true);
+    }
+
     private static string Key(Match word) => word.Value.Normalize().ToUpperInvariant();
 
     // Short selections may rely on a whole unchanged paragraph. Do not
@@ -253,7 +273,7 @@ internal sealed partial record KoReaderEpubPoint
         return (string.Join(" ", words, left, right - left + 1), first - left);
     }
 
-    private static Highlight? UniqueHighlight(Stream stream, Selection source, CancellationToken ct)
+    private static Highlight? UniqueHighlight(Stream stream, Selection source, CancellationToken ct, bool exactOnly = false)
     {
         Highlight? result = null;
         var selected = source.Words.AsSpan(source.First, source.Count);
@@ -275,7 +295,7 @@ internal sealed partial record KoReaderEpubPoint
                     left++;
                 }
                 var first = words[i] == selected[0];
-                var anchored = source.Count is >= 8 and <= 512 &&
+                var anchored = !exactOnly && source.Count is >= 8 and <= 512 &&
                     (left == 4 || words.AsSpan(i).StartsWith(selected[..3]));
                 if (!first && !anchored)
                 {
@@ -285,7 +305,7 @@ internal sealed partial record KoReaderEpubPoint
                 {
                     return null;
                 }
-                var radius = anchored ? source.Count / 2 : 1;
+                var radius = exactOnly ? 0 : anchored ? source.Count / 2 : 1;
                 for (var size = Math.Max(1, source.Count - radius); size <= source.Count + radius && i + size <= words.Length; size++)
                 {
                     var span = words.AsSpan(i, size);
@@ -308,6 +328,10 @@ internal sealed partial record KoReaderEpubPoint
                         {
                             continue;
                         }
+                    }
+                    else if (exactOnly)
+                    {
+                        continue;
                     }
                     else if (!LightEdit(selected, span, sameEnds, left, right))
                     {

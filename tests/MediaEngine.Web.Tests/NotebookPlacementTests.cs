@@ -14,17 +14,26 @@ namespace MediaEngine.Web.Tests;
 public sealed class NotebookPlacementTests : AsyncBunitContext
 {
     [Theory]
-    [InlineData(null)]
-    [InlineData("the lantern beside the broken window")]
-    public async Task MovedChapterIsOfferedBeforeSavingAndPreservesTheOriginal(string? changed)
+    [InlineData(null, false)]
+    [InlineData("the lantern beside the broken window", false)]
+    [InlineData(null, true)]
+    public async Task PassageIsOfferedBeforeSavingAndPreservesTheOriginal(string? changed, bool imported)
     {
         var account = Guid.NewGuid();
         var profile = Guid.NewGuid();
         var source = new NotebookEdition(Guid.NewGuid(), Guid.NewGuid(), "Harbour", "first", "Books");
-        var target = source with { AssetId = Guid.NewGuid(), ContentHash = "second", Title = "Harbour, revised" };
+        var target = imported ? source : source with { AssetId = Guid.NewGuid(), ContentHash = "second", Title = "Harbour, revised" };
         const string cfi = "epubcfi(/6/2!/4/2,/1:4,/1:8)";
         var item = new NotebookItem(Guid.NewGuid(), "highlight", source.AssetId, source.Title, source.MediaType,
             source.WorkId, source.ContentHash, "", new("text", new(Cfi: cfi), Excerpt: "the lantern beside the shattered window"), new(), null, "r", []);
+        if (imported)
+        {
+            item = item with
+            {
+                Origin = "annotation",
+                Original = new("text", Excerpt: "The lantern beside the shattered window shone across the harbour.", Source: "Kobo"),
+            };
+        }
         var placement = new NotebookPlacement(target.AssetId, target.ContentHash, new(Cfi: "epubcfi(/6/4!/4/2,/1:4,/1:8)"));
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLocalization();
@@ -36,10 +45,13 @@ public sealed class NotebookPlacementTests : AsyncBunitContext
         Services.GetRequiredService<DashboardSessionAccessor>().Set("session", account, profile, Guid.NewGuid(),
             new DashboardAuthorityResponse(account, profile, true, true, 1, 1, false, false, null, 1, [], [], []));
         NotebookSave? saved = null;
-        var cut = Render<NotebookEditor>(p => p.Add(x => x.Edition, source).Add(x => x.Editions, new[] { source, target })
+        var cut = Render<NotebookEditor>(p => p.Add(x => x.Edition, source).Add(x => x.Editions, imported ? new[] { source } : new[] { source, target })
             .Add(x => x.Item, item).Add(x => x.Save, (NotebookSave save) => { saved = save; }));
         await cut.InvokeAsync(() => cut.FindComponent<AppCheckbox>().Instance.ValueChanged.InvokeAsync(true));
-        await cut.InvokeAsync(() => cut.FindComponents<AppSelect>().First().Instance.ValueChanged.InvokeAsync(target.AssetId.ToString()));
+        if (!imported)
+        {
+            await cut.InvokeAsync(() => cut.FindComponents<AppSelect>().First().Instance.ValueChanged.InvokeAsync(target.AssetId.ToString()));
+        }
         await cut.FindAll("button").Single(b => b.TextContent.Contains("Find the same EPUB passage", StringComparison.Ordinal))
             .ClickAsync(new());
         if (changed == null)
@@ -55,7 +67,7 @@ public sealed class NotebookPlacementTests : AsyncBunitContext
         Assert.Null(saved);
         await cut.Find("[data-notebook-save]").ClickAsync(new());
         Assert.Equal(placement, saved?.Details?.Correction);
-        Assert.Equal(cfi, item.Original.Position!.Cfi);
+        Assert.Equal(imported ? null : cfi, item.Original.Position?.Cfi);
     }
 
     private sealed class Client(NotebookMatch placement) : HttpMessageHandler, IHttpClientFactory

@@ -15,8 +15,7 @@ internal static class NotebookEquivalent
     internal static async Task<NotebookMatch?> CheckAsync(IMediaAssetRepository assets, NotebookItem source,
         NotebookEdition target, CancellationToken ct)
     {
-        if (source.WorkId != target.WorkId || source.AssetId == target.AssetId ||
-            source.Original.Position?.Cfi is not { } cfi || source.OriginalHash is null)
+        if (source.WorkId != target.WorkId)
         {
             return null;
         }
@@ -34,14 +33,32 @@ internal static class NotebookEquivalent
 
         try
         {
-            using var original = await OpenAsync(source.AssetId, source.OriginalHash);
             using var alternate = await OpenAsync(target.AssetId, target.ContentHash);
-            if (original is null || alternate is null ||
-                !await VerifiedAsync(original, source.OriginalHash, ct) || !await VerifiedAsync(alternate, target.ContentHash, ct))
+            if (alternate == null || !await VerifiedAsync(alternate, target.ContentHash, ct))
             {
                 return null;
             }
-            var match = Locate(original, alternate, cfi, ct);
+
+            KoReaderEpubPoint.Highlight? match;
+            if (source.Original.Position?.Cfi is { } cfi && source.AssetId != target.AssetId && source.OriginalHash != null)
+            {
+                using var original = await OpenAsync(source.AssetId, source.OriginalHash);
+                if (original == null || !await VerifiedAsync(original, source.OriginalHash, ct))
+                {
+                    return null;
+                }
+                match = Locate(original, alternate, cfi, ct);
+            }
+            else if (source.Original is { Kind: "text", Position: null, Excerpt: { } quote })
+            {
+                // Imported offsets and hashes stay on the source entry. Only
+                // the selected, fully verified EPUB supplies the new location.
+                match = KoReaderEpubPoint.FindExcerpt(alternate, quote, ct);
+            }
+            else
+            {
+                return null;
+            }
             return match == null ? null :
                 new(new(target.AssetId, target.ContentHash, new(Cfi: match.Locator)), match.ChangedText);
         }
