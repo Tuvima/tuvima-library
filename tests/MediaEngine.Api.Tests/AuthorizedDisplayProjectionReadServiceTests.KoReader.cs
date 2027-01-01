@@ -122,6 +122,46 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(NotebookEquivalent.Locate(original, duplicate, cfi, default));
     }
 
+    [Fact]
+    public void NotebookTranslationKeepsWrappedLinesAndStopsAtRepeatedNames()
+    {
+        const string fr = "Le Dr. Émile Laurent rejoint\nClara Moreau et Gabriel Lambert au festival.";
+        const string en = "During the festival Dr. Emile Laurent joined Clara Moreau and Gabriel Lambert.";
+        const string extra = " Clara Moreau spoke next.";
+        using var original = EditionIn("fr", fr);
+        using var target = EditionIn("en", en + extra);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{en.Length})";
+        var match = NotebookEquivalent.Locate(original, target, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(en, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(target, original, to, default)?.Locator);
+        using var reversed = EditionIn("en", en.Replace("Clara Moreau", "Moreau Clara", StringComparison.Ordinal));
+        using var repeated = EditionIn("en", en, en);
+        using var conflict = EditionIn("en", en.Replace("festival", "festival 1975", StringComparison.Ordinal));
+        Assert.Null(NotebookEquivalent.Locate(original, reversed, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, repeated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, conflict, from, default));
+    }
+
+    [Fact]
+    public void NotebookTranslationAllowsAJoinedSentenceOnlyWithEvidenceOnBothSides()
+    {
+        const string fr = "Le train longe Valencia et Alicante. Il continue vers Tarragona et Barcelona.";
+        const string en = "The train passes Valencia and Alicante before going to Tarragona and Barcelona.";
+        using var source = EditionIn("fr", fr);
+        using var target = EditionIn("en", en);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{en.Length})";
+        Assert.Equal(to, NotebookEquivalent.Locate(source, target, from, default)?.Locator);
+        Assert.Equal(from, NotebookEquivalent.Locate(target, source, to, default)?.Locator);
+        using var extra = EditionIn("en", "A distant mountain appeared; " + en);
+        Assert.Null(NotebookEquivalent.Locate(source, extra, from, default));
+        const string additional = " Une autre phrase.";
+        using var partial = EditionIn("fr", fr + additional);
+        Assert.Null(NotebookEquivalent.Locate(partial, target, $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length + additional.Length})", default));
+    }
+
     [Theory]
     [InlineData("en", "First light. One mariner rescued some kid near his vessel off that beacon.")]
     [InlineData("es-MX", "El marinero salvó al niño del barco junto al faro al amanecer.")]

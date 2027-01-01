@@ -20,17 +20,53 @@ internal sealed partial record KoReaderEpubPoint
 
     private sealed record Sentence(int Start, int End, string Language, string[] Clues, bool Eligible);
 
+    // A source line wrap inside a text node is whitespace. Only the
+    // separators inserted between blocks represent paragraph boundaries.
+    private static bool SentenceStop(string text, int index, HashSet<int> breaks)
+    {
+        var c = text[index];
+        if (c != '.')
+        {
+            return c is '!' or '?' or '…' || c == '\n' && breaks.Contains(index);
+        }
+        var start = index;
+        while (start > 0 && char.IsLetter(text[start - 1]))
+        {
+            start--;
+        }
+        if (index == start || index - start > 4 || !char.IsUpper(text[start]))
+        {
+            return true;
+        }
+        var next = index + 1;
+        while (next < text.Length && char.IsWhiteSpace(text[next]) && !breaks.Contains(next))
+        {
+            next++;
+        }
+        return next == text.Length || !char.IsUpper(text[next]) ||
+            index - start > 1 && text[start..index] is not ("Mr" or "Mrs" or "Ms" or "Dr" or "Rev" or "Mme" or "Mlle" or "Prof" or "St");
+    }
+
     // Keep original UTF-16 boundaries even when an idiom collapses to one
     // clue. An incomplete sentence at the lookahead limit is never a match.
     private static IEnumerable<Sentence> Sentences(Passage passage, CancellationToken ct)
     {
         var text = passage.Text;
+        var breaks = new HashSet<int>();
+        for (var i = 1; i < passage.Chunks.Count; i++)
+        {
+            var previous = passage.Chunks[i - 1];
+            if (previous.Offset + previous.Length < passage.Chunks[i].Offset)
+            {
+                breaks.Add(passage.Chunks[i].Offset - 1);
+            }
+        }
         var chunk = 0;
         for (var start = 0; start < text.Length;)
         {
             ct.ThrowIfCancellationRequested();
             var end = start;
-            while (end < text.Length && text[end] is not ('.' or '!' or '?' or '\n' or '…'))
+            while (end < text.Length && !SentenceStop(text, end, breaks))
             {
                 end++;
             }
@@ -102,7 +138,7 @@ internal sealed partial record KoReaderEpubPoint
             var evidence = EditionEvidence.Create(original, alternate, passage, units, ct);
             if (evidence == null)
             {
-                return null;
+                return ParallelTranslation(original, alternate, passage, units, suffix, ct);
             }
             var expected = units.SelectMany(s => evidence.Keys(passage, s, true)).ToArray();
             return UniqueScene(original, false, evidence)?.Locator == passage.Range(start, end)
