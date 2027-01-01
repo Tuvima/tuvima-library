@@ -117,6 +117,25 @@ public sealed class UniversePageTests : AsyncBunitContext
 
     // The hero and its totals ---------------------------------------------------------------------------------------
 
+    [Theory]
+    [InlineData("pending", "Continues when idle")]
+    [InlineData("paused", "Paused")]
+    [InlineData("off", "Speech analysis off")]
+    public async Task NarrationShowsAudioCoverageEvenBeforeCharactersAreUnlocked(string state, string label)
+    {
+        _overview = () => UniversePageLoadResult.Loaded(Overview(narration: new(900, 3600, state)));
+        await UseDeviceAsync("web", "desktop");
+
+        var cut = RenderPage();
+        cut.WaitForAssertion(() =>
+        {
+            var coverage = cut.Find("[data-narration-coverage]");
+            Assert.Contains("0h 15m of 1h 00m", coverage.TextContent);
+            Assert.Contains(label, coverage.TextContent);
+            Assert.Equal("25", coverage.QuerySelector("[role=progressbar]")?.GetAttribute("aria-valuenow"));
+        });
+    }
+
     [Fact]
     public async Task TheHero_NamesTheUniverse_AndCountsItsSeriesWorksAndFormats()
     {
@@ -786,8 +805,10 @@ public sealed class UniversePageTests : AsyncBunitContext
         IReadOnlyList<UniverseSourcedCastMemberDto>? cast = null,
         IReadOnlyList<UniverseSourcedAdaptationDto>? adaptations = null,
         IReadOnlyList<UniverseCharacterDto>? characters = null,
-        UniverseEnrichmentStateDto? enrichment = null) => new()
+        UniverseEnrichmentStateDto? enrichment = null,
+        NarrationCoverageDto? narration = null) => new()
         {
+            Contents = narration is null ? null : new UniverseContentsDto { Narration = narration },
             Detail = new UniverseClientDetailDto
             {
                 Qid = Qid,

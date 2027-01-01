@@ -14,8 +14,9 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     private int _busy;
     private volatile bool _checking;
     internal volatile bool WaitingForResources;
+    internal bool NarrationEnabled => settings.ReadingSyncSpeechEnabled && settings.AudioPackEnabled;
     internal bool Paused => settings.ReadingSyncPaused;
-    internal bool Ready => !Paused && settings.ReadingSyncSpeechEnabled && settings.AudioPackEnabled &&
+    internal bool Ready => !Paused && NarrationEnabled &&
         inventory.GetState(AiModelRole.Audio) is AiModelState.Ready or AiModelState.Loaded;
 
     internal bool MayCheck(bool inWindow) => Ready && (!settings.ReadingSyncMaintenanceOnly || inWindow);

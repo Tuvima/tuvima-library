@@ -15,6 +15,37 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class ReadingSyncTests
 {
+    [Theory]
+    [InlineData(32)]
+    [InlineData(63)]
+    [InlineData(95)]
+    [InlineData(96)]
+    [InlineData(257)]
+    [InlineData(3601)]
+    [InlineData(14400)]
+    public void NarrationWindowsCoverEverySecondExactlyOnce(int duration)
+    {
+        var plan = new NarrationPlan(duration);
+        var seen = new HashSet<long>();
+        for (var i = 0; i < plan.Count; i++)
+        {
+            var (start, length) = plan.Window(i);
+            Assert.InRange(length, 1, 31);
+            for (var t = start; t < start + length; t++)
+            {
+                Assert.True(seen.Add(t));
+            }
+            Assert.Equal(seen.Count, plan.Covered(i + 1));
+        }
+        Assert.Equal(duration, seen.Count);
+        Assert.Equal(0, seen.Min());
+        Assert.Equal(duration - 1, seen.Max());
+        if (duration >= 3601)
+        {
+            Assert.Equal(200, plan.Window(24).Start);
+        }
+    }
+
     [Fact]
     public void OverlapUsesOneObservedTimingAndPreservesOtherEvidence()
     {
@@ -126,7 +157,7 @@ public sealed class ReadingSyncTests
                 """, new { asset, series = Guid.NewGuid(), work = Guid.NewGuid(), edition = Guid.NewGuid(), person = Guid.NewGuid() });
 
             Assert.Equal("Jim Holden", Assert.Single(store.NarrationCast("Q20")).Name);
-            var starts = new long[] { 8, 72, 136, 32, 96, 160 };
+            var starts = new long[] { 8, 72, 136, 32, 96, 160, 0, 56, 120, 184 };
             for (var i = 0; i < starts.Length; i++)
             {
                 var sample = store.NextNarration(ct)!;

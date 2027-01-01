@@ -8,6 +8,11 @@ namespace MediaEngine.Contracts.Universe;
 /// </summary>
 public sealed class UniverseContentsDto
 {
+    /// <summary>Local speech coverage for eligible recordings in this profile's library, independent of listening progress.</summary>
+    [JsonPropertyName("narration")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NarrationCoverageDto? Narration { get; init; }
+
     /// <summary>Directed relationships between tiles that can reveal details for this profile.</summary>
     [JsonPropertyName("links")]
     public IReadOnlyList<UniverseLinkDto> Links { get; init; } = [];
@@ -130,3 +135,8 @@ public sealed record UniverseLinkDto(
     [property: JsonPropertyName("from")] Guid From,
     [property: JsonPropertyName("to")] Guid To,
     [property: JsonPropertyName("kind")] string Kind);
+
+public sealed record NarrationCoverageDto(
+    [property: JsonPropertyName("checked_seconds")] long CheckedSeconds,
+    [property: JsonPropertyName("total_seconds")] long TotalSeconds,
+    [property: JsonPropertyName("state")] string State);

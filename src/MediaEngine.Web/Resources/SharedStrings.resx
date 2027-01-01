@@ -20157,4 +20157,25 @@
   <data name="Diagram_Dashed" xml:space="preserve"><value>Dashed line · Listed in one direction only</value></data>
   <data name="Diagram_Schematic" xml:space="preserve"><value>Schematic · Not to scale</value></data>
   <data name="Diagram_Wikidata" xml:space="preserve"><value>Wikidata ↗</value></data>
+  <data name="Universe_NarrationLabel" xml:space="preserve">
+    <value>Audiobook narration checked · {0} of {1} · {2}</value>
+  </data>
+  <data name="Universe_NarrationTime" xml:space="preserve">
+    <value>{0}h {1:00}m</value>
+  </data>
+  <data name="Universe_NarrationComplete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="Universe_NarrationPending" xml:space="preserve">
+    <value>Continues when idle</value>
+  </data>
+  <data name="Universe_NarrationPaused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Universe_NarrationOff" xml:space="preserve">
+    <value>Speech analysis off</value>
+  </data>
+  <data name="Universe_NarrationModel" xml:space="preserve">
+    <value>Waiting for speech model</value>
+  </data>
 </root>

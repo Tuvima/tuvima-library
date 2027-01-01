@@ -86,6 +86,12 @@
                     @Tab("connections", L["Scene_Connections"].Value)
                     @if (places != null) { @Tab("map", L["Scene_Map"].Value) }
                 </nav>
+                if (_tab is "overview" or "characters" && overview.Contents?.Narration is { TotalSeconds: > 0 } narration)
+                {
+                    var percent = Math.Clamp(Math.Floor(100d * narration.CheckedSeconds / narration.TotalSeconds), 0, 100);
+                    <AppProgressBar Value="@percent" ShowValue="true" data-narration-coverage
+                                    Label="@NarrationLabel(narration)" />
+                }
                 if (_tab == "map" && places != null)
                 {
                     if (overview.Contents is { } contents && ExplorerDiagram.Solar(contents) is { } solar)
@@ -222,6 +228,58 @@
         if (!_disposed)
         {
             _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private string NarrationLabel(NarrationCoverageDto coverage)
+    {
+        string Duration(long seconds) => L["Universe_NarrationTime", seconds / 3600, seconds / 60 % 60].Value;
+        var status = coverage.State switch
+        {
+            "complete" => "Universe_NarrationComplete",
+            "paused" => "Universe_NarrationPaused",
+            "off" => "Universe_NarrationOff",
+            "model" => "Universe_NarrationModel",
+            _ => "Universe_NarrationPending",
+        };
+        return L["Universe_NarrationLabel", Duration(coverage.CheckedSeconds), Duration(coverage.TotalSeconds), L[status].Value].Value;
+    }
+
+    private bool _checkingNarration;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!_checkingNarration && !_disposed && _tab is "overview" or "characters" &&
+            _state.Page?.Contents?.Narration?.State == "pending")
+        {
+            _checkingNarration = true;
+            _ = CheckNarrationAsync(Qid);
+        }
+    }
+
+    private async Task CheckNarrationAsync(string? universe)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1), _lifetime.Token);
+            if (!_disposed && universe == Qid && _tab is "overview" or "characters" &&
+                _state.Page?.Contents?.Narration?.State == "pending" && !ReferenceEquals(Editor.Binding, _binding))
+            {
+                await _state.LoadAsync(Qid, quiet: true, _lifetime.Token);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed) { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not update narration progress for {UniverseQid}", universe);
+        }
+        finally
+        {
+            _checkingNarration = false;
+            if (!_disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 

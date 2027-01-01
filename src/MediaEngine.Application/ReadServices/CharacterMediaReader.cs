@@ -2,6 +2,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
+using MediaEngine.Application.Playback;
+using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -9,6 +11,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Playback;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using VersOne.Epub;
@@ -19,12 +22,14 @@ namespace MediaEngine.Application.ReadServices;
 /// <summary>Read evidence from the profile's editions. Cache coordinates only, never text or a profile's verdict.</summary>
 public sealed partial class CharacterMediaReader(
     CharacterMediaRepository repository, ISubtitleIndexRepository subtitles, IMemoryCache cache,
-    ILogger<CharacterMediaReader> logger)
+    ILogger<CharacterMediaReader> logger, ReadingSyncService sync)
 {
     internal sealed record Evidence(Guid Person, string Work, bool Appears);
     private static readonly SemaphoreSlim Scan = new(1);
 
-    internal async Task<List<Evidence>> ReadAsync(string universe, IReadOnlyList<FictionalEntity> all,
+    internal sealed record ScanResult(List<Evidence> Hits, NarrationCoverageDto? Narration);
+
+    internal async Task<ScanResult> ReadAsync(string universe, IReadOnlyList<FictionalEntity> all,
         IReadOnlySet<string> visible, CharacterSpoilerView view, Guid profile, CancellationToken ct)
     {
         var people = all.Where(e => e.EntitySubType == FictionalEntityType.Character && !e.AddedByUser && FictionalEntity.ReadableLabel(e.Label) != null)
@@ -35,20 +40,17 @@ public sealed partial class CharacterMediaReader(
             .DistinctBy(r => r.AssetId).Take(128).ToDictionary(r => r.AssetId, r => r.IdentityQid!);
         if (people.Length == 0 || selected.Count == 0)
         {
-            return [];
+            return new([], null);
         }
 
         var signature = string.Join('|', people.Select(p => $"{p.Id:N}:{p.Label}"));
         var results = new List<Evidence>();
         var speakers = new RecordingSpeakers();
+        long total = 0, covered = 0;
         foreach (var file in repository.Files(profile, selected.Keys.ToArray(), ct))
         {
             ct.ThrowIfCancellationRequested();
             var unrestricted = view.Level == SpoilerLevel.Everything;
-            if (!unrestricted && file.Progress <= 0)
-            {
-                continue;
-            }
 
             try
             {
@@ -60,6 +62,18 @@ public sealed partial class CharacterMediaReader(
                 }
 
                 var text = book || file.Track != null ? source : Transcript(file.Path);
+
+                // Count only the same visible recordings the reader can use. Do not
+                // reveal any hits or future character counts through this summary.
+                if (text == null && file.Duration >= 32)
+                {
+                    total += file.Duration;
+                    covered += new NarrationPlan(file.Duration).Covered(file.Samples);
+                }
+                if (!unrestricted && file.Progress <= 0)
+                {
+                    continue;
+                }
 
                 var through = Through(file, book, unrestricted);
                 if (through < 0)
@@ -132,7 +146,15 @@ public sealed partial class CharacterMediaReader(
             }
         }
 
-        return results.GroupBy(r => (r.Person, r.Work)).Select(g => g.First() with { Appears = g.Any(r => r.Appears) }).ToList();
+        var distinct = results.GroupBy(r => (r.Person, r.Work)).Select(g => g.First() with { Appears = g.Any(r => r.Appears) }).ToList();
+        if (total == 0 || (!sync.NarrationEnabled && covered == 0))
+        {
+            return new(distinct, null);
+        }
+
+        var state = covered == total ? "complete" : !sync.NarrationEnabled ? "off"
+            : sync.Paused ? "paused" : !sync.Ready ? "model" : "pending";
+        return new(distinct, new(covered, total, state));
     }
 
     // Each part must have independently reached its own cue. Never infer progress
