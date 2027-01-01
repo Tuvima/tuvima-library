@@ -20,38 +20,87 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
+    private static MemoryStream HighlightEdition(params string[] paragraphs)
+    {
+        var file = new MemoryStream();
+        file.Write(EpubBuilder.Create("Harbour", "Example", "0000000000000", 2026, "Example"));
+        file.Position = 0;
+        using var zip = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true);
+        zip.GetEntry("OEBPS/content.opf")!.Delete();
+        void Write(string name, string xml)
+        {
+            using var writer = new StreamWriter(zip.CreateEntry("OEBPS/" + name).Open());
+            writer.Write(xml);
+        }
+        var manifest = new StringBuilder();
+        var spine = new StringBuilder();
+        for (var i = 0; i < paragraphs.Length; ++i)
+        {
+            manifest.Append($"<item id='s{i}' href='s{i}.xhtml' media-type='application/xhtml+xml'/>");
+            spine.Append($"<itemref idref='s{i}'/>");
+            Write($"s{i}.xhtml", $"<html xmlns='http://www.w3.org/1999/xhtml'><head><title>{i}</title></head><body><p>{paragraphs[i]}</p></body></html>");
+        }
+        Write("content.opf", $"<package><metadata/><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
+        return file;
+    }
+
+    [Fact]
+    public void MultiParagraphHighlightCanSplitAndJoinButNeverSkipHiddenContent()
+    {
+        const string intro = "At dawn we saw ";
+        const string a = "lanterns along the rocky shoreline.";
+        const string b = "Fishing boats were returning home";
+        const string tail = " before the fog arrived.";
+        using var split = HighlightEdition(intro + a + "</p><p>" + b + tail);
+        using var joined = HighlightEdition("Preface", intro + a + " " + b + tail);
+        var range = $"epubcfi(/6/2!/4,/2/1:{intro.Length},/4/1:{b.Length})";
+        var single = $"epubcfi(/6/4!/4/2,/1:{intro.Length},/1:{intro.Length + a.Length + 1 + b.Length})";
+        var match = NotebookEquivalent.Locate(joined, split, single, default);
+        Assert.Equal(range, match?.Locator);
+        Assert.Equal(a + "\n" + b, match?.ChangedText);
+        Assert.Equal(single, NotebookEquivalent.Locate(split, joined, range, default)?.Locator);
+        var request = new LensRequest(Guid.NewGuid(), Locator: $"epubcfi(/6/2!/4/4/1:{b.Length})");
+        Assert.True(PrivateWorldService.Reached(new("text", 0, range), request));
+        Assert.False(PrivateWorldService.Reached(new("text", 0, range),
+            request with { Locator = $"epubcfi(/6/2!/4/4/1:{b.Length - 1})" }));
+        using var hidden = HighlightEdition(intro + a + "</p><p hidden='hidden'>Secret</p><p>" + b + tail);
+        Assert.Null(NotebookEquivalent.Locate(joined, hidden, single, default));
+        using var separate = HighlightEdition(intro + a, b + tail);
+        Assert.Null(NotebookEquivalent.Locate(joined, separate, single, default));
+    }
+
+    [Fact]
+    public void NotebookRewritesNeedTwoBoundariesAndIndependentOrderedEvidence()
+    {
+        const string intro = "As the storm cleared ";
+        const string tail = " across the western bay.";
+        const string source = "Mira carried the silver lantern along the harbour wall and waved to the rescue crew";
+        const string first = "She lifted the silver lantern beside the harbour wall";
+        const string last = "then signalled the rescue team";
+        var location = $"epubcfi(/6/2!/4/2,/1:{intro.Length},/1:{intro.Length + source.Length})";
+        using var original = HighlightEdition(intro + source + tail);
+        var rewrite = intro + first + "</p><p><em>" + last + "</em>" + tail;
+        using var revised = HighlightEdition(rewrite);
+        var result = NotebookEquivalent.Locate(original, revised, location, default);
+        Assert.Equal(first + "\n" + last, result?.ChangedText);
+        Assert.Equal($"epubcfi(/6/2!/4,/2/1:{intro.Length},/4/2/1:{last.Length})", result?.Locator);
+        Assert.Equal(location, NotebookEquivalent.Locate(revised, original, result!.Locator, default)?.Locator);
+        using var twice = HighlightEdition(rewrite, rewrite);
+        Assert.Null(NotebookEquivalent.Locate(original, twice, location, default));
+        using var unrelated = HighlightEdition(intro + "a dozen people watched the sunset and nobody spoke again" + tail);
+        Assert.Null(NotebookEquivalent.Locate(original, unrelated, location, default));
+        using var missingEnd = HighlightEdition(intro + first + " " + last + " outside.");
+        Assert.Null(NotebookEquivalent.Locate(original, missingEnd, location, default));
+    }
+
     [Fact]
     public void NotebookMovesOnlyUniqueUnchangedChaptersAndPreservesBothEndpoints()
     {
-        static MemoryStream Edition(params string[] paragraphs)
-        {
-            var file = new MemoryStream();
-            file.Write(EpubBuilder.Create("Harbour", "Example", "0000000000000", 2026, "Example"));
-            file.Position = 0;
-            using var zip = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true);
-            zip.GetEntry("OEBPS/content.opf")!.Delete();
-            void Write(string name, string xml)
-            {
-                using var writer = new StreamWriter(zip.CreateEntry("OEBPS/" + name).Open());
-                writer.Write(xml);
-            }
-            var manifest = new StringBuilder();
-            var spine = new StringBuilder();
-            for (var i = 0; i < paragraphs.Length; ++i)
-            {
-                manifest.Append($"<item id='s{i}' href='s{i}.xhtml' media-type='application/xhtml+xml'/>");
-                spine.Append($"<itemref idref='s{i}'/>");
-                Write($"s{i}.xhtml", $"<html xmlns='http://www.w3.org/1999/xhtml'><head><title>{i}</title></head><body><p>{paragraphs[i]}</p></body></html>");
-            }
-            Write("content.opf", $"<package><metadata/><manifest>{manifest}</manifest><spine>{spine}</spine></package>");
-            return file;
-        }
-
         const string chapter = "The ship entered the harbour at dawn.";
-        using var original = Edition(chapter);
-        using var moved = Edition("A <em>new</em> preface", chapter);
-        using var duplicate = Edition("Preface", chapter, chapter);
-        using var altered = Edition("Preface", chapter + " Another sentence.");
+        using var original = HighlightEdition(chapter);
+        using var moved = HighlightEdition("A <em>new</em> preface", chapter);
+        using var duplicate = HighlightEdition("Preface", chapter, chapter);
+        using var altered = HighlightEdition("Preface", chapter + " Another sentence.");
         const string range = "epubcfi(/6/2[s0]!/4/2,/1:4,/1:8)";
         Assert.Equal("epubcfi(/6/4!/4/2,/1:4,/1:8)", NotebookEquivalent.Equivalent(original, moved, range, default));
         Assert.Equal("epubcfi(/6/2!/4/2/1:5)", NotebookEquivalent.Equivalent(moved, original, "epubcfi(/6/4!/4/2/1:5)", default));
@@ -59,7 +108,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(NotebookEquivalent.Equivalent(duplicate, original, "epubcfi(/6/4!/4/2/1:5)", default));
         Assert.Null(NotebookEquivalent.Locate(original, altered, range, default));
 
-        using var formatted = Edition("A new foreword", "The <em>sh</em>ip entered the harbour at dawn.");
+        using var formatted = HighlightEdition("A new foreword", "The <em>sh</em>ip entered the harbour at dawn.");
         const string split = "epubcfi(/6/4!/4/2,/2/1:0,/3:2)";
         var relocated = NotebookEquivalent.Locate(original, formatted, range, default);
         Assert.Equal(split, relocated?.Locator);
@@ -69,20 +118,20 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         const string quote = "the lantern beside the shattered window";
         const string before = "At sunrise Mira found ";
         const string after = " under a painted arch.";
-        using var first = Edition(before + quote + after);
+        using var first = HighlightEdition(before + quote + after);
         var selected = $"epubcfi(/6/2!/4/2,/1:{before.Length},/1:{before.Length + quote.Length})";
         const string replacement = "the lantern beside the broken window";
-        using var revised = Edition("Yesterday. " + before + "<i>" + replacement + "</i>" + after);
+        using var revised = HighlightEdition("Yesterday. " + before + "<i>" + replacement + "</i>" + after);
         var result = NotebookEquivalent.Locate(first, revised, selected, default);
         Assert.Equal(replacement, result?.ChangedText);
         Assert.Equal($"epubcfi(/6/2!/4/2/2,/1:0,/1:{replacement.Length})", result?.Locator);
-        using var repeated = Edition(before + replacement + after, before + replacement + after);
+        using var repeated = HighlightEdition(before + replacement + after, before + replacement + after);
         Assert.Null(NotebookEquivalent.Locate(first, repeated, selected, default));
-        using var unrelated = Edition("Someone reported " + replacement + " on the shore.");
+        using var unrelated = HighlightEdition("Someone reported " + replacement + " on the shore.");
         Assert.Null(NotebookEquivalent.Locate(first, unrelated, selected, default));
-        using var hidden = Edition(before + "<span hidden='hidden'>" + quote + "</span>" + after);
+        using var hidden = HighlightEdition(before + "<span hidden='hidden'>" + quote + "</span>" + after);
         Assert.Null(NotebookEquivalent.Locate(first, hidden, selected, default));
-        using var omitted = Edition(before + "nothing" + after);
+        using var omitted = HighlightEdition(before + "nothing" + after);
         Assert.Null(NotebookEquivalent.Locate(first, omitted, selected, default));
     }
 
