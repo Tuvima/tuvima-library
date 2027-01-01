@@ -154,6 +154,7 @@ public static partial class BackupTableClassification
         Catalogue("media_inspection_holds", "Inspection holds on files."),
         Catalogue("playback_inspection_cache", "Cached file inspection results."),
         Catalogue("adaptation_alignments", "Rebuildable screen-to-book suggestions for a specific edition and track revision."),
+        Catalogue("narration_evidence", "Rebuildable local audiobook character coordinates and sample checkpoints."),
         Catalogue("reading_sync_pairs", "Local edition pairs rediscovered from available media."),
         Catalogue("reading_sync_windows", "Rebuildable local speech checks and passage locations."),
         Catalogue("playback_segments", "Intro, credits and recap segments found in files."),

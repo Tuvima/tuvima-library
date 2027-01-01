@@ -62,8 +62,25 @@ internal static class BridgeLookupHints
                 // The audiobook links to its book, so it is searched for by the book's title, without a leading number.
                 titleHint = LeadingNumberTitleCleaner.Strip(titleHint, out _);
             }
-            seriesHint = GetCanonical(canonicals, MetadataFieldConstants.Series)
-                ?? GetCanonical(canonicals, MetadataFieldConstants.Album);
+            var album = GetCanonical(canonicals, MetadataFieldConstants.Album);
+            if (mediaType == MediaType.Audiobooks && !string.IsNullOrWhiteSpace(album) && titleHint is not null)
+            {
+                // A retailer can append a series in parentheses to the embedded album title.
+                // Keep disambiguators unless the file independently corroborates the base title.
+                var suffix = titleHint.LastIndexOf(" (", StringComparison.Ordinal);
+                if (suffix > 0 && titleHint.EndsWith(')')
+                    && album.Equals(titleHint[..suffix], StringComparison.OrdinalIgnoreCase))
+                {
+                    titleHint = album;
+                }
+
+                if (album.Equals(titleHint, StringComparison.OrdinalIgnoreCase))
+                {
+                    album = null;
+                }
+            }
+
+            seriesHint = GetCanonical(canonicals, MetadataFieldConstants.Series) ?? album;
         }
         else if (mediaType == MediaType.TV)
         {

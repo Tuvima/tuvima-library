@@ -19333,8 +19333,8 @@
   <data name="SyncAdmin_Manage" xml:space="preserve"><value>Manage sync</value></data>
   <data name="SyncAdmin_Predict" xml:space="preserve"><value>Prepare matches as you read or listen</value></data>
   <data name="SyncAdmin_PredictHelp" xml:space="preserve"><value>Use spare server capacity to check nearby passages before switching. Manual searches and scheduled alignment still work when this is off.</value></data>
-  <data name="SyncAdmin_Speech" xml:space="preserve"><value>Match passages with local Whisper</value></data>
-  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Check short audiobook samples against paired EPUBs on this server. Library saves matched locations without keeping transcripts.</value></data>
+  <data name="SyncAdmin_Speech" xml:space="preserve"><value>Check audiobook samples with local Whisper</value></data>
+  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Library matches passages to paired EPUBs and checks for character names during maintenance, even without an ebook. Only locations and character matches are saved on this server. Audio clips and transcripts are discarded.</value></data>
   <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional Whisper pack above to check new passages. Existing matches stay available.</value></data>
   <data name="SyncAdmin_Schedule" xml:space="preserve"><value>Only check speech during maintenance · {0}</value></data>
   <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Books take turns. Requested passages go first when resources allow. Maintenance fills remaining gaps in rounds, so the sample count can grow. Video conversion takes priority.</value></data>
@@ -19346,7 +19346,7 @@
   <data name="SyncAdmin_Resume" xml:space="preserve"><value>Resume sync</value></data>
   <data name="SyncAdmin_Clear" xml:space="preserve"><value>Clear sync cache</value></data>
   <data name="SyncAdmin_PauseHelp" xml:space="preserve"><value>Pause to clear cached checks. Pausing keeps existing matches available and stops new work.</value></data>
-  <data name="SyncAdmin_Warning" xml:space="preserve"><value>Clear all checked passages and pending samples on this server? Everyone loses these switches until the samples are checked again. Books, audio files, bookmarks and progress stay unchanged. Sync stays paused.</value></data>
+  <data name="SyncAdmin_Warning" xml:space="preserve"><value>Clear all checked passages, sampled character matches and pending samples on this server? Everyone loses these switches until the samples are checked again. Books, audio files, bookmarks and progress stay unchanged. Sync stays paused.</value></data>
   <data name="SyncAdmin_Error" xml:space="preserve"><value>Couldn’t apply that change. Check the current settings and try again.</value></data>
   <data name="SyncAdmin_Unavailable" xml:space="preserve"><value>Reading &amp; Listening Sync status is unavailable.</value></data>
   <data name="SyncAdmin_State_stopping" xml:space="preserve"><value>Finishing the current check before pausing</value></data>

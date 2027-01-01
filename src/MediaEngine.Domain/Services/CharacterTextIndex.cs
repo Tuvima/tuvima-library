@@ -1,15 +1,15 @@
 using System.Text.RegularExpressions;
 
-namespace MediaEngine.Application.ReadServices;
+namespace MediaEngine.Domain.Services;
 
 /// <summary>English dialogue attribution is evidence of participation. Frequency alone never is.</summary>
-internal sealed partial class CharacterTextIndex
+public sealed partial class CharacterTextIndex
 {
-    internal sealed record Hit(Guid Person, long Mention, long? Appearance);
+    public sealed record Hit(Guid Person, long Mention, long? Appearance, long? Speech = null);
     private readonly Dictionary<string, Guid> _names;
     private readonly Dictionary<Guid, (long First, long? Speech, long? Confirmed)> _found = [];
 
-    internal CharacterTextIndex(IEnumerable<(Guid Id, string Name)> people)
+    public CharacterTextIndex(IEnumerable<(Guid Id, string Name)> people)
     {
         var aliases = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, label) in people)
@@ -38,7 +38,7 @@ internal sealed partial class CharacterTextIndex
         _names = aliases.Where(p => p.Value.Count == 1).ToDictionary(p => p.Key, p => p.Value.Single(), StringComparer.OrdinalIgnoreCase);
     }
 
-    internal void Add(string text, long end, bool subtitles = false)
+    public void Add(string text, long end, bool subtitles = false)
     {
         var tokens = Word().Matches(text);
         for (var i = 0; i < tokens.Count; i++)
@@ -74,7 +74,19 @@ internal sealed partial class CharacterTextIndex
         }
     }
 
-    internal Hit[] Results() => _found.Select(p => new Hit(p.Key, p.Value.First, p.Value.Confirmed)).ToArray();
+    public Hit[] Results() => _found.Select(p => new Hit(p.Key, p.Value.First, p.Value.Confirmed, p.Value.Speech)).ToArray();
+
+    // A second independent attribution in a later clip unlocks at that later cue.
+    public static Hit[] MergeSamples(IEnumerable<Hit> hits) => hits.GroupBy(h => h.Person).Select(group =>
+    {
+        var speech = group.Select(h => h.Speech).OfType<long>().Distinct().Order().Take(2).ToArray();
+        var appearance = group.Min(h => h.Appearance);
+        if (speech.Length == 2 && (appearance == null || speech[1] < appearance))
+        {
+            appearance = speech[1];
+        }
+        return new Hit(group.Key, group.Min(h => h.Mention), appearance, group.Min(h => h.Speech));
+    }).ToArray();
 
     [GeneratedRegex(@"[\p{L}\p{M}]+")]
     private static partial Regex Word();

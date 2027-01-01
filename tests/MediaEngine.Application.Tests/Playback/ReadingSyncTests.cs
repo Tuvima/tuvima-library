@@ -103,6 +103,56 @@ public sealed class ReadingSyncTests
     }
 
     [Fact]
+    public async Task NarrationIsBoundedAndInvalidatesOnRosterChangeOrReplacement()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"narration-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var db = database.CreateConnection();
+            var ct = CancellationToken.None;
+            var store = new ReadingSyncRepository(database);
+            var asset = Guid.NewGuid();
+            db.Execute("""
+                INSERT INTO narrative_roots(qid,label,level,created_at) VALUES('Q20','Test','Universe',datetime('now'));
+                INSERT INTO collections(id,universe_qid) VALUES(@series,'Q20');
+                INSERT INTO works(id,media_type,collection_id,wikidata_qid) VALUES(@work,'Audiobooks',@series,'Q30');
+                INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                INSERT INTO media_assets(id,edition_id,content_hash,file_path_root) VALUES(@asset,@edition,'a','first.mp3');
+                INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES(@asset,'duration_sec','192',datetime('now'));
+                INSERT INTO fictional_entities(id,wikidata_qid,label,entity_sub_type,fictional_universe_qid,created_at)
+                  VALUES(@person,'Q40','Jim Holden','Character','Q20',datetime('now'));
+                """, new { asset, series = Guid.NewGuid(), work = Guid.NewGuid(), edition = Guid.NewGuid(), person = Guid.NewGuid() });
+
+            Assert.Equal("Jim Holden", Assert.Single(store.NarrationCast("Q20")).Name);
+            for (var i = 0; i < 3; i++)
+            {
+                var sample = store.NextNarration(ct)!;
+                Assert.Equal(i, sample.Samples);
+                await store.ReserveAsync(sample, ct);
+                Assert.Null(store.NextNarration(ct));
+                await store.FinishNarrationAsync(sample, "[]", ct);
+            }
+            Assert.Null(store.NextNarration(ct));
+            db.Execute("UPDATE fictional_entities SET label='James Holden' WHERE wikidata_qid='Q40'");
+            var reset = store.NextNarration(ct)!;
+            Assert.Equal(0, reset.Samples);
+            await store.ReserveAsync(reset, ct);
+            db.Execute("UPDATE media_assets SET content_hash='b' WHERE id=@asset", new { asset });
+            await store.FinishNarrationAsync(reset, "[]", ct);
+            Assert.Equal(0, store.NextNarration(ct)!.Samples);
+            await store.ReserveAsync(store.NextNarration(ct)!, ct);
+            await store.ClearAsync(ct);
+            Assert.NotNull(store.NextNarration(ct));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task BookTurnsSurviveRestartsAndProgressiveChecksYieldToDemand()
     {
         var path = Path.Combine(Path.GetTempPath(), $"sync-{Guid.NewGuid():N}.db");

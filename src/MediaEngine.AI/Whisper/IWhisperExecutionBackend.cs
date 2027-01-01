@@ -65,6 +65,7 @@ internal sealed class WhisperExecutionBackend(AiSettings settings) : IWhisperExe
                 EndMs = (long)segment.End.TotalMilliseconds,
                 Text = segment.Text.Trim(),
                 Confidence = segment.Probability,
+                DetectedLanguage = segment.Language,
             });
         }
 

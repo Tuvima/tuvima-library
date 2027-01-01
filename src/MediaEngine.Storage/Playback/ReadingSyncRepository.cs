@@ -23,7 +23,7 @@ public sealed class SyncTask
 }
 
 /// <summary>Only the Engine worker consumes pending windows. A missing result is its durable checkpoint.</summary>
-public sealed class ReadingSyncRepository(IDatabaseConnection database)
+public sealed partial class ReadingSyncRepository(IDatabaseConnection database)
 {
     public static string? LanguageKey(string? value)
     {
@@ -142,6 +142,7 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
     public Task ClearAsync(CancellationToken ct) =>
         database.ExecuteWriteAsync((db, tx, _) =>
         {
+            db.Execute("DELETE FROM narration_evidence", transaction: tx);
             db.Execute("DELETE FROM reading_sync_windows", transaction: tx);
             db.Execute("UPDATE reading_sync_pairs SET duration_ms=0, retry_at=0", transaction: tx);
         }, ct);

@@ -3421,6 +3421,27 @@ public sealed class WorkerPipelineTests
         Assert.Equal(expected, BridgeResolutionRules.ResolveQidResolutionMethod(mediaType, matchedBy));
     }
 
+    [Theory]
+    [InlineData("North (The Compass)", "North", null, "North", null)]
+    [InlineData("North (The Compass)", "North", "The Compass", "North", "The Compass")]
+    [InlineData("North (South)", "The Compass", null, "North (South)", "The Compass")]
+    [InlineData("North", "North", null, "North", null)]
+    public void AudiobookUsesCorroboratedVolumeTitle(string title, string album, string? series, string expected, string? expectedSeries)
+    {
+        var id = Guid.NewGuid();
+        CanonicalValue Field(string key, string value) =>
+            new() { EntityId = id, Key = key, Value = value, LastScoredAt = DateTimeOffset.UtcNow };
+        var fields = new List<CanonicalValue> { Field("title", title), Field("album", album) };
+        if (series != null)
+        {
+            fields.Add(Field("series", series));
+        }
+
+        var hints = BridgeLookupHints.BuildLookupHints(MediaType.Audiobooks, fields);
+        Assert.Equal(expected, hints.TitleHint);
+        Assert.Equal(expectedSeries, hints.SeriesHint);
+    }
+
     [Fact]
     public void WikidataBridgeWorker_AudiobookLookupHints_FallbackToArtistAndAlbum()
     {

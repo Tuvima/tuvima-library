@@ -1,4 +1,5 @@
 using MediaEngine.Application.ReadServices;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Application.Tests;
@@ -37,6 +38,19 @@ public sealed class CharacterMediaTests
         Assert.Empty(index.Results());
         index.Add("Jim Holden asked a question.", 2);
         Assert.Equal(jim, Assert.Single(index.Results()).Person);
+    }
+
+    [Fact]
+    public void ARepeatedSampleDoesNotUnlockAnAppearance()
+    {
+        var person = Guid.NewGuid();
+        var first = new CharacterTextIndex.Hit(person, 4000, null, 7000);
+        var repeat = Assert.Single(CharacterTextIndex.MergeSamples([first, first]));
+        Assert.Null(repeat.Appearance);
+        var later = new CharacterTextIndex.Hit(person, 60000, 70000, 63000);
+        var result = Assert.Single(CharacterTextIndex.MergeSamples([repeat, later]));
+        Assert.Equal(4000, result.Mention);
+        Assert.Equal(63000, result.Appearance);
     }
 
     [Fact]

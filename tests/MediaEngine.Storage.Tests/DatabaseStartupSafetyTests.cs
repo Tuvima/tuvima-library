@@ -772,6 +772,7 @@ public sealed class DatabaseStartupSafetyTests
             ("reader_highlights", "asset_id"),
             ("reader_statistics", "id"),
             ("reader_statistics", "asset_id"),
+            ("narration_evidence", "asset_id"),
             ("reading_sync_pairs", "book_id"),
             ("reading_sync_pairs", "audio_id"),
             ("reading_sync_windows", "book_id"),
