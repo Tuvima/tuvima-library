@@ -233,7 +233,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         var languages = package.Package
             .Elements().Where(e => e.Name.LocalName == "metadata")
             .SelectMany(e => e.Elements("{http://purl.org/dc/elements/1.1/}language"))
-            .Select(e => Playback.AdaptationAlignmentService.LanguageCode(e.Value)).Distinct().Take(2).ToArray();
+            .Select(e => MediaEngine.Domain.Services.LensVocabulary.LanguageCode(e.Value)).Distinct().Take(2).ToArray();
         var language = languages switch { [var code] => code, [] => "", _ => "mixed" };
         var budget = 16L * 1024 * 1024;
         for (var i = 0; i < package.Items.Length; i++)

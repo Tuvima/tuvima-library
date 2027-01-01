@@ -1,5 +1,6 @@
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Application.Playback;
 
@@ -7,42 +8,8 @@ public sealed partial class AdaptationAlignmentService
 {
     internal sealed partial class DialogueBook
     {
-        // Deliberately small English action families. These are retrieval clues,
-        // never evidence that two events have the same outcome or participants.
-        private static string Key(string word) => word switch
-        {
-            "save" or "saved" or "rescued" or "rescue" or "saving" => "@rescue",
-            "escape" or "escaped" or "flee" or "fled" or "escaping" => "@escape",
-            "steal" or "stole" or "stolen" or "stealing" => "@steal",
-            "kill" or "killed" or "murder" or "murdered" or "slain" or "slew" => "@kill",
-            "burned" or "burn" or "burnt" or "burning" => "@burn",
-            "abandon" or "abandoned" or "deserted" => "@abandon",
-            "conceal" or "concealed" or "hid" or "hidden" or "hide" => "@hide",
-            "destroy" or "destroyed" or "wrecked" => "@destroy",
-            "kidnap" or "kidnapped" or "abducted" => "@abduct",
-            "arrest" or "arrested" or "captured" or "capture" => "@capture",
-            "returned" or "return" or "returning" => "@return",
-            "discover" or "discovered" or "found" or "find" => "@find",
-            "warn" or "warned" or "warning" => "@warn",
-            "promised" or "promise" or "swore" or "vowed" => "@promise",
-            "ship" or "boat" or "vessel" => "ship",
-            "harbour" or "port" or "harbor" => "harbor",
-            "sunrise" or "dawn" or "daybreak" => "dawn",
-            "sunset" or "dusk" or "nightfall" => "dusk",
-            "child" or "kid" => "child",
-            "letter" or "message" or "note" => "letter",
-            "road" or "street" => "road",
-            "house" or "home" => "house",
-            "with" or "from" or "that" or "this" or "they" or "them" or "their" or "there" or
-            "were" or "have" or "what" or "when" or "where" or "your" or "would" or "will" or
-            "could" or "some" or "then" or "been" or "about" or "just" or "into" or "after" or
-            "before" or "beside" or "near" or "said" or "only" or "more" or "than" or "through" => "",
-            _ => word.Length is >= 4 and <= 60 ? word : ""
-        };
-
-        private static bool Negative(string word) =>
-            word is "no" or "not" or "never" or "without" or "cannot" or "wont" or "cant" ||
-            word is "didnt" or "doesnt" or "dont" or "couldnt" or "wouldnt" or "wasnt" or "isnt" or "shouldnt";
+        private static string Key(string word) => LensVocabulary.Key(word);
+        private static bool Negative(string word) => LensVocabulary.Negative(word);
 
         // Outside the action vocabulary, require a longer ordered sequence.
         // Ignore intervening words, but never count the same clue twice.

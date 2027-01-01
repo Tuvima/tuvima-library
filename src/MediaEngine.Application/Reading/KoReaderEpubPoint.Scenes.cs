@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using MediaEngine.Application.Playback;
+using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Application.Reading;
 
@@ -11,7 +11,7 @@ internal sealed partial record KoReaderEpubPoint
         {
             if (((string?)node.Attribute(XNamespace.Xml + "lang") ?? (string?)node.Attribute("lang")) is { } tag)
             {
-                var code = AdaptationAlignmentService.LanguageCode(tag);
+                var code = LensVocabulary.LanguageCode(tag);
                 return code.Length == 0 ? "unknown" : code;
             }
         }
@@ -62,7 +62,8 @@ internal sealed partial record KoReaderEpubPoint
                     }
                 }
                 var clues = end - start > 4000 ? null :
-                    AdaptationAlignmentService.DialogueBook.PassageConcepts(text[start..end], language);
+                    LensVocabulary.PassageConcepts(Tokens(text[start..end].Normalize().Replace("’", "").Replace("'", ""))
+                        .Select(m => m.Value.ToLowerInvariant()).ToArray(), language);
                 yield return new(start, end, language, clues ?? []);
             }
             start = next;
