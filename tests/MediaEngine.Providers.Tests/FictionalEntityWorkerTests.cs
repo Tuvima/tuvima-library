@@ -269,8 +269,12 @@ public sealed class FictionalEntityWorkerTests : IDisposable
     {
         var item = new FictionalEntity
         {
-            Id = Guid.NewGuid(), WikidataQid = "Q2201", Label = "Explorer",
-            EntitySubType = FictionalEntityType.Organization, AddedByUser = manual, CreatedAt = DateTimeOffset.UtcNow,
+            Id = Guid.NewGuid(),
+            WikidataQid = "Q2201",
+            Label = "Explorer",
+            EntitySubType = FictionalEntityType.Organization,
+            AddedByUser = manual,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
         await _fictionalEntityRepo.CreateAsync(item);
         await SeedCanonicalsAsync(item.Id, ("instance_of_qid", kind), ("father_qid", "Q2202"));
@@ -285,8 +289,11 @@ public sealed class FictionalEntityWorkerTests : IDisposable
         var person = Guid.NewGuid();
         await _fictionalEntityRepo.CreateAsync(new FictionalEntity
         {
-            Id = person, Label = "Alexandra Diaz", WikidataQid = "Q2210",
-            EntitySubType = FictionalEntityType.Character, FictionalUniverseQid = "Q2200",
+            Id = person,
+            Label = "Alexandra Diaz",
+            WikidataQid = "Q2210",
+            EntitySubType = FictionalEntityType.Character,
+            FictionalUniverseQid = "Q2200",
             CreatedAt = DateTimeOffset.UtcNow,
         });
         var parent = await _workRepo.InsertParentAsync(MediaType.Books, "series:names", null, null);

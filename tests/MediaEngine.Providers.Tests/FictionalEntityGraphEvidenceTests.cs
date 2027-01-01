@@ -11,7 +11,8 @@ public sealed class FictionalEntityGraphEvidenceTests
     {
         var entity = new WikidataEntityInfo
         {
-            Id = "Q123", Label = "Alexandra Diaz",
+            Id = "Q123",
+            Label = "Alexandra Diaz",
             Aliases = ["Ali", "Ali Diaz", "Alex", "Other Name", "Ally Diaz"],
             Claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>(),
         };
