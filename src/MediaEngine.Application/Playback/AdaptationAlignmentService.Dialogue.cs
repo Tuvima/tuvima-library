@@ -14,8 +14,9 @@ public sealed partial class AdaptationAlignmentService
     // continuous, distinctive quotation unique across the entire book and track.
     internal sealed record Quote(int Spine, int Word, int Length, long Start, long End, string Text);
 
-    internal sealed partial class DialogueBook(string[] sections)
+    internal sealed partial class DialogueBook(string[] sections, string? language = null)
     {
+        internal string Language { get; } = LanguageCode(language);
         private readonly string[][] _words = sections.Select(ReadingSyncIndex.Words).ToArray();
 
         internal IEnumerable<Quote> Quotes(IReadOnlyList<SubtitleLine> lines, int? spine, int? word, long at, CancellationToken ct)
@@ -141,7 +142,8 @@ public sealed partial class AdaptationAlignmentService
                     continue;
                 }
                 var epub = await EpubReader.ReadBookAsync(source.BookPath).ConfigureAwait(false);
-                book = new DialogueBook(epub.ReadingOrder.Select(x => AdaptationIndex.SectionText(x.Content ?? "")).ToArray());
+                book = new DialogueBook(epub.ReadingOrder.Select(x => AdaptationIndex.SectionText(x.Content ?? "")).ToArray(),
+                    epub.Schema?.Package?.Metadata?.Languages?.FirstOrDefault());
             }
             var quotes = book.Quotes(lines, request.BookSpine, request.BookWord, at, ct).Take(65).ToArray();
             quoted |= quotes.Length > 0;
@@ -149,8 +151,12 @@ public sealed partial class AdaptationAlignmentService
             {
                 if (!quoted && !ambiguous)
                 {
-                    foreach (var (item, text) in book.Rewrites(lines, request.BookSpine, request.BookWord, at, ct))
+                    var tracks = store.DialogueTracks(source.Screen);
+                    var language = LanguageCode(tracks.FirstOrDefault(t => t.Id == track).Language);
+                    var direct = false;
+                    foreach (var (item, text) in book.Rewrites(lines, request.BookSpine, request.BookWord, at, ct, language))
                     {
+                        direct = true;
                         if (possible != null)
                         {
                             ambiguous = true;
@@ -159,6 +165,17 @@ public sealed partial class AdaptationAlignmentService
                         if (book.Preview(item.Book, ct) is { } preview)
                         {
                             possible = new(source, item, preview.Text, text, item.Screen.Start, item.Screen.End!.Value, true);
+                        }
+                    }
+                    if (!direct && book.Language.Length > 0 && language.Length > 0 &&
+                        book.Language != language)
+                    {
+                        var alternatives = tracks.Where(t => LanguageCode(t.Language) == book.Language).Take(2).ToArray();
+                        if (alternatives.Length == 1 &&
+                            await ParallelAsync(source, book, lines, alternatives[0], request, at, ct) is { } translated)
+                        {
+                            ambiguous = possible != null;
+                            possible = translated;
                         }
                     }
                 }

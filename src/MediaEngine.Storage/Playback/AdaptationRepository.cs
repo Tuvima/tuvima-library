@@ -107,6 +107,19 @@ public sealed partial class AdaptationRepository(IDatabaseConnection database)
                     return Resolve(db, tx, screen, book, id, false, localAi);
                 }
             }
+            // Prefer the established default above. A tagged translation can still
+            // support a comparison when this cut has no English text track.
+            var fallback = db.QueryFirstOrDefault<Guid?>("""
+                SELECT id FROM subtitle_index_tracks WHERE asset_id=@screen AND state='Indexed' AND line_count>0
+                  AND lower(language) NOT IN ('und','zxx','mul','unknown')
+                  AND (lower(language) GLOB '[a-z][a-z]' OR lower(language) GLOB '[a-z][a-z][a-z]'
+                    OR lower(language) GLOB '[a-z][a-z]-*' OR lower(language) GLOB '[a-z][a-z][a-z]-*')
+                ORDER BY line_count DESC,id LIMIT 1
+                """, new { screen }, tx);
+            if (fallback.HasValue)
+            {
+                return Resolve(db, tx, screen, book, fallback, false, localAi);
+            }
         }
         if (row == null || !row.BookPath.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) ||
             (row.Track == null && !speech))

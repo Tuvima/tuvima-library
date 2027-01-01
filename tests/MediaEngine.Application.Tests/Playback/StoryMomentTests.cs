@@ -89,6 +89,47 @@ public sealed class StoryMomentTests
             0, 1, 0, default));
     }
 
+    [Theory]
+    [InlineData("fra", "À l’aube près du phare Mara a sauvé le marin.")]
+    [InlineData("de-DE", "Mara rettete den Seemann am Leuchtturm im Morgengrauen.")]
+    [InlineData("ita", "Mara salvò il marinaio al faro all’alba.")]
+    [InlineData("pt-BR", "Ao amanhecer Mara salvou o marinheiro no farol.")]
+    [InlineData("spa", "Mara salvó al marinero junto al faro al amanecer.")]
+    public void SceneCluesWorkInBothLanguages(string language, string text)
+    {
+        const string original = "Mara rescued the stranded sailor beside the lighthouse at sunrise.";
+        var book = new AdaptationAlignmentService.DialogueBook([original], "en");
+        var translated = new AdaptationAlignmentService.DialogueBook([text], language);
+        Assert.Single(book.Rewrites([new(0, 500, 2000, text)], 0, 4, 0, default, language));
+        Assert.Single(translated.Rewrites([new(0, 500, 2000, original)], null, null, 2100, default, "eng"));
+        Assert.Empty(book.Rewrites([new(0, 500, 2000, text)], 0, 4, 0, default, "und"));
+    }
+
+    [Fact]
+    public void RewrittenEventsNeedDistinctiveAnchorsAndCompatibleActions()
+    {
+        var book = new AdaptationAlignmentService.DialogueBook(["Mara escaped the fortress and concealed the crown."]);
+        const string scene = "After weeks inside the castle Mara broke free and tucked away the crown beneath loose stones.";
+        Assert.Single(book.Rewrites([new(0, 0, 2000, scene)], 0, 3, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 2000, scene.Replace("broke free", "never broke free"))], 0, 3, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 2000, scene.Replace("broke free", "burned"))], 0, 3, 0, default));
+        Assert.Empty(book.Rewrites([new(0, 0, 2000, "Mara não fugiu do castelo e escondeu a coroa.")],
+            0, 3, 0, default, "pt-BR"));
+        Assert.Empty(book.Rewrites([new(0, 0, 2000, "Mara no escapó del castillo y escondió la corona.")],
+            0, 3, 0, default, "es"));
+    }
+
+    [Fact]
+    public void ParallelCaptionsRejectDriftOverlapsAndUnreachedWords()
+    {
+        var quote = new AdaptationAlignmentService.Quote(0, 4, 11, 5000, 9000, "Quotation in book language");
+        var line = new MediaEngine.Domain.Models.SubtitleLine(0, 5100, 9200, "Different language");
+        Assert.NotNull(AdaptationAlignmentService.ParallelCaption([line], quote, 9200));
+        Assert.Null(AdaptationAlignmentService.ParallelCaption([line], quote, 9000));
+        Assert.Null(AdaptationAlignmentService.ParallelCaption([line with { StartMs = 5300 }], quote, null));
+        Assert.Null(AdaptationAlignmentService.ParallelCaption([line, line], quote, null));
+    }
+
     [Fact]
     public void RewriteRequiresDistinctiveDetailsAndAnActionInOneContinuousScene()
     {
@@ -112,8 +153,16 @@ public sealed class StoryMomentTests
     [InlineData("TV", true)]
     [InlineData("Movies", true, true)]
     [InlineData("TV", true, true)]
-    public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic, bool rewrite = false)
+    [InlineData("Movies", true, true, "es-MX")]
+    [InlineData("TV", true, true, "es-MX")]
+    [InlineData("Movies", true, true, "parallel")]
+    [InlineData("TV", true, true, "parallel")]
+    public async Task AutomaticAndReviewedPassagesRespectTheActiveProfileAndEdition(string kind, bool automatic,
+        bool rewrite = false, string mode = "eng")
     {
+        const string translated = "Los relojes del mercado sonaron juntos cuando llegaron los últimos viajeros.";
+        var parallel = mode == "parallel";
+        var language = parallel ? "es" : "en";
         var path = Path.Combine(Path.GetTempPath(), $"kept-{Guid.NewGuid():N}");
         var epub = path + ".epub";
         string? connectionString = null;
@@ -131,10 +180,10 @@ public sealed class StoryMomentTests
                     <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
                     <rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
                     """);
-                Add("book.opf", """
+                Add("book.opf", $"""
                     <package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="id">
                     <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>At sea</dc:title>
-                    <dc:identifier id="id">island</dc:identifier><dc:language>en</dc:language></metadata>
+                    <dc:identifier id="id">island</dc:identifier><dc:language>{language}</dc:language></metadata>
                     <manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/>
                     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest>
                     <spine><itemref idref="one"/></spine></package>
@@ -143,7 +192,7 @@ public sealed class StoryMomentTests
                     <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head>
                     <body><nav epub:type="toc"><ol><li><a href="one.xhtml">At sea</a></li></ol></nav></body></html>
                     """);
-                var line = rewrite ? "Mara rescued the stranded sailor beside the lighthouse at sunrise." :
+                var line = parallel ? translated : rewrite ? "Mara rescued the stranded sailor beside the lighthouse at sunrise." :
                     "The crew watched a ship appear in the harbour.";
                 Add("one.xhtml", $"""
                     <html xmlns="http://www.w3.org/1999/xhtml"><head><title>At sea</title></head>
@@ -176,8 +225,19 @@ public sealed class StoryMomentTests
             {
                 var subtitlesForMatch = new SubtitleIndexRepository(database);
                 var indexed = new SubtitleTrackSource(Guid.NewGuid(), film.AssetId, SubtitleSourceKind.Embedded,
-                    null, 2, "eng", "v1", null);
+                    null, 2, parallel ? "eng" : mode, "v1", null);
+                if (parallel)
+                {
+                    await subtitlesForMatch.SaveIndexedTrackAsync(indexed with
+                    {
+                        TrackId = Guid.NewGuid(),
+                        StreamIndex = 3,
+                        Language = "spa"
+                    }, [new(0, 10000, 12000, translated)], [], "", DateTimeOffset.UtcNow);
+                }
                 await subtitlesForMatch.SaveIndexedTrackAsync(indexed,
+                    parallel ? [new(0, 10000, 12000, "The last arrivals heard the market clocks chime together.")] :
+                    mode == "es-MX" ? [new(0, 10000, 11000, "Al amanecer junto al faro"), new(1, 11000, 12000, "Mara salvó al marinero.")] :
                     rewrite ? [new(0, 10000, 11000, "At dawn near the lighthouse"), new(1, 11000, 12000, "Mara saved the sailor.")] :
                     [new(0, 10000, 11000, "The crew watched a ship"), new(1, 11000, 12000, "appear in the harbour.")],
                     [], "", DateTimeOffset.UtcNow);
@@ -212,6 +272,11 @@ public sealed class StoryMomentTests
                 var match = await Read(book.AssetId, page);
                 Assert.Equal(!rewrite, match?.Automatic);
                 Assert.Equal(rewrite, match?.Suggestion != null);
+                if (mode != "eng")
+                {
+                    Assert.Equal(indexed.TrackId, match?.Suggestion?.SubtitleTrackId);
+                    Assert.Contains(parallel ? "market clocks" : "salvó", match!.Second.Text);
+                }
                 Assert.Equal(film.AssetId, match!.ScreenAsset);
                 Assert.Equal(10000, match.Second.AtMs);
                 var fromVideo = await Read(film.AssetId, scene);
