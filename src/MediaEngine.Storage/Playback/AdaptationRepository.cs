@@ -131,6 +131,21 @@ public sealed partial class AdaptationRepository(IDatabaseConnection database)
             var json = JsonSerializer.Serialize(new { Version = version, row.ScreenHash, row.BookHash, row.Track, row.Stamp, speech });
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         }
+        // Speech proposals now include compressed scene matches. Leave any reviewed
+        // list pinned, including other profiles' decisions and corrections.
+        if (speech)
+        {
+            var original = Revision(localAi ? 3 : 2);
+            var legacy = Revision(1);
+            var existing = db.QueryFirstOrDefault<string>("""
+                SELECT revision FROM adaptation_reviews WHERE screen_id=@screen AND book_id=@book
+                AND (revision=@original OR (@localAi=0 AND revision=@legacy))
+                ORDER BY revision=@legacy DESC LIMIT 1
+                """, new { screen, book, original, legacy, localAi }, tx);
+            return new(screen, book, row.Track, row.ScreenPath, row.BookPath,
+                existing ?? Revision(localAi ? 5 : 4), true, localAi);
+        }
+
         // Keep assisted proposals separate. Never replace an existing list or transfer decisions by index.
         if (localAi)
         {
@@ -267,11 +282,11 @@ public sealed partial class AdaptationRepository(IDatabaseConnection database)
         (AdaptationSource Source, EditionPosition Book, EditionPosition Screen)? found = null;
         foreach (var screen in screens.Where(visibleScreens.Contains))
         {
-            foreach (var ai in new[] { false, true })
+            foreach (var (speech, ai) in new[] { (false, false), (false, true), (true, false), (true, true) })
             {
                 ct.ThrowIfCancellationRequested();
-                var source = Resolve(db, null, screen, book, null, false, ai);
-                if (source?.Track == null || Read(source, profile) is not { } list)
+                var source = Resolve(db, null, screen, book, null, speech, ai);
+                if (source == null || Read(source, profile) is not { } list)
                 {
                     continue;
                 }

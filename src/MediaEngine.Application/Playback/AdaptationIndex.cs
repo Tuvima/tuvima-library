@@ -30,9 +30,15 @@ public sealed partial class AdaptationIndex
 
     public static async Task<AdaptationIndex> LoadAsync(string path, CancellationToken ct, ILocalPassageEncoder? encoder = null)
     {
-        var epub = await EpubReader.ReadBookAsync(path).ConfigureAwait(false);
-        var sections = epub.ReadingOrder.Select(section => SectionText(section.Content ?? ""));
+        var (sections, _) = await ReadSectionsAsync(path).ConfigureAwait(false);
         return encoder == null ? new AdaptationIndex(sections, ct) : new AdaptationIndex(sections, ct, encoder);
+    }
+
+    internal static async Task<(string[] Sections, string? Language)> ReadSectionsAsync(string path)
+    {
+        var epub = await EpubReader.ReadBookAsync(path).ConfigureAwait(false);
+        return (epub.ReadingOrder.Select(section => SectionText(section.Content ?? "")).ToArray(),
+            epub.Schema?.Package?.Metadata?.Languages?.FirstOrDefault());
     }
 
     // Keep a slot for navigation documents. Removing the spine entry would shift reader positions.

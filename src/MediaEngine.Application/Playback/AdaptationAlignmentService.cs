@@ -24,7 +24,7 @@ public sealed class LocalAdaptationSpeech(
     public bool CanStart => sync.MayCheck(ReadingSyncSchedule.InWindow(
         configuration.LoadTranscoding().MaintenanceWindow, TimeOnly.FromDateTime(DateTime.Now)));
 
-    public async Task<IReadOnlyList<SubtitleLine>> ReadAsync(string path, CancellationToken ct)
+    public async Task<(IReadOnlyList<SubtitleLine> Words, string? Language)> ReadAsync(string path, CancellationToken ct)
     {
         var probe = await ffmpeg.ProbeAsync(path, ct).ConfigureAwait(false);
         if (probe == null || probe.Duration <= TimeSpan.Zero || probe.Duration.TotalHours > 8)
@@ -37,7 +37,8 @@ public sealed class LocalAdaptationSpeech(
             throw new InvalidDataException("Missing programme audio.");
         }
         var stream = (selected?.Index ?? 0).ToString(CultureInfo.InvariantCulture);
-        var english = ReadingSyncRepository.LanguageKey(selected == null ? probe.AudioLanguage : selected.Language) == "en";
+        var language = selected == null ? probe.AudioLanguage : selected.Language;
+        var english = ReadingSyncRepository.LanguageKey(language) == "en";
         var lines = new List<SubtitleLine>();
         for (var offset = 0; offset < probe.Duration.TotalSeconds; offset += 30)
         {
@@ -82,7 +83,7 @@ public sealed class LocalAdaptationSpeech(
                 File.Delete(clip);
             }
         }
-        return lines;
+        return (lines, language);
     }
 }
 
@@ -242,17 +243,26 @@ public sealed partial class AdaptationAlignmentService(
             }
             IReadOnlyList<SubtitleLine> lines = source.Track is Guid track
                 ? await subtitles.GetLinesAsync(track, ct).ConfigureAwait(false) : [];
-            IReadOnlyList<SubtitleLine> words = source.Speech
-                ? await speech.ReadAsync(source.ScreenPath, ct).ConfigureAwait(false) : [];
+            IReadOnlyList<SubtitleLine> words = [];
+            string? audioLanguage = null;
+            if (source.Speech)
+            {
+                (words, audioLanguage) = await speech.ReadAsync(source.ScreenPath, ct).ConfigureAwait(false);
+            }
             if (lines.Count == 0 && words.Count == 0)
             {
                 return null;
             }
-            var index = await AdaptationIndex.LoadAsync(source.BookPath, ct).ConfigureAwait(false);
+            var (sections, language) = await AdaptationIndex.ReadSectionsAsync(source.BookPath).ConfigureAwait(false);
+            var index = new AdaptationIndex(sections, ct);
             var candidates = index.Match(lines, words, ct);
             if (source.LocalAi)
             {
                 candidates = await index.ExpandAsync(lines.Count > 0 ? lines : words, candidates, room, ct).ConfigureAwait(false);
+            }
+            if (words.Count > 0 && candidates.Length < 60)
+            {
+                candidates = AddSpeechScenes(new DialogueBook(sections, language), candidates, words, ct, audioLanguage);
             }
             ct.ThrowIfCancellationRequested();
             return await store.SaveAsync(source, candidates, ct).ConfigureAwait(false)
