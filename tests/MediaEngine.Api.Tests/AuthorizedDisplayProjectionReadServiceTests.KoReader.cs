@@ -163,6 +163,67 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
     }
 
+    [Theory]
+    [InlineData("es", "ceramista", "abrillanta", "porcelana")]
+    [InlineData("en", "potter", "buffs", "chinaware")]
+    public void NotebookSceneLearnsOnlyUniqueTermsFromIndependentPassages(string language, string artist,
+        string action, string material)
+    {
+        static string Examples(string who, string verb, string what) =>
+            $"At Avalon 41 {who}. At Brighton 42 {who} {verb}. At Camden 43 {who} {what}. " +
+            $"At Dundee 44 {verb}. At Exeter 45 {verb} {what}. At Falmouth 46 {what}. ";
+        const string text = "The ceramicist burnishes the porcelain.";
+        var replacement = language == "es" ? $"El {artist} {action} la {material}." : $"Our {artist} {action} exquisite {material}.";
+        var a = Examples("ceramicist", "burnishes", "porcelain");
+        var b = Examples(artist, action, material);
+        using var original = EditionIn("en", a + text);
+        using var translated = EditionIn(language, replacement + " " + b);
+        var from = $"epubcfi(/6/2!/4/2,/1:{a.Length},/1:{a.Length + text.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{replacement.Length})";
+        var match = NotebookEquivalent.Locate(original, translated, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(replacement, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(translated, original, to, default)?.Locator);
+
+        using var repeated = EditionIn(language, b + replacement + " " + replacement);
+        using var tie = EditionIn(language, Examples(artist + " assistant", action, material) + replacement);
+        using var negated = EditionIn(language, b + "No " + replacement);
+        using var reversed = EditionIn(language, b + $"{material} {action} {artist}.");
+        using var sparse = EditionIn(language, replacement);
+        // The only candidate is itself one of the six reference sentences.
+        static string Circular(string who, string verb, string what, string extra) =>
+            $"At Avalon Grove {extra}{who} {verb} {what}. At Brighton Pier {who} {verb}. At Camden Market {who} {what}. " +
+            $"At Dundee Park {verb}. At Exeter Hall {what}. At Falmouth Square crowds gathered.";
+        using var reference = EditionIn("en", text + " " + Circular("ceramicist", "burnishes", "porcelain", "found "));
+        using var self = EditionIn(language, Circular(artist, action, material, ""));
+        Assert.Null(NotebookEquivalent.Locate(reference, self, $"epubcfi(/6/2!/4/2,/1:0,/1:{text.Length})", default));
+        Assert.Null(NotebookEquivalent.Locate(original, repeated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, tie, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, negated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, reversed, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, sparse, from, default));
+    }
+
+    [Fact]
+    public void NotebookSceneRecognizesDistinctiveNamesAndNumbersAcrossTwoChapters()
+    {
+        const string text = "In Zürich Marisol consulted Nestor about manuscript 1842.";
+        const string opening = "En Zürich Marisol habló";
+        const string closing = "con Nestor sobre el manuscrito 1842.";
+        using var original = EditionIn("en", text);
+        using var translated = EditionIn("es", opening, closing);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{text.Length})";
+        var to = $"epubcfi(/6,/2!/4/2/1:0,/4!/4/2/1:{closing.Length})";
+        var match = NotebookEquivalent.Locate(original, translated, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(opening + "\n" + closing, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(translated, original, to, default)?.Locator);
+        using var reordered = EditionIn("es", "En Zürich Nestor habló con Marisol sobre el manuscrito 1842.");
+        using var changed = EditionIn("es", opening, "con Nestor sobre el manuscrito 1843.");
+        Assert.Null(NotebookEquivalent.Locate(original, reordered, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
+    }
+
     [Fact]
     public void NotebookSceneRefusesConflictsAmbiguityAndPartialSelections()
     {
