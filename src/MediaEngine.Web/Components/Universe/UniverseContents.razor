@@ -14,7 +14,7 @@
 else
 {
     var contents = Contents;
-    <div class="universe-contents" data-directory="@(Directory ? "true" : null)">
+    <div class="universe-contents">
         @if (Gathering)
         {
             <p class="universe-contents__note" data-contents-gathering>@L["UniverseContents_Gathering"]</p>
@@ -40,12 +40,12 @@ else
                 {
                     <p class="universe-contents__note">@L["UniverseContents_SpoilerNote"]</p>
                 }
-                <ul class="universe-contents__rail @(section.Tiles.Any(t => PictureFor(section, t) is null) ? "universe-contents__rail--names" : null)" aria-label="@section.Label">
+                <ul class="universe-contents__rail @(Directory || section.Tiles.Any(t => PictureFor(section, t) is null) ? "universe-contents__rail--names" : null)" aria-label="@section.Label">
                     @foreach (var tile in section.Tiles)
                     {
                         <li class="universe-contents__tile @TileClass(section, tile)" @key="tile.Id">
                             <a class="universe-contents__link" href="@ThingHref(tile.Id)" data-thing-link>
-                                <span class="universe-contents__picture" aria-hidden="true">
+                                <span class="entry-art" aria-hidden="true">
                                     @if (PictureFor(section, tile) is { } url)
                                     {
                                         <img @onerror="() => _failedPictures.Add(url)" src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(url, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
@@ -55,7 +55,7 @@ else
                                         <UniverseMark Label="@tile.Label" Universe="@UniverseQid" Kind="@section.Key" />
                                     }
                                 </span>
-                                <span class="universe-contents__name">@tile.Label</span>
+                                <span class="universe-contents__name entry-name">@tile.Label</span>
                                 @if (tile.NoPlotDetails)
                                 {
                                     <span class="universe-contents__sr">@L["UniverseContents_NoPlotDetails"]</span>
@@ -99,7 +99,7 @@ else
                         <li class="universe-contents__stop" @key="stop.Id">
                             <a class="universe-contents__link" href="@ThingHref(stop.Id)" data-thing-link>
                                 <span class="universe-contents__stop-when">@WhenLabel(timeline, stop)</span>
-                                <span class="universe-contents__picture universe-contents__picture--stop" aria-hidden="true">
+                                <span class="entry-art entry-art--stop" aria-hidden="true">
                                     @if (stop.PictureUrl is { Length: > 0 } stopPicture && !_failedPictures.Contains(stopPicture))
                                     {
                                         <img @onerror="() => _failedPictures.Add(stopPicture)" src="@MediaTileArtworkUrl.ForDrawnSize(stopPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(stopPicture, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
@@ -109,7 +109,7 @@ else
                                         <UniverseMark Label="@stop.Label" Universe="@UniverseQid" Kind="events" />
                                     }
                                 </span>
-                                <span class="universe-contents__name">@stop.Label</span>
+                                <span class="universe-contents__name entry-name">@stop.Label</span>
                                 @if (stop.WorkLabel is { Length: > 0 } work)
                                 {
                                     <span class="universe-contents__note">@work</span>

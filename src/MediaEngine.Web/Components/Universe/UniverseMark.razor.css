@@ -11,7 +11,7 @@
     border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
     border-radius: inherit;
     font-family: var(--font-ui);
-    font-size: var(--mark-size, var(--tl-type-control-size));
+    font-size: var(--tl-type-control-size);
     line-height: 1;
     font-weight: 600;
     letter-spacing: .02em;
@@ -20,4 +20,3 @@
 .universe-mark[data-tone="2"] { --ink: var(--tl-tone-success); }
 .universe-mark[data-tone="3"] { --ink: var(--tl-tone-info); }
 .universe-mark[data-tone="4"] { --ink: var(--tl-tone-warning); }
-.universe-mark ::deep svg { width: 1.45em; height: 1.45em; }
