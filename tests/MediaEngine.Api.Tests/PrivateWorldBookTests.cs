@@ -7,6 +7,7 @@ using MediaEngine.Api.DevSupport;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
@@ -116,6 +117,60 @@ public sealed class PrivateWorldBookTests
             sql.Execute("UPDATE canonical_values SET needs_review=0 WHERE key='description'");
             sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE key='wikidata_qid'");
             Assert.Empty((await Read(request))!.Links);
+            var other = Guid.NewGuid();
+            const string range = "epubcfi(/6/2!/4/4,/1:0,/1:4)";
+            var details = new NotebookDetails(Note: "Private", Correction: new(asset, hash, new(Cfi: range)));
+            sql.Execute("""
+                INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                INSERT INTO media_assets(id,edition_id,library_id,content_hash,file_path_root)
+                    VALUES(@other,@edition,@library,'old','other.epub');
+                INSERT INTO reader_highlights(id,user_id,asset_id,chapter_index,start_offset,end_offset,
+                    cfi_range,selected_text,notebook,notebook_hash)
+                    VALUES(@id,@profile,@other,0,0,4,'epubcfi(/6/2!/4/2,/1:0,/1:4)','Port',@overlay,'old');
+                """, new
+            {
+                args.work,
+                args.library,
+                other,
+                edition = Guid.NewGuid(),
+                profile = request.Profile.ToString("D"),
+                id = Guid.NewGuid(),
+                overlay = JsonSerializer.Serialize(details),
+            });
+            async Task<LensMemory> Recall(LensRequest input, params Guid[] visible) =>
+                (await service.LensAsync(asset, input, () => Task.FromResult(true),
+                    () => Task.FromResult(SpoilerLevel.Strict), default,
+                    notebookCopies: _ => Task.FromResult<IReadOnlySet<Guid>>(visible.ToHashSet())))!.Memory!;
+            var query = request with { Selection = "Port" };
+            var memory = await Recall(query, asset, other);
+            Assert.Equal(range, Assert.Single(memory.Encounters).Position.Locator);
+            Assert.Equal("Port", Assert.Single(memory.Timeline).Label);
+            Assert.DoesNotContain("Private", JsonSerializer.Serialize(memory));
+            Assert.Empty((await Recall(query, asset)).Timeline);
+            Assert.Empty((await Recall(query with { Locator = "epubcfi(/6/2!/4/4/1:3)" }, asset, other)).Timeline);
+            Assert.Empty((await Recall(query with { FollowDevice = "other" }, asset, other)).Timeline);
+            Assert.Empty((await Recall(query with { Profile = Guid.NewGuid() }, asset, other)).Timeline);
+            sql.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@asset", new { asset });
+            Assert.Empty((await Recall(query, asset, other)).Timeline);
+            sql.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { asset, hash });
+            sql.Execute("""
+                INSERT INTO households(id,name,created_at) VALUES(@home,'Home',datetime('now'));
+                INSERT INTO profiles(id,display_name,created_at,household_id) VALUES(@profile,'Reader',datetime('now'),@home);
+                INSERT INTO notebook_annotations(id,profile_id,asset_id,original_hash,source_json,created_at)
+                    VALUES(@id,@profile,@asset,@hash,@save,datetime('now'));
+                """, new
+            {
+                id = Guid.NewGuid(),
+                home = Guid.NewGuid(),
+                profile = request.Profile,
+                asset,
+                hash,
+                save = """{"Kind":"region","Position":{"Page":7,"Region":{"Left":0,"Top":0,"Width":0.1,"Height":0.2}},"Label":"Port map"}""",
+            });
+            var page = query with { Page = 6, Locator = null };
+            Assert.Empty((await Recall(page, asset)).Encounters);
+            var map = Assert.Single((await Recall(page with { Page = 7 }, asset)).Encounters);
+            Assert.Equal(new PortableWorldPlacement("page", 7), map.Position);
             bytes = [.. book, 0];
             Assert.Empty((await Read(later))!.Memory!.Encounters);
         }

@@ -19,32 +19,39 @@ public sealed partial class PrivateWorldStore
             WHERE profile_id=@profile AND work_id=@Work AND play_count>0
             """, new { file.Work, profile });
 
-    // Only the excerpt and its current placement belong in recall. A correction supersedes
+    // Only labels, excerpts and current placements belong in recall. A correction supersedes
     // the original, even when the new placement cannot be used on this copy. Never follow
     // a correction to another asset without a separate access decision for that source.
-    public IEnumerable<(string Text, string Locator)> Passages(WorldFile file, Guid profile) =>
-        _observer.Query<(string, string)>("""
-            WITH passages(excerpt, original_cfi, original_hash, details) AS (
-                SELECT selected_text,cfi_range,notebook_hash,notebook
-                FROM reader_highlights WHERE user_id=@user AND asset_id=@Asset
+    public IEnumerable<(Guid Source, string? Text, string? Label, string? Locator, long? Page, double? Seconds, double? End)>
+        NotebookMoments(WorldFile file, Guid profile) =>
+        _observer.Query<(Guid, string?, string?, string?, long?, double?, double?)>("""
+            WITH copies AS (
+                SELECT a.id FROM media_assets a JOIN editions e ON e.id=a.edition_id
+                WHERE e.work_id=@Work AND a.status='Normal' AND a.is_orphaned=0
+                  AND a.library_id IS NOT NULL AND a.rendition_purpose='Original'
+            ), saves(source, excerpt, label, original, original_hash, details) AS (
+                SELECT asset_id,selected_text,NULL,json_object('Cfi',cfi_range),notebook_hash,notebook
+                FROM reader_highlights WHERE user_id=@user AND asset_id IN (SELECT id FROM copies)
                 UNION ALL
-                SELECT json_extract(source_json,'$.Excerpt'),json_extract(source_json,'$.Position.Cfi'),
-                       original_hash,notebook
-                FROM notebook_annotations WHERE profile_id=@profile AND asset_id=@Asset
-                  AND CASE WHEN json_valid(source_json) THEN json_extract(source_json,'$.Kind')='text' END
+                SELECT asset_id,json_extract(source_json,'$.Excerpt'),json_extract(source_json,'$.Label'),
+                       json_extract(source_json,'$.Position'),original_hash,notebook
+                FROM notebook_annotations WHERE profile_id=@profile AND asset_id IN (SELECT id FROM copies)
+                  AND json_valid(source_json)
             ), placed AS (
-                SELECT excerpt, CASE
+                SELECT source,excerpt,label, CASE
                     WHEN details IS NOT NULL AND NOT json_valid(details) THEN NULL
                     WHEN json_extract(details,'$.Correction') IS NULL THEN
-                        CASE WHEN original_hash IS NULL OR original_hash=@Hash THEN original_cfi END
+                        CASE WHEN source=@Asset AND (original_hash IS NULL OR original_hash=@Hash) THEN original END
                     WHEN json_extract(details,'$.Correction.AssetId')=@assetText
                      AND json_extract(details,'$.Correction.ContentHash')=@Hash
-                    THEN json_extract(details,'$.Correction.Position.Cfi')
-                END locator
-                FROM passages
+                    THEN json_extract(details,'$.Correction.Position')
+                END location
+                FROM saves
             )
-            SELECT excerpt,locator FROM placed WHERE length(trim(excerpt))>0 AND length(locator)>0
-            """, new { profile, user = profile.ToString("D"), file.Asset, file.Hash, assetText = file.Asset.ToString("D") });
+            SELECT source, excerpt, label, json_extract(location,'$.Cfi'), json_extract(location,'$.Page'),
+                   json_extract(location,'$.Seconds'), json_extract(location,'$.EndSeconds')
+            FROM placed WHERE json_valid(location) AND (length(trim(excerpt))>0 OR length(trim(label))>0)
+            """, new { profile, user = profile.ToString("D"), file.Work, file.Asset, file.Hash, assetText = file.Asset.ToString("D") });
 
     public IEnumerable<(string Name, long Start, long End, string Text)> Mentions(WorldFile file, double seconds) =>
         _observer.Query<(string, long, long, string)>(LensTrack + """

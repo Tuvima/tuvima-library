@@ -383,6 +383,32 @@ public sealed class PrivateWorldTests
             async Task<LensMoment[]> Lookup(double seconds, string term = "port meridian") =>
                 (await service.LensAsync(asset, recall with { Selection = term, Seconds = seconds }, Allow,
                     () => Task.FromResult(SpoilerLevel.Strict), default))!.Memory!.Encounters;
+            Assert.Equal("Event", Assert.Single(await Lookup(30, "signal")).Kind);
+            Assert.Empty(await Lookup(29, "signal"));
+            Assert.Equal("Bookmark", Assert.Single(await Lookup(30, "label")).Kind);
+            Assert.Empty(await Lookup(29, "label"));
+            Assert.Empty(await Lookup(30, "note"));
+            sql.Execute("""
+                INSERT INTO notebook_annotations(id,profile_id,asset_id,original_hash,source_json,notebook,created_at)
+                    VALUES(@id,@owner,@asset,'original',@save,@details,datetime('now'));
+                """, new
+            {
+                id = Guid.NewGuid(),
+                owner = _owner,
+                asset,
+                save = """{"Kind":"lens","Position":{"Seconds":12.5,"EndSeconds":25},"Label":"Harbour scene"}""",
+                details = """{"Note":"Do not share"}""",
+            });
+            async Task<LensView> Timeline(double seconds, bool include = true) =>
+                (await service.LensAsync(asset, recall with { Selection = "Harbour", Seconds = seconds, IncludePassages = include },
+                    Allow, () => Task.FromResult(SpoilerLevel.Strict), default))!;
+            Assert.Empty((await Timeline(24)).Memory!.Encounters);
+            Assert.Empty((await Timeline(25, false)).Memory!.Encounters);
+            var completed = await Timeline(25);
+            var scene = Assert.Single(completed.Memory!.Encounters);
+            Assert.Equal(12.5, scene.Position.Position);
+            Assert.Contains(scene, completed.Memory.Timeline);
+            Assert.DoesNotContain("Do not share", JsonSerializer.Serialize(completed));
             var places = await Lookup(62);
             Assert.Equal([42d, 45d], places.Select(x => x.Position.Position));
             Assert.All(places, place => Assert.Equal(("Mention", "Subtitle", null), (place.Kind, place.Source, place.Reference)));

@@ -207,6 +207,23 @@ internal static partial class PrivateWorldEndpoints
         {
             request = request with { IncludePassages = false };
         }
+        // Only requested for a reached Notebook correction from a different copy.
+        // Use the same authorized source set as Notebook, including the open edition.
+        async Task<IReadOnlySet<Guid>> NotebookCopies(Guid work)
+        {
+            var viewer = services.GetRequiredService<IViewerAccessService>();
+            if (!await Access() ||
+                await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(work, ct) ||
+                !(await viewer.GetVisibleWorksAsync(ct)).Any(row => row.WorkId == work))
+            {
+                return new HashSet<Guid>();
+            }
+            var catalogue = await viewer.GetCatalogueAsync(ct);
+            var copies = await services.GetRequiredService<PlayerCatalogueScope>().AssetsAsync(ct);
+            return copies.Where(row => row.WorkId == work && catalogue.CanSeeAsset(row.AssetId))
+                .Select(row => row.AssetId).ToHashSet();
+        }
+
         async Task<IReadOnlyList<BookParagraph>> Book(Guid work, string hash, string locator)
         {
             if (await services.GetRequiredService<CatalogueResourceAuthorizationService>().IsVaultItemAsync(work, ct))
@@ -238,7 +255,7 @@ internal static partial class PrivateWorldEndpoints
         }
         var result = await service.LensAsync(asset, request, Access,
             () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct),
-            ct, RecapInterval(services), Book);
+            ct, RecapInterval(services), Book, NotebookCopies);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result with
         {
             Guides = await service.GuidesAsync(request.Profile, result.Work, id => MembersAsync(services, request.Profile, id, ct), ct)

@@ -151,8 +151,9 @@ internal sealed partial class PrivateWorldService
         }
     }
 
-    private static LensMemory Memory(PrivateWorldStore store, WorldFile file, LensRequest request,
-        SpoilerLevel level, WorldLink[] visible, CancellationToken ct, BookHints? book)
+    private static async Task<LensMemory> MemoryAsync(PrivateWorldStore store, WorldFile file, LensRequest request,
+        SpoilerLevel level, WorldLink[] visible, CancellationToken ct, BookHints? book,
+        Func<Guid, Task<IReadOnlySet<Guid>>>? notebookCopies)
     {
         var term = request.Selection is { Length: <= 160 } selection ? selection.Trim() : "";
         var events = new List<LensMoment>();
@@ -161,7 +162,18 @@ internal sealed partial class PrivateWorldService
         void Record(LensMoment item)
         {
             subjects.Add(item.Label);
-            if (string.Equals(term, item.Label, StringComparison.OrdinalIgnoreCase))
+            if (item.Kind == "Event" ? ContainsName(item.Label, term) :
+                string.Equals(term, item.Label, StringComparison.OrdinalIgnoreCase))
+            {
+                encounters.Add(item);
+            }
+        }
+
+        void Bookmark(string label, PortableWorldPlacement point, string source)
+        {
+            var item = new LensMoment("Bookmark", label, point, source);
+            events.Add(item);
+            if (ContainsName(label, term))
             {
                 encounters.Add(item);
             }
@@ -189,27 +201,55 @@ internal sealed partial class PrivateWorldService
             var point = new PortableWorldPlacement(mark.Kind, mark.Position, mark.Locator);
             if (Reached(point, request))
             {
-                events.Add(new("Bookmark", mark.Label, point, mark.Category));
+                Bookmark(mark.Label, point, mark.Category);
             }
         }
 
         if (request.IncludePassages && request.FollowDevice is null &&
-            (request.Locator is not null || request.Source?.Kind == "chapter") && file.Media == "Books")
+            (request.Locator != null || request.Source?.Kind == "chapter" || request.Page != null || request.Seconds != null))
         {
-            foreach (var passage in store.Passages(file, request.Profile))
+            IReadOnlySet<Guid>? allowed = null;
+            foreach (var passage in store.NotebookMoments(file, request.Profile))
             {
                 ct.ThrowIfCancellationRequested();
-                var point = new PortableWorldPlacement("text", 0, passage.Locator);
-                if (!Reached(point, request))
+                PortableWorldPlacement? point = file.Media switch
+                {
+                    "Books" when passage.Locator != null => new("text", 0, passage.Locator),
+                    "Books" or "Comics" when passage.Page is long page => new("page", page),
+                    "Movies" or "TV" or "Audiobooks" or "Music" when passage.Seconds is double at &&
+                        (passage.End == null || passage.End > at && passage.End <= request.Seconds) => new("time", at),
+                    _ => null,
+                };
+                if (point == null || !Reached(point, request))
                 {
                     continue;
                 }
 
-                var excerpt = passage.Text.Length > 160 ? passage.Text[..160] + "…" : passage.Text;
-                events.Add(new("Passage", excerpt, point, "Personal"));
-                if (ContainsName(passage.Text, term))
+                if (passage.Source != file.Asset)
                 {
-                    Record(new("Mention", term, point, "Personal"));
+                    if (notebookCopies == null)
+                    {
+                        continue;
+                    }
+                    allowed ??= await notebookCopies(file.Work);
+                    if (!allowed.Contains(file.Asset) || !allowed.Contains(passage.Source))
+                    {
+                        continue;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(passage.Label))
+                {
+                    Bookmark(passage.Label, point, "Personal");
+                }
+                if (point.Kind == "text" && !string.IsNullOrWhiteSpace(passage.Text))
+                {
+                    var excerpt = passage.Text.Length > 160 ? passage.Text[..160] + "…" : passage.Text;
+                    events.Add(new("Passage", excerpt, point, "Personal"));
+                    if (ContainsName(passage.Text, term))
+                    {
+                        Record(new("Mention", term, point, "Personal"));
+                    }
                 }
             }
         }
