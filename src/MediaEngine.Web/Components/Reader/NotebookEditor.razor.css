@@ -1,21 +1,21 @@
-.edition-comparison {
+dl {
     display: grid;
     gap: .35rem;
     margin: 0;
     overflow-wrap: anywhere;
 }
 
-.edition-comparison dt {
+dt {
     font-weight: 600;
 }
 
-.edition-comparison dd {
+dd {
     margin: 0 0 .5rem;
     padding-inline-start: .75rem;
-    border-inline-start: 3px solid currentColor;
+    border-inline-start: 3px solid;
     white-space: pre-wrap;
 }
 
-.edition-comparison dd:last-child {
+dd:last-child {
     border-color: rgb(var(--tl-accent-primary-rgb));
 }
