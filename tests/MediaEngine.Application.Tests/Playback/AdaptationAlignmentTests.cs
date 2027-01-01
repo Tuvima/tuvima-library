@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.AI.Whisper;
 using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
@@ -146,6 +147,55 @@ public sealed class AdaptationAlignmentTests
         var chapter = AdaptationIndex.SectionText($"<p>{Scene}</p>");
         var index = new AdaptationIndex([contents, navigation, chapter], default);
         Assert.Equal(2, Assert.Single(index.Match(Lines, [], default)).Book.SpineIndex);
+    }
+
+    [Fact]
+    public void UntimedWordsShareOnlyTheNextIdenticalTimestampInTheClip()
+    {
+        var lines = new List<SubtitleLine>();
+        LocalAdaptationSpeech.AppendTimedWords(lines,
+        [
+            new() { StartMs = 0, EndMs = 0, Text = "discard" },
+            new() { StartMs = 100, EndMs = 100, Text = "The" },
+            new() { StartMs = 100, EndMs = 100, Text = "clock" },
+            new() { StartMs = 100, EndMs = 800, Text = "stopped" },
+            new() { StartMs = 30000, EndMs = 30000, Text = "dangling" }
+        ], 30000);
+        Assert.Equal(new SubtitleLine(0, 30100, 30800, "The clock stopped"), Assert.Single(lines));
+    }
+
+    [Fact]
+    public void SpeechAnchorCoversTheContinuousPhraseAndRejectsLongPauses()
+    {
+        var passage = ReadingSyncIndex.Words("A brass compass pointed toward the harbour");
+        SubtitleLine[] cues = [new(0, 500, 1000, "brass compass"), new(1, 1100, 1800, "pointed"),
+            new(2, 2000, 3300, "toward the harbour")];
+        var found = AdaptationIndex.SpokenPhrase(cues, passage, out var length);
+        Assert.Equal(6, length);
+        Assert.Equal(500, found!.StartMs);
+        Assert.Equal(3300, found.EndMs);
+        cues[2] = new(2, 5000, 6000, "toward the harbour");
+        Assert.Null(AdaptationIndex.SpokenPhrase(cues, passage, out _));
+    }
+
+    [Fact]
+    public void TwoUniqueSpokenFragmentsCanSurviveAnEditButCannotCrossScenes()
+    {
+        const string chapter = "The missing silver compass was gone by the time the harbour bells rang twice.";
+        const string first = "The missing silver compass";
+        const string last = "harbour bells rang twice";
+        var book = new AdaptationAlignmentService.DialogueBook([chapter]);
+        SubtitleLine[] words = [new(0, 900, 1700, first), new(1, 1800, 2400, "listen"), new(2, 2500, 3900, last)];
+        var candidate = Assert.Single(book.SpokenPairs(words, default));
+        Assert.Equal(AlignmentDecision.Pending, candidate.Decision);
+        Assert.Equal(900, candidate.Screen.Start);
+        Assert.Equal(3900, candidate.Screen.End);
+        Assert.NotNull(book.Preview(candidate.Book, default));
+        Assert.Empty(book.SpokenPairs([.. words, new(3, 7000, 8000, first)], default));
+        Assert.Empty(new AdaptationAlignmentService.DialogueBook([chapter, chapter]).SpokenPairs(words, default));
+        Assert.Empty(book.SpokenPairs([words[0], words[1] with { Text = "never" }, words[2]], default));
+        Assert.Empty(book.SpokenPairs([words[0] with { Text = last }, words[2] with { Text = first }], default));
+        Assert.Empty(book.SpokenPairs([words[0], new(1, 9000, 10000, last)], default));
     }
 
     [Fact]

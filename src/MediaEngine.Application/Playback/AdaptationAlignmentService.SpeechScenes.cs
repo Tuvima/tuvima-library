@@ -32,15 +32,16 @@ public sealed partial class AdaptationAlignmentService
         }
 
         var results = original.ToList();
-        var possible = book.Rewrites(cues, null, null, null, ct, audioLanguage)
-            .Concat(book.ContextMatches(cues, null, null, null, ct, audioLanguage));
-        foreach (var (item, _) in possible)
+        var possible = book.SpokenPairs(sorted, ct)
+            .Concat(book.Rewrites(cues, null, null, null, ct, audioLanguage).Select(p => p.Item))
+            .Concat(book.ContextMatches(cues, null, null, null, ct, audioLanguage).Select(p => p.Item));
+        foreach (var item in possible)
         {
             if (results.Count >= 60)
             {
                 break;
             }
-            if (!results.Any(c => Math.Abs(c.Screen.Start - item.Screen.Start) < 15000 ||
+            if (!results.Any(c => c.Screen.Start < item.Screen.End + 1000 && item.Screen.Start < c.Screen.End + 1000 ||
                 c.Book.SpineIndex == item.Book.SpineIndex && c.Book.Start <= item.Book.End && item.Book.Start <= c.Book.End))
             {
                 results.Add(item with { Index = results.Count });
