@@ -62,7 +62,7 @@ public sealed partial class UniverseContentsReadService(
             return null;
         }
 
-        var pictures = await LoadPicturesAsync(shown.Select(item => item.Entity.Id), ct).ConfigureAwait(false);
+        var pictures = await LoadPicturesAsync(shown.Select(item => item.Entity.Id), classified.UserLinks, ct).ConfigureAwait(false);
 
         var sections = new List<UniverseContentsSectionDto>();
         var rails = SectionOrder.Append(("mentions", "Mentioned only", FictionalEntityType.Character));
@@ -263,7 +263,7 @@ public sealed partial class UniverseContentsReadService(
             Qid = entity.AddedByUser ? null : entity.WikidataQid,
             PictureUrl = picture?.PictureUrl,
             PictureSource = picture?.PictureSource,
-            LogoUrl = entity.EntitySubType is FictionalEntityType.Organization or FictionalEntityType.Object ? picture?.LogoUrl : null,
+            LogoUrl = picture?.LogoUrl,
             AddedByUser = entity.AddedByUser,
             NoPlotDetails = noPlotDetails,
         };
@@ -271,15 +271,19 @@ public sealed partial class UniverseContentsReadService(
 
     private sealed record EntityPictures(string? PictureUrl, string? PictureSource, string? LogoUrl);
 
-    private async Task<IReadOnlyDictionary<Guid, EntityPictures>> LoadPicturesAsync(IEnumerable<Guid> ids, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<Guid, EntityPictures>> LoadPicturesAsync(IEnumerable<Guid> ids,
+        IReadOnlyDictionary<Guid, FictionalEntityUserLinks> links, CancellationToken ct)
     {
         var rows = await assets.GetPreferredByEntitiesAsync(ids.Select(id => id.ToString()).ToList(), ct).ConfigureAwait(false);
         var result = new Dictionary<Guid, EntityPictures>();
         foreach (var group in rows.Where(row => Guid.TryParse(row.EntityId, out _)).GroupBy(row => Guid.Parse(row.EntityId)))
         {
             // Only pictures stored on this machine are addressed; nothing is fetched from a provider for the page.
-            var main = group.FirstOrDefault(row => row.AssetTypeValue == "CharacterPortrait" && !string.IsNullOrWhiteSpace(row.LocalImagePath));
-            var logo = group.FirstOrDefault(row => row.AssetTypeValue == "Logo" && !string.IsNullOrWhiteSpace(row.LocalImagePath));
+            var available = links.TryGetValue(group.Key, out var mine) && mine.HideProviderArtwork
+                ? group.Where(row => row.IsUserOverride)
+                : group;
+            var main = available.FirstOrDefault(row => row.AssetTypeValue == "CharacterPortrait" && !string.IsNullOrWhiteSpace(row.LocalImagePath));
+            var logo = available.FirstOrDefault(row => row.AssetTypeValue == "Logo" && !string.IsNullOrWhiteSpace(row.LocalImagePath));
             if (main is null && logo is null)
             {
                 continue;
@@ -288,7 +292,7 @@ public sealed partial class UniverseContentsReadService(
             result[group.Key] = new EntityPictures(
                 main is null ? null : $"/stream/artwork/{main.Id:D}?size=m",
                 main is null ? null : SourceOf(main),
-                logo is null ? null : $"/stream/artwork/{logo.Id:D}?size=m");
+                logo is null || (main?.IsUserOverride == true && !logo.IsUserOverride) ? null : $"/stream/artwork/{logo.Id:D}?size=m");
         }
 
         return result;

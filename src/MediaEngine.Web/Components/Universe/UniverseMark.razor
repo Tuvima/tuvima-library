@@ -1,0 +1,40 @@
+@namespace MediaEngine.Web.Components.Universe
+@using System.Globalization
+
+<span class="universe-mark" data-tone="@Tone" aria-hidden="true">
+    @if (Kind is "places" or "factions" or "objects" or "events" or "concepts")
+    {
+        <AppMaterialIcon Icon="@(Kind switch
+            {
+                "places" => AppMaterialIcons.Outlined.LocationOn,
+                "factions" => AppMaterialIcons.Outlined.Shield,
+                "events" => AppMaterialIcons.Outlined.CalendarMonth,
+                "concepts" => AppMaterialIcons.Outlined.Lightbulb,
+                _ => AppMaterialIcons.Outlined.Category
+            })" />
+    }
+    else
+    {
+        <span class="universe-contents__initial">@Letters(Label)</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Kind { get; set; }
+    [Parameter] public string? Universe { get; set; }
+
+    // Keep the same accent across the directory, detail header and related entries.
+    private int Tone => string.Concat(Universe, Label).Aggregate(0, (seed, c) => (seed * 31 + c) % 5);
+
+    internal static string Letters(string label)
+    {
+        var words = label.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return "?";
+        }
+        var first = StringInfo.GetNextTextElement(words[0]);
+        return (words.Length == 1 ? first : first + StringInfo.GetNextTextElement(words[^1])).ToUpperInvariant();
+    }
+}

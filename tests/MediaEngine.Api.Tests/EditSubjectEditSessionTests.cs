@@ -449,7 +449,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
 
         Assert.NotNull(subject);
         Assert.Equal(EditorSubjectKinds.FictionalEntity, subject.Kind);
-        Assert.Equal(["name", "description", "aliases", "belongs_to", "visibility"], subject.Fields.Select(field => field.Key));
+        Assert.Equal(["name", "description", "aliases", "belongs_to", "visibility", "artwork_mode"], subject.Fields.Select(field => field.Key));
         Assert.Equal(["CharacterPortrait", "Background"], subject.ArtworkSlots);
         Assert.Contains(subject.Facts, fact => fact.Label == "Kind" && fact.Value == "Character");
     }
@@ -507,7 +507,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         var faction = await _entities.CreateUserEntityAsync("House Atreides", "Organization", "Q3041974", "Dune universe", null);
 
         var result = await CreateService().RunAsync(
-            Request(previewOnly: false, DetailsChange("d1", hero, ("belongs_to", faction.Id.ToString("D")), ("visibility", "hidden"))), NoRefusals);
+            Request(previewOnly: false, DetailsChange("d1", hero, ("belongs_to", faction.Id.ToString("D")), ("visibility", "hidden"), ("artwork_mode", "manual"))), NoRefusals);
 
         Assert.True(result.DataSaved);
         var saved = await _entities.GetUserLinksAsync(hero);
@@ -515,6 +515,7 @@ public sealed class EditSubjectEditSessionTests : IDisposable
         Assert.True(saved?.IsHidden);
         var subject = (await _subjects.LoadAsync(hero))!;
         Assert.Equal(faction.Id.ToString("D"), subject.Fields.Single(field => field.Key == "belongs_to").Value);
+        Assert.Equal("manual", subject.Fields.Single(field => field.Key == "artwork_mode").Value);
         Assert.Equal("hidden", subject.Fields.Single(field => field.Key == "visibility").Value);
     }
 

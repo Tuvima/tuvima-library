@@ -10,15 +10,15 @@
 <article class="universe-thing" data-universe-thing>
     <a class="universe-thing__back" href="@BackHref" data-thing-back>@L["UniverseThing_Back", UniverseName]</a>
 
-    <header class="universe-thing__header">
+    <header class="universe-thing__header" data-no-art="@(HeaderPicture is null ? "true" : null)">
         <span class="universe-thing__picture @(IsLogo ? "universe-thing__picture--logo" : string.Empty)" aria-hidden="true">
-            @if (HeaderPicture is { Length: > 0 } picture && picture != _failedPicture)
+            @if (HeaderPicture is { Length: > 0 } picture)
             {
-                <img @onerror="() => _failedPicture = picture" src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(picture, 192)" alt="" decoding="async" />
+                <img @onerror="() => _failedPictures.Add(picture)" src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(picture, 192)" alt="" decoding="async" />
             }
             else
             {
-                <span class="universe-thing__initial">@Initial(Thing.Label)</span>
+                <UniverseMark Universe="@Thing.UniverseQid" Label="@Thing.Label" Kind="@Thing.KindKey" />
             }
         </span>
         <div class="universe-thing__copy">
@@ -137,13 +137,13 @@
                     <li class="universe-thing__tile @(link.LogoUrl is { Length: > 0 } ? "universe-thing__tile--logo" : string.Empty)" @key="link.Id">
                         <a class="universe-thing__link" href="@ThingHref(link)">
                             <span class="universe-thing__work-cover" aria-hidden="true">
-                                @if ((link.LogoUrl ?? link.PictureUrl) is { Length: > 0 } linkPicture)
+                                @if (Picture(link.LogoUrl, link.PictureUrl) is { Length: > 0 } linkPicture)
                                 {
-                                    <img src="@MediaTileArtworkUrl.ForDrawnSize(linkPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(linkPicture, 136)" alt="" loading="lazy" decoding="async" />
+                                    <img @onerror="() => _failedPictures.Add(linkPicture)" src="@MediaTileArtworkUrl.ForDrawnSize(linkPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(linkPicture, 136)" alt="" loading="lazy" decoding="async" />
                                 }
                                 else
                                 {
-                                    <span class="universe-thing__initial">@Initial(link.Label)</span>
+                                    <UniverseMark Universe="@Thing.UniverseQid" Label="@link.Label" Kind="@link.KindKey" />
                                 }
                             </span>
                             <span class="universe-thing__name">@link.Label</span>
@@ -156,7 +156,9 @@
 </article>
 
 @code {
-    private string? _failedPicture;
+    private readonly HashSet<string> _failedPictures = [];
+    private string? Picture(string? logo, string? main) =>
+        new[] { logo, main }.FirstOrDefault(url => !string.IsNullOrWhiteSpace(url) && !_failedPictures.Contains(url));
     [Parameter, EditorRequired] public UniverseThingDto Thing { get; set; } = default!;
 
     /// <summary>Whether the person may edit; the page decides (administrator on a desktop, tablet or phone).</summary>
@@ -171,9 +173,9 @@
     private string UniverseName => Thing.UniverseLabel is { Length: > 0 } label ? label : "this Universe";
 
     // Factions and Objects (and Places and Species when they have one) show the whole logo on a plain tile.
-    private bool IsLogo => Thing.LogoUrl is { Length: > 0 };
+    private bool IsLogo => HeaderPicture != null && HeaderPicture == Thing.LogoUrl;
 
-    private string? HeaderPicture => Thing.LogoUrl is { Length: > 0 } logo ? logo : Thing.PictureUrl;
+    private string? HeaderPicture => Picture(Thing.LogoUrl, Thing.PictureUrl);
 
     private string? SourceLine => Thing.DescriptionSource switch
     {

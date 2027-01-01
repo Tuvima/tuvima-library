@@ -28,7 +28,7 @@ public static class EditorFieldLocks
 
     /// <summary>
     /// True when a field of a person, Series, curated collection or Universe is the person's own. A curated collection is kept only
-    /// locally, and a person's tags and sort name are the library's own. A Universe thing's "belongs to" and "visibility" are choices only
+    /// locally, and a person's tags and sort name are the library's own. A Universe thing's "belongs to", artwork mode and "visibility" are choices only
     /// the person makes; its name, description and aliases are overrides of what Wikidata holds, so they lock like any provider field,
     /// along with a person's name and biography, a Series' title and description and a Universe's name.
     /// </summary>
@@ -39,5 +39,6 @@ public static class EditorFieldLocks
 
     private static bool IsUniverseThingChoice(string? key) =>
         string.Equals(key?.Trim(), "belongs_to", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(key?.Trim(), "artwork_mode", StringComparison.OrdinalIgnoreCase)
         || string.Equals(key?.Trim(), "visibility", StringComparison.OrdinalIgnoreCase);
 }

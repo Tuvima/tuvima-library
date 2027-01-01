@@ -23,6 +23,8 @@ public sealed class FictionalEntityEditSubject(IFictionalEntityRepository entiti
     /// <summary>Whether the thing is shown on the Universe page: <c>shown</c> or <c>hidden</c>.</summary>
     public const string VisibilityKey = "visibility";
 
+    public const string ArtworkModeKey = "artwork_mode";
+
     public const string NoParentValue = "none";
     public const string ShownValue = "shown";
     public const string HiddenValue = "hidden";
@@ -96,6 +98,19 @@ public sealed class FictionalEntityEditSubject(IFictionalEntityRepository entiti
                     [
                         new EditorSubjectOptionDto { Value = ShownValue, Label = "Shown" },
                         new EditorSubjectOptionDto { Value = HiddenValue, Label = "Hidden" },
+                    ],
+                },
+                new EditorSubjectFieldDto
+                {
+                    Key = ArtworkModeKey,
+                    Label = "Artwork in Universe Explorer",
+                    InputKind = EditorSubjectInputKinds.Choice,
+                    Value = links?.HideProviderArtwork == true ? "manual" : "auto",
+                    CanonicalValue = "auto",
+                    Options =
+                    [
+                        new EditorSubjectOptionDto { Value = "auto", Label = "My artwork, then provider artwork" },
+                        new EditorSubjectOptionDto { Value = "manual", Label = "My artwork or initials and icons" },
                     ],
                 },
             ],
@@ -195,6 +210,8 @@ public sealed class FictionalEntityEditSubject(IFictionalEntityRepository entiti
                 return string.Equals(value?.Trim(), NoParentValue, StringComparison.OrdinalIgnoreCase) || Guid.TryParse(value?.Trim(), out _)
                     ? null
                     : "Pick what this belongs to from the list.";
+            case ArtworkModeKey:
+                return value?.Trim().ToLowerInvariant() is "manual" or "auto" ? null : "Choose an artwork setting.";
             case VisibilityKey:
                 return string.Equals(value?.Trim(), ShownValue, StringComparison.OrdinalIgnoreCase) || string.Equals(value?.Trim(), HiddenValue, StringComparison.OrdinalIgnoreCase)
                     ? null
@@ -233,6 +250,9 @@ public sealed class FictionalEntityEditSubject(IFictionalEntityRepository entiti
                 case BelongsToKey:
                     links = links with { BelongsToEntityId = await ResolveParentAsync(before, field.Value, ct).ConfigureAwait(false) };
                     break;
+                case ArtworkModeKey:
+                    links = links with { HideProviderArtwork = string.Equals(field.Value?.Trim(), "manual", StringComparison.OrdinalIgnoreCase) };
+                    break;
                 case VisibilityKey:
                     links = links with { IsHidden = string.Equals(field.Value?.Trim(), HiddenValue, StringComparison.OrdinalIgnoreCase) };
                     break;
@@ -240,7 +260,7 @@ public sealed class FictionalEntityEditSubject(IFictionalEntityRepository entiti
         }
 
         await entities.UpdateUserDetailsAsync(id, label, description, ct).ConfigureAwait(false);
-        var aliasesChanged = fields.Any(field => field.Key.Trim().ToLowerInvariant() is AliasesKey or BelongsToKey or VisibilityKey);
+        var aliasesChanged = fields.Any(field => field.Key.Trim().ToLowerInvariant() is AliasesKey or BelongsToKey or VisibilityKey or ArtworkModeKey);
         if (aliasesChanged)
         {
             await entities.UpdateUserLinksAsync(id, links, ct).ConfigureAwait(false);

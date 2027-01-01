@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0147 narration_evidence).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0148 universe_artwork_choice).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1179,7 +1179,7 @@ CREATE TABLE "fictional_entity_user_overrides" (
     label          TEXT,
     description    TEXT,
     updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
-, aliases_json TEXT, belongs_to_entity_id BLOB REFERENCES fictional_entities(id) ON DELETE SET NULL, is_hidden INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)));
+, aliases_json TEXT, belongs_to_entity_id BLOB REFERENCES fictional_entities(id) ON DELETE SET NULL, is_hidden INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)), hide_provider_artwork INTEGER NOT NULL DEFAULT 0 CHECK (hide_provider_artwork IN (0, 1)));
 
 CREATE TABLE fictional_entity_work_links (
     id                   BLOB NOT NULL PRIMARY KEY,

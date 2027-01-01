@@ -30,7 +30,7 @@ public sealed record FictionalEntityWorkLink(
 /// A person's own links for a Universe thing, layered over the provider's facts: extra names, the thing it belongs to
 /// (a character to a faction, a faction to a place) and whether it is hidden.
 /// </summary>
-public sealed record FictionalEntityUserLinks(IReadOnlyList<string> Aliases, Guid? BelongsToEntityId, bool IsHidden);
+public sealed record FictionalEntityUserLinks(IReadOnlyList<string> Aliases, Guid? BelongsToEntityId, bool IsHidden, bool HideProviderArtwork = false);
 
 /// <summary>Database-paged fictional-entity selector result.</summary>
 public sealed record FictionalEntitySearchPage(IReadOnlyList<FictionalEntity> Items, int Total);
