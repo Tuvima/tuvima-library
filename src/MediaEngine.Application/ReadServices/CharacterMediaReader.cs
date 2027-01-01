@@ -6,6 +6,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using Microsoft.Extensions.Caching.Memory;
@@ -150,23 +151,6 @@ public sealed partial class CharacterMediaReader(
         }
         return double.TryParse(row.Seconds, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
             && seconds is > 0 and < 1000000 ? (long)(seconds * 1000) : -1;
-    }
-
-    internal static FileInfo? Transcript(string path)
-    {
-        if (Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4b" or ".m4a" or ".flac" or ".ogg" or ".opus"))
-        {
-            return null;
-        }
-        foreach (var ext in new[] { ".vtt", ".srt" })
-        {
-            var file = new FileInfo(Path.ChangeExtension(path, ext));
-            if (file.Exists && file.LinkTarget == null && file.Length is > 0 and <= 8388608)
-            {
-                return file;
-            }
-        }
-        return null;
     }
 
     private static async Task ReadBookAsync(string path, CharacterTextIndex index, CancellationToken ct)

@@ -6,6 +6,23 @@ namespace MediaEngine.Storage;
 /// <summary>Only selected assets and their same-library MP3 parts. Never borrow progress from another edition or replacement file.</summary>
 public sealed class CharacterMediaRepository(IDatabaseConnection db)
 {
+    public static FileInfo? Transcript(string path)
+    {
+        if (Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4b" or ".m4a" or ".flac" or ".ogg" or ".opus"))
+        {
+            return null;
+        }
+        foreach (var ext in new[] { ".vtt", ".srt" })
+        {
+            var file = new FileInfo(Path.ChangeExtension(path, ext));
+            if (file.Exists && file.LinkTarget == null && file.Length is > 0 and <= 8388608)
+            {
+                return file;
+            }
+        }
+        return null;
+    }
+
     public sealed class FileRow
     {
         public Guid SelectedAssetId { get; init; }

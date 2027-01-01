@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
-using MediaEngine.Application.ReadServices;
+using MediaEngine.Domain.Services;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
@@ -13,7 +14,7 @@ public sealed partial class ReadingSyncProcessor
     {
         await store.ReserveAsync(sample, ct).ConfigureAwait(false);
         var source = new FileInfo(sample.Path);
-        if (!source.Exists || source.LinkTarget != null || CharacterMediaReader.Transcript(sample.Path) != null)
+        if (!source.Exists || source.LinkTarget != null || CharacterMediaRepository.Transcript(sample.Path) != null)
         {
             return;
         }
