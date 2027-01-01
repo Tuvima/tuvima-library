@@ -261,7 +261,9 @@
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMinutes(1), _lifetime.Token);
+            // An overview read counts as interactive traffic. Leave a full quiet
+            // worker cycle between refreshes so this page cannot starve the scan.
+            await Task.Delay(TimeSpan.FromMinutes(2), _lifetime.Token);
             if (!_disposed && universe == Qid && _tab is "overview" or "characters" &&
                 _state.Page?.Contents?.Narration?.State == "pending" && !ReferenceEquals(Editor.Binding, _binding))
             {
