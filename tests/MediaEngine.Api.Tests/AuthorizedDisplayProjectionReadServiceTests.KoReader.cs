@@ -57,7 +57,33 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal("epubcfi(/6/2!/4/2/1:5)", NotebookEquivalent.Equivalent(moved, original, "epubcfi(/6/4!/4/2/1:5)", default));
         Assert.Null(NotebookEquivalent.Equivalent(original, duplicate, range, default));
         Assert.Null(NotebookEquivalent.Equivalent(duplicate, original, "epubcfi(/6/4!/4/2/1:5)", default));
-        Assert.Null(NotebookEquivalent.Equivalent(original, altered, range, default));
+        Assert.Null(NotebookEquivalent.Locate(original, altered, range, default));
+
+        using var formatted = Edition("A new foreword", "The <em>sh</em>ip entered the harbour at dawn.");
+        const string split = "epubcfi(/6/4!/4/2,/2/1:0,/3:2)";
+        var relocated = NotebookEquivalent.Locate(original, formatted, range, default);
+        Assert.Equal(split, relocated?.Locator);
+        Assert.Null(relocated?.ChangedText);
+        Assert.Equal("epubcfi(/6/2!/4/2,/1:4,/1:8)", NotebookEquivalent.Locate(formatted, original, split, default)?.Locator);
+
+        const string quote = "the lantern beside the shattered window";
+        const string before = "At sunrise Mira found ";
+        const string after = " under a painted arch.";
+        using var first = Edition(before + quote + after);
+        var selected = $"epubcfi(/6/2!/4/2,/1:{before.Length},/1:{before.Length + quote.Length})";
+        const string replacement = "the lantern beside the broken window";
+        using var revised = Edition("Yesterday. " + before + "<i>" + replacement + "</i>" + after);
+        var result = NotebookEquivalent.Locate(first, revised, selected, default);
+        Assert.Equal(replacement, result?.ChangedText);
+        Assert.Equal($"epubcfi(/6/2!/4/2/2,/1:0,/1:{replacement.Length})", result?.Locator);
+        using var repeated = Edition(before + replacement + after, before + replacement + after);
+        Assert.Null(NotebookEquivalent.Locate(first, repeated, selected, default));
+        using var unrelated = Edition("Someone reported " + replacement + " on the shore.");
+        Assert.Null(NotebookEquivalent.Locate(first, unrelated, selected, default));
+        using var hidden = Edition(before + "<span hidden='hidden'>" + quote + "</span>" + after);
+        Assert.Null(NotebookEquivalent.Locate(first, hidden, selected, default));
+        using var omitted = Edition(before + "nothing" + after);
+        Assert.Null(NotebookEquivalent.Locate(first, omitted, selected, default));
     }
 
     [Fact]

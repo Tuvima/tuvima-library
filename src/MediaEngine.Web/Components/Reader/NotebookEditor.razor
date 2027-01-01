@@ -12,7 +12,7 @@
 }
 else
 {
-    <p>@Item.Original.Label @Item.Original.Excerpt</p>
+    <p>@Item.Original.Label @(Comparing ? null : Item.Original.Excerpt)</p>
 }
 <AppTextField Label="@L["Notebook_Note"].Value" @bind-Value="_note" Lines="3" MaxLength="4000" />
 <AppTextField Label="@L["Notebook_Tags"].Value" @bind-Value="_tags" />
@@ -29,7 +29,23 @@ else
             <AppButton Label="@L["Notebook_Verify"].Value" OnClick="VerifyAsync" Disabled="@(_checking || Busy)" />
             @if (_checked is bool verified && (!verified || _kind == "text" && _cfi == _verifiedCfi))
             {
-                <p role="status">@L[verified ? "Notebook_Verified" : "Notebook_Unverified"]</p>
+                @if (Comparing)
+                {
+                    <p role="status">@L["Notebook_ChangedText"]</p>
+                    <dl class="edition-comparison">
+                        @if (!string.IsNullOrWhiteSpace(Item.Original.Excerpt))
+                        {
+                            <dt>@L["Notebook_OriginalHighlight"]</dt>
+                            <dd>@Item.Original.Excerpt</dd>
+                        }
+                        <dt>@L["Notebook_SelectedEdition"]</dt>
+                        <dd>@_changedText</dd>
+                    </dl>
+                }
+                else
+                {
+                    <p role="status">@L[verified ? "Notebook_Verified" : "Notebook_Unverified"]</p>
+                }
             }
         }
     }
@@ -81,7 +97,8 @@ else
     private string? _label, _note, _tags, _collections, _color, _target, _kind, _page, _seconds, _end, _box, _cfi, _chapter;
     private bool _adjust, _clear, _invalid, _checking;
     private bool? _checked;
-    private string? _verifiedCfi;
+    private string? _verifiedCfi, _changedText;
+    private bool Comparing => _adjust && _checked == true && _changedText != null && _kind == "text" && _cfi == _verifiedCfi;
     private DashboardSessionSnapshot? _owner;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private IReadOnlyList<AppSelectOption> Targets => Editions.Where(e => e.WorkId == Edition.WorkId)
@@ -126,7 +143,7 @@ else
     {
         _target = target;
         _checked = null;
-        _verifiedCfi = null;
+        _verifiedCfi = _changedText = null;
         _cfi = _chapter = _seconds = _end = _page = _box = null;
     }
 
@@ -136,8 +153,10 @@ else
         _checking = true;
         try
         {
-            var match = await Identity.GetEquivalentAsync(Item, id);
+            var result = await Identity.GetEquivalentAsync(Item, id);
             if (!Current || _target != id.ToString()) return;
+            var match = result?.Placement;
+            _changedText = result?.ChangedText;
             _verifiedCfi = match?.Position.Cfi;
             _checked = match != null && !string.IsNullOrWhiteSpace(_verifiedCfi) && match.AssetId == id &&
                 Editions.Any(e => e.AssetId == id && e.WorkId == Edition.WorkId && match.ContentHash == e.ContentHash);

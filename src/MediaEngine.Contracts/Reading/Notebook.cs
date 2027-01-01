@@ -10,6 +10,9 @@ public sealed record NotebookPosition(
 
 public sealed record NotebookPlacement(Guid AssetId, string ContentHash, NotebookPosition Position);
 
+/// <summary>Temporary review result. Only the chosen placement is saved.</summary>
+public sealed record NotebookMatch(NotebookPlacement Placement, string? ChangedText = null);
+
 public sealed record NotebookDetails(
     string? Note = null, string? Color = null, string[]? Tags = null, string[]? Collections = null,
     NotebookPlacement? Correction = null);

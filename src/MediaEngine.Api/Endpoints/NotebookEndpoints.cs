@@ -85,7 +85,7 @@ internal static class NotebookEndpoints
                 return ApiErrors.NotFound("No verified equivalent is available.");
             }
             return Results.Ok(placement);
-        }).Produces<NotebookPlacement>().RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressRead);
+        }).Produces<NotebookMatch>().RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressRead);
     }
 
     internal static async Task<NotebookView> ReadAsync(PlayerCatalogueScope scope, IViewerAccessService viewer,

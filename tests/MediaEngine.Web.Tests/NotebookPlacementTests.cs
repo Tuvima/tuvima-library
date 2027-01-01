@@ -13,8 +13,10 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class NotebookPlacementTests : AsyncBunitContext
 {
-    [Fact]
-    public async Task MovedChapterIsOfferedBeforeSavingAndPreservesTheOriginal()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("the lantern beside the broken window")]
+    public async Task MovedChapterIsOfferedBeforeSavingAndPreservesTheOriginal(string? changed)
     {
         var account = Guid.NewGuid();
         var profile = Guid.NewGuid();
@@ -22,12 +24,12 @@ public sealed class NotebookPlacementTests : AsyncBunitContext
         var target = source with { AssetId = Guid.NewGuid(), ContentHash = "second", Title = "Harbour, revised" };
         const string cfi = "epubcfi(/6/2!/4/2,/1:4,/1:8)";
         var item = new NotebookItem(Guid.NewGuid(), "highlight", source.AssetId, source.Title, source.MediaType,
-            source.WorkId, source.ContentHash, "", new("text", new(Cfi: cfi), Excerpt: "ship"), new(), null, "r", []);
+            source.WorkId, source.ContentHash, "", new("text", new(Cfi: cfi), Excerpt: "the lantern beside the shattered window"), new(), null, "r", []);
         var placement = new NotebookPlacement(target.AssetId, target.ContentHash, new(Cfi: "epubcfi(/6/4!/4/2,/1:4,/1:8)"));
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLocalization();
         Services.AddNativeUiServices();
-        Services.AddSingleton<IHttpClientFactory>(new Client(placement));
+        Services.AddSingleton<IHttpClientFactory>(new Client(new(placement, changed)));
         Services.AddScoped<DashboardIdentityClient>();
         Services.AddScoped<DashboardSessionAccessor>();
         Services.AddScoped<MediaEngine.Web.Services.Navigation.AccountNoticeState>();
@@ -40,14 +42,23 @@ public sealed class NotebookPlacementTests : AsyncBunitContext
         await cut.InvokeAsync(() => cut.FindComponents<AppSelect>().First().Instance.ValueChanged.InvokeAsync(target.AssetId.ToString()));
         await cut.FindAll("button").Single(b => b.TextContent.Contains("Find the same EPUB passage", StringComparison.Ordinal))
             .ClickAsync(new());
-        Assert.Contains("Save to use this placement", cut.Markup);
+        if (changed == null)
+        {
+            Assert.Contains("Save to use this placement", cut.Markup);
+        }
+        else
+        {
+            Assert.Equal(changed, cut.Find(".edition-comparison dd:last-child").TextContent);
+            Assert.Contains("the lantern beside the shattered window", cut.Markup);
+            Assert.DoesNotContain("The passage matches", cut.Markup);
+        }
         Assert.Null(saved);
         await cut.Find("[data-notebook-save]").ClickAsync(new());
         Assert.Equal(placement, saved?.Details?.Correction);
         Assert.Equal(cfi, item.Original.Position!.Cfi);
     }
 
-    private sealed class Client(NotebookPlacement placement) : HttpMessageHandler, IHttpClientFactory
+    private sealed class Client(NotebookMatch placement) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("http://localhost") };
 
