@@ -66,6 +66,33 @@ public sealed class CharacterMediaTests
     }
 
     [Fact]
+    public void NarrationVariantNeedsDialogueAndPriorExactContextAndCannotClaimAnotherIdentity()
+    {
+        var person = Guid.NewGuid();
+        var friend = Guid.NewGuid();
+        (Guid, string)[] cast = [(person, "William Vega"), (person, "Willy"), (friend, "Alex Stone")];
+        var index = new CharacterTextIndex(cast, narration: true);
+        index.Add("Waly said goodbye.", 1);
+        Assert.Empty(index.Results());
+        index.Add("Alex remembered Waly.", 2);
+        index.Add("Waly smiled.", 3);
+        Assert.DoesNotContain(index.Results(), h => h.Person == person);
+        index.Add("Waly whispered.", 4);
+        Assert.Null(Assert.Single(index.Results(), h => h.Person == person).Appearance);
+        index.Add("Wait, said Waly.", 5);
+        Assert.Equal(5, Assert.Single(index.Results(), h => h.Person == person).Appearance);
+
+        var other = Guid.NewGuid();
+        var explicitName = new CharacterTextIndex([.. cast, (other, "Waly Moss")], narration: true);
+        explicitName.Add("Alex stopped. Waly said hello.", 8);
+        Assert.DoesNotContain(explicitName.Results(), h => h.Person == person);
+        Assert.Contains(explicitName.Results(), h => h.Person == other);
+        var prose = new CharacterTextIndex(cast);
+        prose.Add("Alex stopped. Waly said hello.", 8);
+        Assert.DoesNotContain(prose.Results(), h => h.Person == person);
+    }
+
+    [Fact]
     public void PublisherTeasersDoNotCountAsBookEvidence()
     {
         Assert.Matches(CharacterMediaReader.Supplement(), "s006-Teaser-01");

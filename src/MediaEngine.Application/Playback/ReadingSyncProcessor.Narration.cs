@@ -20,7 +20,7 @@ public sealed partial class ReadingSyncProcessor
         }
 
         var cast = store.NarrationCast(sample.Universe);
-        var index = new CharacterTextIndex(cast);
+        var index = new CharacterTextIndex(cast, narration: true);
         var path = Path.Combine(Path.GetTempPath(), $"tuvima-reading-{Guid.NewGuid():N}.wav");
         var start = sample.StartSeconds;
         try
