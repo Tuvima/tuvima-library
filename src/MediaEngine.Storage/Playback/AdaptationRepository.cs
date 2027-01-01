@@ -135,15 +135,16 @@ public sealed partial class AdaptationRepository(IDatabaseConnection database)
         // list pinned, including other profiles' decisions and corrections.
         if (speech)
         {
+            var previousSpeech = Revision(localAi ? 5 : 4);
             var original = Revision(localAi ? 3 : 2);
             var legacy = Revision(1);
             var existing = db.QueryFirstOrDefault<string>("""
                 SELECT revision FROM adaptation_reviews WHERE screen_id=@screen AND book_id=@book
-                AND (revision=@original OR (@localAi=0 AND revision=@legacy))
-                ORDER BY revision=@legacy DESC LIMIT 1
-                """, new { screen, book, original, legacy, localAi }, tx);
+                AND (revision=@previousSpeech OR revision=@original OR (@localAi=0 AND revision=@legacy))
+                ORDER BY revision=@legacy DESC, revision=@original DESC LIMIT 1
+                """, new { screen, book, previousSpeech, original, legacy, localAi }, tx);
             return new(screen, book, row.Track, row.ScreenPath, row.BookPath,
-                existing ?? Revision(localAi ? 5 : 4), true, localAi);
+                existing ?? Revision(localAi ? 7 : 6), true, localAi);
         }
 
         // Keep assisted proposals separate. Never replace an existing list or transfer decisions by index.

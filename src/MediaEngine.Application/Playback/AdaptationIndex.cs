@@ -302,6 +302,38 @@ public sealed partial class AdaptationIndex
             .Any(t => words.Contains(t) && Weight(t) >= 3);
     }
 
+    // A speech cue can be just one word. Use the complete continuous phrase
+    // that earned the score so jumping and spoiler checks refer to that phrase.
+    internal static SubtitleLine? SpokenPhrase(SubtitleLine[] cues, string[] passage, out int phraseLength)
+    {
+        var runs = new int[passage.Length + 1];
+        var timeline = new List<SubtitleLine>();
+        SubtitleLine? result = null;
+        var best = 4;
+        foreach (var cue in cues)
+        {
+            if (timeline.Count > 0 && cue.StartMs - timeline[^1].EndMs is < 0 or > 1500)
+            {
+                Array.Clear(runs);
+            }
+            foreach (var word in ReadingSyncIndex.Words(cue.Text))
+            {
+                timeline.Add(cue);
+                for (var j = passage.Length; j > 0; j--)
+                {
+                    var length = runs[j] = passage[j - 1] == word ? runs[j - 1] + 1 : 0;
+                    if (length > best && cue.EndMs - timeline[^length].StartMs <= 15000)
+                    {
+                        best = length;
+                        result = timeline[^length] with { EndMs = cue.EndMs };
+                    }
+                }
+            }
+        }
+        phraseLength = result == null ? 0 : best;
+        return result;
+    }
+
     public AdaptationCandidate[] Match(IReadOnlyList<SubtitleLine> subtitles, IReadOnlyList<SubtitleLine> speech, CancellationToken ct)
     {
         var main = Rank(subtitles.Count == 0 ? speech : subtitles, ct);
@@ -331,7 +363,17 @@ public sealed partial class AdaptationIndex
                     continue;
                 }
             }
-            var cue = w.Cues.MaxBy(line => Terms(ReadingSyncIndex.Words(line.Text))
+            var phraseLength = hit.Phrase;
+            SubtitleLine? cue = null;
+            if (subtitles.Count == 0 && hit.Phrase >= 5)
+            {
+                cue = SpokenPhrase(w.Cues, p.Words, out phraseLength);
+                if (cue == null)
+                {
+                    continue;
+                }
+            }
+            cue ??= w.Cues.MaxBy(line => Terms(ReadingSyncIndex.Words(line.Text))
                 .Where(p.Terms.Contains).Sum(Weight))!;
             if (selected.Any(x => Math.Abs(x.Screen.Start - cue.StartMs) < 35000 ||
                 (x.Book.SpineIndex == p.Spine && Math.Abs(x.Book.Start - p.Offset) < Width)))
@@ -343,7 +385,7 @@ public sealed partial class AdaptationIndex
                 agree ? AlignmentEvidence.Corroborated : AlignmentEvidence.Similarity;
             selected.Add(new(0, new(PlacementKind.Time, cue.StartMs, cue.EndMs),
                 new(PlacementKind.Passage, p.Offset, p.Offset + p.Words.Length - 1, p.Spine,
-                    ReadingSyncIndex.Check(p.Words)), evidence, hit.Shared, hit.Phrase, Math.Round(hit.Score, 4)));
+                    ReadingSyncIndex.Check(p.Words)), evidence, hit.Shared, phraseLength, Math.Round(hit.Score, 4)));
             if (selected.Count == 60)
             {
                 break;

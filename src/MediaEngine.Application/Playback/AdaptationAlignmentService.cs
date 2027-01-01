@@ -21,6 +21,30 @@ public sealed class LocalAdaptationSpeech(
             .OrderByDescending(s => ReadingSyncRepository.LanguageKey(s.Language) == "en")
             .ThenByDescending(s => s.IsDefault).FirstOrDefault();
 
+    // Whisper can give a run of leading tokens the same zero-width timestamp
+    // as the following timed word. Keep that phrase together without inventing
+    // durations or carrying a dangling token across a pause or clip boundary.
+    internal static void AppendTimedWords(List<SubtitleLine> lines, IReadOnlyList<TranscriptionSegment> words, long offset)
+    {
+        for (var i = 0; i < words.Count; i++)
+        {
+            var word = words[i];
+            if (word.StartMs < 0 || word.EndMs <= word.StartMs || word.EndMs > 30000 ||
+                word.EndMs - word.StartMs > 4000 || string.IsNullOrWhiteSpace(word.Text))
+            {
+                continue;
+            }
+            var first = i;
+            while (first > 0 && i - first < 8 && words[first - 1].StartMs == word.StartMs &&
+                words[first - 1].EndMs == word.StartMs)
+            {
+                first--;
+            }
+            var text = first == i ? word.Text : string.Join(" ", words.Skip(first).Take(i - first + 1).Select(w => w.Text.Trim()));
+            lines.Add(new(lines.Count, offset + word.StartMs, offset + word.EndMs, text));
+        }
+    }
+
     public bool CanStart => sync.MayCheck(ReadingSyncSchedule.InWindow(
         configuration.LoadTranscoding().MaintenanceWindow, TimeOnly.FromDateTime(DateTime.Now)));
 
@@ -72,11 +96,7 @@ public sealed class LocalAdaptationSpeech(
                     throw new InvalidDataException("Speech excerpt unavailable.");
                 }
                 var words = await speech.AlignAudiobookAsync(clip, english, ct).ConfigureAwait(false);
-                foreach (var word in words.Where(w => w.StartMs >= 0 && w.EndMs > w.StartMs &&
-                             w.EndMs <= 30000 && w.EndMs - w.StartMs <= 4000))
-                {
-                    lines.Add(new(lines.Count, offset * 1000L + word.StartMs, offset * 1000L + word.EndMs, word.Text));
-                }
+                AppendTimedWords(lines, words, offset * 1000L);
             }
             finally
             {

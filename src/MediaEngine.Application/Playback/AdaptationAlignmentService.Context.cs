@@ -16,6 +16,7 @@ public sealed partial class AdaptationAlignmentService
             var key = Key(word);
             if (key is "very" or "much" or "down" or "many" or "yourself" or "having" or "while" or
                 "suddenly" or "still" or "well" or "until" or "here" or "also" or "again" or "make" or
+                "going" or "should" or "other" or "others" or "would" or "might" or "really" or
                 "which" or "went" or "little" or "like" or "even" or "back" or "over" or "away")
             {
                 return "";
