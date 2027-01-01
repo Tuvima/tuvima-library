@@ -16,7 +16,7 @@ In Lens, use **Find earlier encounters** to search for a name, place or phrase h
 
 **Find earlier encounters** also searches words in visible event names and bookmark labels. In Library, **Catch me up** includes labeled Notebook references to pages, panels and playback moments. Select the page or time to return to it. A saved range appears only after its end and links to its start. Searching or opening a recap leaves progress unchanged.
 
-In Notebook, choose another edition of the work and select **Find the same EPUB passage**. When a preface moves a chapter, Library can offer a new location if the unchanged chapter body occurs once in each book. It keeps both ends of a highlight within a single text node. Select **Save** to apply the correction. If the chapter changed or the move is ambiguous, place the reference manually.
+In Notebook, choose another edition of the work and select **Find the same EPUB passage**. Library checks the same location and uniquely moved chapters first. For a highlight in one paragraph, it can also follow changes in formatting, punctuation, surrounding text or a single word. If the wording differs, compare the proposed excerpt with the original before selecting **Save**. The original highlight stays in Notebook. Place the reference manually if Library cannot distinguish repeated passages or verify the selection.
 
 A personal correction to another edition of the same work moves the reference in Lens once both files are accessible and the destination still matches. Notebook keeps the original. Personal Notebook entries stay out of Companion and followed-device requests. Private notes are never used as labels.
 

@@ -19999,7 +19999,10 @@
   <data name="Notebook_Adjust" xml:space="preserve"><value>Attach to a place in this or another edition</value></data>
   <data name="Notebook_Target" xml:space="preserve"><value>Edition for this placement</value></data>
   <data name="Notebook_Verify" xml:space="preserve"><value>Find the same EPUB passage</value></data>
-  <data name="Notebook_Verified" xml:space="preserve"><value>The chapter and text position match. Save to use this placement.</value></data>
+  <data name="Notebook_Verified" xml:space="preserve"><value>The passage matches. Save to use this placement.</value></data>
+  <data name="Notebook_ChangedText" xml:space="preserve"><value>The text differs. Review the passage before saving its new location.</value></data>
+  <data name="Notebook_OriginalHighlight" xml:space="preserve"><value>Original highlight</value></data>
+  <data name="Notebook_SelectedEdition" xml:space="preserve"><value>Selected edition</value></data>
   <data name="Notebook_Unverified" xml:space="preserve"><value>Library couldn’t verify the same passage. You can still enter a position yourself.</value></data>
   <data name="Notebook_Clear" xml:space="preserve"><value>Remove my correction and use the original reference</value></data>
   <data name="Notebook_Location" xml:space="preserve"><value>Position type</value></data>

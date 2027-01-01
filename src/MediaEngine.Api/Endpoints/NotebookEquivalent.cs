@@ -12,7 +12,7 @@ namespace MediaEngine.Api.Endpoints;
 /// <summary>Verify one chosen EPUB pair on demand. Metadata-only edits can preserve a passage even when file identity changes.</summary>
 internal static class NotebookEquivalent
 {
-    internal static async Task<NotebookPlacement?> CheckAsync(IMediaAssetRepository assets, NotebookItem source,
+    internal static async Task<NotebookMatch?> CheckAsync(IMediaAssetRepository assets, NotebookItem source,
         NotebookEdition target, CancellationToken ct)
     {
         if (source.WorkId != target.WorkId || source.AssetId == target.AssetId ||
@@ -37,12 +37,13 @@ internal static class NotebookEquivalent
             using var original = await OpenAsync(source.AssetId, source.OriginalHash);
             using var alternate = await OpenAsync(target.AssetId, target.ContentHash);
             if (original is null || alternate is null ||
-                !await VerifiedAsync(original, source.OriginalHash, ct) || !await VerifiedAsync(alternate, target.ContentHash, ct) ||
-                Equivalent(original, alternate, cfi, ct) is not { } targetCfi)
+                !await VerifiedAsync(original, source.OriginalHash, ct) || !await VerifiedAsync(alternate, target.ContentHash, ct))
             {
                 return null;
             }
-            return new(target.AssetId, target.ContentHash, new(Cfi: targetCfi));
+            var match = Locate(original, alternate, cfi, ct);
+            return match == null ? null :
+                new(new(target.AssetId, target.ContentHash, new(Cfi: match.Locator)), match.ChangedText);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException or ArgumentException
             or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
@@ -55,6 +56,11 @@ internal static class NotebookEquivalent
     private static async Task<bool> VerifiedAsync(FileStream file, string hash, CancellationToken ct) =>
         file.Length <= AssetHasher.FullReadLimitBytes &&
         Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct)).Equals(hash, StringComparison.OrdinalIgnoreCase);
+
+    internal static KoReaderEpubPoint.Highlight? Locate(Stream original, Stream alternate, string cfi, CancellationToken ct) =>
+        Equivalent(original, alternate, cfi, ct) is { } location
+            ? new(location, null)
+            : KoReaderEpubPoint.FindHighlight(original, alternate, cfi, ct);
 
     internal static bool SamePassage(Stream original, Stream alternate, string cfi) =>
         Equivalent(original, alternate, cfi, default) == cfi;

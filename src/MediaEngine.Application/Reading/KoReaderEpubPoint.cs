@@ -199,19 +199,38 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
     // chapter body. Device progress mapping continues to require the exact file.
     internal static int? UniqueChapter(Stream stream, XElement chapter, CancellationToken ct)
     {
+        XNamespace ns = "http://www.w3.org/1999/xhtml";
+        var body = chapter.Elements(ns + "body").Single();
+        int? found = null;
+        foreach (var item in Chapters(stream, ct))
+        {
+            if (XNode.DeepEquals(body, item.Body))
+            {
+                if (found.HasValue || item.Navigation)
+                {
+                    return null;
+                }
+                found = item.Step;
+            }
+        }
+        return found;
+    }
+
+    // Incomplete scans cannot prove uniqueness. Fail the whole request if a
+    // chapter is unreadable or the shared decompression budget is exceeded.
+    private static IEnumerable<(int Step, string Id, XElement Body, bool Navigation)> Chapters(Stream stream, CancellationToken ct)
+    {
         stream.Position = 0;
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.GetEntry("META-INF/encryption.xml") != null || ReadSpine(zip) is not { } package ||
             package.Items.Length > 256)
         {
-            return null;
+            throw new InvalidDataException();
         }
 
         XNamespace ns = "http://www.w3.org/1999/xhtml";
-        var body = chapter.Elements(ns + "body").Single();
         var root = package.Path[..(package.Path.LastIndexOf('/') + 1)];
         var budget = 16L * 1024 * 1024;
-        int? found = null;
         for (var i = 0; i < package.Items.Length; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -220,31 +239,24 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
                 href.IndexOfAny(['%', '#', ':', '?']) >= 0 || zip.GetEntry(root + href) is not { } entry ||
                 (budget -= entry.Length) < 0)
             {
-                return null;
+                throw new InvalidDataException();
             }
             var html = Load(zip, root + href);
             if (html.Name != ns + "html" || html.Elements(ns + "body").SingleOrDefault() is not { } candidate)
             {
-                return null;
+                throw new InvalidDataException();
             }
             using var reader = candidate.CreateReader();
             while (reader.Read())
             {
                 if (reader.Depth > 128)
                 {
-                    return null;
+                    throw new InvalidDataException();
                 }
             }
-            if (XNode.DeepEquals(body, candidate))
-            {
-                if (found.HasValue || ((string?)doc.Attribute("properties"))?.Split(' ').Contains("nav") == true)
-                {
-                    return null;
-                }
-                found = (i + 1) * 2;
-            }
+            yield return ((i + 1) * 2, (string)doc.Attribute("id")!, candidate,
+                ((string?)doc.Attribute("properties"))?.Split(' ').Contains("nav") == true);
         }
-        return found;
     }
 
     private static XElement Load(ZipArchive zip, string path)

@@ -11699,6 +11699,10 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookItem
   Revision: System.String | nullability=not-null | accessors=get,init
   PeopleAndTopics: System.String[] | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookMatch
+  Placement: MediaEngine.Contracts.Reading.NotebookPlacement | nullability=not-null | accessors=get,init
+  ChangedText: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookPlacement
   AssetId: System.Guid | nullability=not-null | accessors=get,init
   ContentHash: System.String | nullability=not-null | accessors=get,init

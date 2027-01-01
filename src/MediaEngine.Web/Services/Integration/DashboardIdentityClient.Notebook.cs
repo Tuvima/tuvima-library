@@ -7,8 +7,8 @@ public sealed partial class DashboardIdentityClient
     public Task<NotebookView?> GetNotebookAsync(CancellationToken ct = default) =>
         GetAsync<NotebookView>("/api/v1/notebook", ct);
 
-    public Task<NotebookPlacement?> GetEquivalentAsync(NotebookItem item, Guid target, CancellationToken ct = default) =>
-        GetAsync<NotebookPlacement>($"/api/v1/notebook/{item.AssetId:D}/{item.Id:D}/equivalent/{target:D}", ct);
+    public Task<NotebookMatch?> GetEquivalentAsync(NotebookItem item, Guid target, CancellationToken ct = default) =>
+        GetAsync<NotebookMatch>($"/api/v1/notebook/{item.AssetId:D}/{item.Id:D}/equivalent/{target:D}", ct);
 
     public Task<DashboardAccessMutationResult<NotebookResult>> AddNotebookAsync(
         Guid asset, NotebookBatch batch, CancellationToken ct = default) =>
