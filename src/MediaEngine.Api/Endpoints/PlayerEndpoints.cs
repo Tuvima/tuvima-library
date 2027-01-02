@@ -125,7 +125,8 @@ public static class PlayerEndpoints
             await scope.RequireProfileAsync(null, ct);
             await scope.RequireAssetAsync(assetId, ct);
             var visible = (await scope.AssetsAsync(ct)).Select(row => row.AssetId).ToHashSet();
-            return Results.Ok(sync.Target(assetId, visible, positionMs) ?? new ReadingSyncTargetDto(null, false));
+            var target = sync.Target(assetId, visible, positionMs) ?? new ReadingSyncTargetDto(null, false);
+            return Results.Ok(positionMs == null ? target with { ChapterLabels = sync.ChapterLabels(assetId, visible) } : target);
         })
         .WithName("GetReadingSyncTarget")
         .WithSummary("Check whether a paired book is available and a requested passage is still pending.")

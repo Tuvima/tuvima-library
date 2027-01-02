@@ -127,17 +127,22 @@
         @if (IsBook && _inline is null && item.AssetId is Guid audio && Snapshot.ProfileId is Guid profile &&
             Services.GetService<ReadingSyncTransfer>() is { } transfer)
         {
-            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" />
+            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" LabelsLoaded="@(labels => _labels = labels)" />
         }
         @if (IsBook && Snapshot.DurationSeconds > 0 && State.PlaybackRate > 0)
         {
             <div class="playback-full__book-progress">
+                @{ var heading = _labels?.At(Snapshot.ProfileId, item, Snapshot.CurrentTimeSeconds); }
                 @if (AudiobookChapterWindow.Find(item.Chapters, Snapshot.CurrentTimeSeconds, Snapshot.DurationSeconds) is { } chapter)
                 {
                     <AppRowButton Type="button" OnClick="@(() => SelectInline(PlaybackControlKey.Chapters))">
-                        @L["NowPlayingPage_ChapterOf", chapter.Number, chapter.Count]
+                        <span class="playback-full__heading" data-overflow-tooltip="@heading">@(heading ?? L["NowPlayingPage_ChapterOf", chapter.Number, chapter.Count].Value)</span>
                         <PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.ChevronDown" />
                     </AppRowButton>
+                }
+                else if (heading != null)
+                {
+                    <span class="playback-full__heading" data-overflow-tooltip="@heading">@heading</span>
                 }
                 <small class="playback-full__remaining">@PlaybackTimelineLabels.TimeLeft(L, (Snapshot.DurationSeconds - Snapshot.CurrentTimeSeconds) / State.PlaybackRate)</small>
             </div>
@@ -280,6 +285,7 @@
     public ElementReference Element => _section?.Element ?? default;
     private ListenQueueItem? Current => Snapshot.CurrentIndex >= 0 && Snapshot.CurrentIndex < Snapshot.Queue.Count ? Snapshot.Queue[Snapshot.CurrentIndex] : null;
     private bool IsBook => Current?.PlaybackExperience == PlaybackExperience.Audiobook;
+    private ReadingChapterDisplay? _labels;
     private PlaybackBarMedia Media => IsBook ? PlaybackBarMedia.Audiobook : PlaybackBarMedia.Music;
 
     private async Task SeekNotebookAsync(double seconds) =>

@@ -295,6 +295,18 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     public ReadingSyncAnchorDto[] Read(Guid book, Guid audio) =>
         ReadingSyncCoverage.Read(store.Results(book, audio));
 
+    public IReadOnlyList<ReadingChapterLabelDto> ChapterLabels(Guid asset, IReadOnlySet<Guid> visible)
+    {
+        if (!visible.Contains(asset)) return [];
+        var labels = new List<ReadingChapterLabelDto>();
+        foreach (var row in store.HeadingRows(asset))
+        {
+            if (!visible.Contains(row.Audio) || (row.Book is Guid book && !visible.Contains(book))) continue;
+            labels.Add(new(row.Audio, row.Marker, row.StartMs, row.Title));
+        }
+        return labels;
+    }
+
     public ReadingSyncTargetDto? Target(Guid audio, IReadOnlySet<Guid> visible, long? position)
     {
         if (!Ready || !visible.Contains(audio) || position < 0)
