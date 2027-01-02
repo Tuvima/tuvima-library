@@ -10,7 +10,12 @@ const guid = '[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}';
 const requireValid = value => { if (!value) throw Error('Invalid reader transfer'); };
 const sha = () => createHash('sha256');
 
-export function selectedPage(xml, comics = false) {
+function atomText(value) {
+  const entities = { amp: '&', lt: '<', gt: '>', apos: "'", quot: '"' };
+  return value?.replace(/&(amp|lt|gt|apos|quot);/g, (_, key) => entities[key]).trim();
+}
+
+export function selectedPage(xml, comics = false, metadata = false) {
   requireValid(Buffer.byteLength(xml) <= 1024*1024 && !xml.includes('<!') &&
     /<feed\b[^>]*xmlns="http:\/\/www.w3.org\/2005\/Atom"/.test(xml) &&
     /<title>Reader shelf<\/title>/.test(xml) && xml.trimEnd().endsWith('</feed>'));
@@ -22,7 +27,16 @@ export function selectedPage(xml, comics = false) {
     requireValid(id);
     const href = entry.match(/<link rel="http:\/\/opds-spec.org\/acquisition" href="([^"]+)"/)?.[1];
     requireValid(href?.startsWith(id + '/file.'));
-    if (href === id + '/file.epub' || href === id + '/file.pdf' || (comics && href === id + '/file.cbz')) books.push({id, href});
+    if (href === id + '/file.epub' || href === id + '/file.pdf' || (comics && href === id + '/file.cbz')) {
+      const book = {id, href};
+      if (metadata) {
+        book.title = atomText(entry.match(/<title>([^<]+)<\/title>/)?.[1]);
+        book.author = atomText(entry.match(/<author>\s*<name>([^<]+)<\/name>/)?.[1]);
+        book.updated = entry.match(/<updated>([^<]+)<\/updated>/)?.[1];
+        requireValid(book.title && Number.isFinite(Date.parse(book.updated)));
+      }
+      books.push(book);
+    }
   }
   const cursor = xml.match(new RegExp('<link rel="next" href="opds\\?shelf=selected&amp;after=('+guid+')"'))?.[1];
   requireValid(cursor || !xml.includes('rel="next"'));

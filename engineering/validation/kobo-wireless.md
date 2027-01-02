@@ -1,0 +1,23 @@
+# Private Kobo wireless shelf
+
+**Experimental, pending firmware checks.** This local Node 24 adapter lets a stock Kobo request the user's selected EPUB shelf over HTTPS. It uses the [existing reader grant](../contracts/opds.md), including manually selected books, collections and eligible next volumes. It does not require a new Library endpoint, hosted account, cloud copy or vendor credentials. Keep a separate read-only pairing and adapter instance per reader and profile.
+
+## Scope
+
+- The adapter advertises one Tuvima collection. It does not export personal collection names. It offers ordinary EPUB downloads and independent single byte ranges. Use [USB](kobo-bridge.md) for PDF, annotations and the existing snapshot workflow.
+- A version change produces a different Kobo ID. The old copy and its position stay on the reader. A deselected title cannot be downloaded again with its old link. An empty shelf does not erase device content. Revoke the pairing to stop access. Remove downloaded copies separately.
+- The adapter remembers recent sync tokens and issued edition IDs in memory. Sync again after restart. An unknown token requests a fresh inventory. Every download checks the selected shelf and the current edition validator again. Only a matching full response can enable local progress capture.
+- Optional progress capture creates local review files for **My Activity**. It does not write digital progress or import notes. A saved percentage cannot establish a verified chapter or Lens location. A successful response means the adapter saved an item for review. The reader must explicitly save the manual copy in Library.
+- This adapter is separate from the Kobo store. It does not forward store traffic, cookies or device credentials. A custom endpoint can interrupt ordinary store access, purchases and account sync. Use only a disposable test reader with a recoverable configuration. Never redirect a shared or production reader for this check.
+
+## Setup for the manual thread
+
+1. Use a private network with a machine reachable at a private IPv4 address and a certificate the test reader trusts for the chosen HTTPS host. Do not publish the listener on the Internet, proxy its paths to a public service or disable certificate checks.
+2. Pair a read-only reader in Library and select a small shelf. Provide its password through the private process environment as `TUVIMA_READER_PASSWORD`. Set `TUVIMA_KOBO_KEY` to an independent random 32-byte value encoded as unpadded base64url (43 characters). Use a local secret manager. Never commit or log the key, URL path, password, certificate key or device configuration. Anyone holding the full endpoint can read this shelf while access is active.
+3. Leave `TUVIMA_KOBO_REVIEW` unset unless the person wants progress files. To enable it, supply an existing private, access-restricted directory outside watched folders and source control. Review files include the title, delivered SHA-256, percent and reading status. Repeated identical states share a file. Remove review files after use.
+4. Run `node tools/kobo-wireless.mjs <https-catalog-ending-in-/reader-catalog/opds> <https-origin-with-port> <private-bind-ip> <certificate-chain.pem> <key.pem>`. The origin includes no trailing slash or path. The listener uses that port and accepts TLS only. It never prints the endpoint key.
+5. Back up the test reader configuration privately. Where the firmware supports a custom `api_endpoint`, set it under ServiceSettings to the chosen HTTPS origin followed by a slash and the private Kobo key. Do not put the Library password there. Eject safely, start native Sync, then repeat without changes. Check title, author, collection and opening position. Retry an interrupted transfer. Test removal, revocation, a replaced edition and an unavailable server.
+6. For progress review use one full download, read a few pages and sync again during the same adapter session. Check the matching local JSON in My Activity. Confirm that a partial transfer, a changed edition or an unsupported state produces no review file. Record firmware version and observed outcomes without credentials or personal content.
+7. Restore the original configuration, stop the adapter, revoke the test pairing and remove the temporary secrets. Verify normal reader behavior before reuse.
+
+Protocol references include [Calibre-Web's native client routes](https://github.com/janeczku/calibre-web/blob/master/cps/kobo.py) and [sync token handling](https://github.com/janeczku/calibre-web/blob/master/cps/services/SyncToken.py). The [manual packet](reading-manual-handoff.md) tracks device work separately. A simulated request does not establish compatibility with any firmware.
