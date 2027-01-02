@@ -45,13 +45,13 @@
                                     @if (review.Excerpt is { } passage) { <blockquote>@passage</blockquote> }
                                     <strong>@L["Notebook_ReviewLocal"]</strong>
                                     <p>@VersionText(review.LibraryDeleted, review.LibraryNote, review.LibraryColor)</p>
-                                    <strong>@L["Notebook_ReviewRemote"]</strong>
+                                    <strong>@review.Reader</strong>
                                     <p>@VersionText(review.ReaderDeleted, review.ReaderNote, review.ReaderColor)</p>
                                     <div class="notebook-controls">
                                         <AppButton Label="@L[review.LibraryDeleted ? "Notebook_KeepDeletion" : "Notebook_KeepLibrary"].Value"
                                                    OnClick="@(() => DecideAsync(review, "library"))" Disabled="_busy" data-use-library />
-                                        <AppButton Label="@L[review.ReaderDeleted ? "Notebook_KeepDeletion" : "Notebook_KeepReader"].Value"
-                                                   OnClick="@(() => DecideAsync(review, "readest"))" Disabled="_busy" data-use-readest />
+                                        <AppButton Label="@L[review.ReaderDeleted ? "Notebook_KeepDeletion" : review.Reader == "Kobo" ? "Notebook_KeepKobo" : "Notebook_KeepReader"].Value"
+                                                   OnClick="@(() => DecideAsync(review, review.Reader == "Kobo" ? "kobo" : "readest"))" Disabled="_busy" data-use-reader />
                                     </div>
                                 </article>
                             }
@@ -116,7 +116,7 @@
                                         {
                                             <strong>@L["Notebook_Unplaced"]</strong>
                                         }
-                                        @if (item.Origin == "highlight" || item.Original.Source == "Readest")
+                                        @if (item.Origin == "highlight" || item.Original.Source is "Readest" or "Kobo")
                                         {
                                             <details>
                                                 <summary>@L["Notebook_DeleteMark"]</summary>

@@ -157,7 +157,8 @@ public static class ClientAuthorizationEndpoints
             try
             {
                 if (request.KoboSync && (request.EnrichedEpub || request.KoReaderProgress || request.ReadestNotes) ||
-                    request.ReadestNotes && request.EnrichedEpub || request.ReadestDeletions && !request.ReadestNotes)
+                    request.ReadestNotes && request.EnrichedEpub || request.ReadestDeletions && !request.ReadestNotes ||
+                    request.KoboDeletions && !request.KoboSync)
                 {
                     return ApiErrors.BadRequest("Choose only one reader sync mode.");
                 }
@@ -165,7 +166,7 @@ public static class ClientAuthorizationEndpoints
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.AccountId),
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId),
                     ct, http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"), request.KoReaderProgress, request.KoboSync,
-                    request.ReadestNotes, request.ReadestDeletions);
+                    request.ReadestNotes, request.ReadestDeletions, request.KoboDeletions);
                 if (result is null)
                 {
                     return ApiErrors.BadRequest("Cannot pair this reader.");

@@ -8,11 +8,19 @@ In Devices choose **Allow native Kobo progress sync** when pairing a new test re
 
 - Library turns supported, unencrypted EPUBs into a Kobo delivery copy with text spans. The original is unchanged. Use a linear XHTML spine with simple relative paths and files within the existing 96 MiB delivery limit. A complete acquisition establishes the mapping. Partial downloads cannot create it.
 - A reader bookmark must identify a chapter and a known KoboSpan. The corresponding original EPUB text point is saved with the reported percentage. Library returns the containing span of a supported point on the next sync. A span has no finer caret offset. No percentage-only jump is inferred. Divergent updates use Library's existing position review.
-- Kobo-origin highlights and notes enter the profile's private Notebook. Library validates UTF-16 offsets and checks the selected text. Mismatches stay unplaced. Repeated identical imports are idempotent. Conflicting edits remain separate evidence. The latest imported version and its current note and colour can return to that same reader. Other private Notebook entries stay in Library. Deletion patches are not accepted.
+- Kobo-origin highlights and notes enter the profile's private Notebook. Library validates UTF-16 offsets and checks the selected text. Mismatches stay unplaced. Repeated identical imports are idempotent. An edit to a known highlight updates the same entry. Other private Notebook entries stay in Library.
 - The adapter advertises a private Reading Services path. It also accepts its own current bearer token for host-root requests. A hardware ID alone cannot authenticate. Verify the firmware preserves the path or sends that token. If it does neither, retain the USB snapshot workflow. Never record the endpoint path or authentication headers in test results.
 - On the disposable device, sync the generated Ledger EPUB fully. Read forward, sync, then move back in Library and sync again. Verify a private highlight, a note edited in Notebook, a retried update, a conflicting offline read, a different pairing and a replaced edition. Confirm the reader never receives unrelated Notebook entries.
 
 The native wire mapping follows publicly documented [Kobo locations](https://github.com/omnibus-library/omnibus/blob/main/db/src/kobo_position/location.rs) and [Reading Services routes](https://github.com/omnibus-library/omnibus/blob/main/server/src/backend/kobo/reading_services.rs). These are interoperability references. Qualification still requires stock firmware.
+
+## Deletions and review
+
+Only new native Kobo pairings with the extra deletion checkbox can exchange removals. Old pairings and USB imports keep local deletion behavior. Remove an entry in Notebook by opening its delete control and confirming the action. On the Kobo, remove the highlight and sync. A missing selection, empty patch or absent annotation ID never requests a deletion.
+
+The adapter accepts explicit deletion IDs and per-entry deletion flags from [Kobo annotation patches](https://github.com/omnibus-library/omnibus/blob/main/server/src/backend/kobo/reading_services/dto.rs). Duplicate IDs, conflicting operations, unknown deletion IDs and batches larger than 100 are refused. A book’s outgoing annotations are a full set. The adapter holds the set during review and only offers an empty set after a confirmed Library removal for this pairing and delivery. A matching conditional request confirms the reader has that version. If the firmware never returns the validator, Library cannot confirm receipt.
+
+When both sides change the same note, compare the two versions in Notebook. Keep the Library or Kobo version. If one side deleted it, confirm deletion or choose the remaining version to restore it. Deleting a note with local tags or collections on Kobo requires review. Sync again after choosing. The pending version belongs to this private pairing and is excluded from backups. Reading positions can still sync while notes await review.
 
 ## Scope
 

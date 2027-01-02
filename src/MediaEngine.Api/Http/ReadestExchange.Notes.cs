@@ -63,7 +63,7 @@ internal static partial class ReadestExchange
     }
 
     private static async Task<IResult> SyncAsync(IServiceProvider services, ReaderDelivery delivery,
-        ReadestReceipts receipts, Book book, Stream file, bool deletions, CancellationToken ct)
+        AnnotationReceipts receipts, Book book, Stream file, bool deletions, CancellationToken ct)
     {
         if (book.Changes is not { Length: <= 50 } changes || book.Keys is not { Length: <= 10000 } keys ||
             keys.Any(k => k?.K is not { Length: 32 } || !k.K.All(Uri.IsHexDigit)) || changes.Any(m => !Valid(m)) ||
@@ -87,7 +87,7 @@ internal static partial class ReadestExchange
                 Source: "Readest", ExternalId: prefix + key, Reference: reference, ContentHash: delivery.ContentHash,
                 Details: new(change.Note, Colors.GetValueOrDefault(change.Color ?? "yellow")));
         }
-        async Task ReviewAsync(ReadestReceipts.Receipt receipt, Mark change)
+        async Task ReviewAsync(AnnotationReceipts.Receipt receipt, Mark change)
         {
             var candidate = Imported(change, receipt.Key);
             if (!NotebookService.ValidSave(candidate))

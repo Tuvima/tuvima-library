@@ -86,7 +86,7 @@ internal static partial class ReadestExchange
             {
                 return Results.Ok(new ReadestMatchResponse([new(book.Hash, 1, 1)], "1"));
             }
-            var receipts = new ReadestReceipts(services.GetRequiredService<IDatabaseConnection>(), delivery);
+            var receipts = new AnnotationReceipts(services.GetRequiredService<IDatabaseConnection>(), delivery);
             if (action == "ack")
             {
                 var applied = book.Applied ?? [];

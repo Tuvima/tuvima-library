@@ -138,7 +138,8 @@ test('automatic pairing carries the exact delivered location and device annotati
     '</id><title>Reader shelf</title><entry><id>urn:uuid:' + asset + '</id><title>Volume</title>' +
     '<updated>2026-01-01T00:00:00Z</updated><link rel="http://opds-spec.org/acquisition" href="' + asset +
     '/file.epub"/></entry></feed>';
-  const notes = [];
+  const notes = [], writes = [];
+  let optionsForNotes = {};
   let position, acquired = false;
   const adapter = wireless({catalog,origin,password,secret,native:true}, async (url, options) => {
     if (url.href === catalog + '?shelf=selected') return new Response(catalogPage);
@@ -149,8 +150,10 @@ test('automatic pairing carries the exact delivered location and device annotati
     }
     assert.equal(url.href,catalog.replace('opds',asset + '/kobo/' + tag));
     if (!acquired) return new Response(null,{status:204});
-    if (options.method === 'GET') return Response.json({position,notes});
+    if (options.method === 'GET') return Response.json({position,notes,...optionsForNotes});
     const update = JSON.parse(options.body);
+    writes.push(update);
+    if (update.acknowledged || update.deleted) return Response.json({saved:true});
     if (update.marks) {
       notes.push({mark:update.marks[0],saved:'2026-01-01T00:00:00Z'});
     } else position = {...update,updated:'2026-01-02T00:00:00Z'};
@@ -192,4 +195,32 @@ test('automatic pairing carries the exact delivered location and device annotati
   assert.deepEqual(item.location.span,span);
   assert.equal(item.noteText,'Private');
   assert.equal((await adapter('GET',prefixed,{'if-none-match':response.headers.get('etag')})).status,304);
+  const patch = body => adapter('PATCH',prefixed,{},async () => body);
+  optionsForNotes = {allowDeletes:true,annotationRevision:'a'.repeat(64)};
+  for (const body of [{deletedAnnotationIds:['abc']},{removedAnnotations:[{id:'abc'}]},
+      {deletedAnnotations:['abc']},{updatedAnnotations:[{id:'abc',isDeleted:true}]}]) {
+    assert.equal((await patch(body)).status,204);
+    assert.deepEqual(writes.at(-1).deleted,['abc']);
+  }
+  const count = writes.length;
+  for (const body of [{deletedAnnotationIds:['abc'],updatedAnnotations:[highlight]},
+      {removedAnnotations:[{}]},{deletedAnnotations:['abc','abc']},{deletedMarks:['abc']},
+      {updatedAnnotations:[{...highlight,deleted:'false'}]}]) {
+    assert.equal((await patch(body)).status,422);
+  }
+  assert.equal(writes.length,count);
+  optionsForNotes.annotationsHeld = true;
+  assert.equal((await adapter('GET',prefixed)).status,304);
+  assert.deepEqual(await (await adapter('POST','/'+secret+root+'checkforchanges')).json(),[]);
+  notes.length = 0;
+  optionsForNotes.annotationsHeld = false;
+  assert.equal((await adapter('GET',prefixed)).status,304);
+  optionsForNotes.hasRemovals = true;
+  assert.deepEqual(await (await adapter('POST','/'+secret+root+'checkforchanges')).json(),[id]);
+  const empty = await adapter('GET',prefixed);
+  assert.deepEqual(await empty.json(),{annotations:[]});
+  assert.equal(writes.length,count);
+  assert.equal((await adapter('GET',prefixed,{'if-none-match':empty.headers.get('etag')})).status,304);
+  assert.deepEqual(writes.at(-1),{acknowledged:optionsForNotes.annotationRevision});
+  assert.deepEqual(await (await adapter('POST','/'+secret+root+'checkforchanges')).json(),[]);
 });
