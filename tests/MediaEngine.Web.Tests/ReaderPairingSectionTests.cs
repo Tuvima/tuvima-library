@@ -73,14 +73,21 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task NativeKoboRequiresASeparateOptIn(bool deletions)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task NativeKoboRequiresASeparateOptIn(bool deletions, bool highlights)
     {
         var cut = Render<ReaderPairingSection>();
         cut.Find("input[data-reader-name]").Input("My Kobo");
         Assert.Empty(cut.FindAll("input[data-kobo-delete]"));
+        Assert.Empty(cut.FindAll("input[data-kobo-highlights]"));
         cut.Find("input[data-reader-kobo]").Change(true);
+        if (highlights)
+        {
+            cut.Find("input[data-kobo-highlights]").Change(true);
+        }
         if (deletions)
         {
             cut.Find("input[data-kobo-delete]").Change(true);
@@ -89,6 +96,7 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         _reader.Complete();
         await cut.Find("button[data-reader-pair]").ClickAsync(new());
         Assert.True(_reader.Request!.KoboSync);
+        Assert.Equal(highlights, _reader.Request.KoboHighlights);
         Assert.Equal(deletions, _reader.Request.KoboDeletions);
         Assert.False(_reader.Request.ReadestDeletions);
         Assert.False(_reader.Request.KoReaderProgress);

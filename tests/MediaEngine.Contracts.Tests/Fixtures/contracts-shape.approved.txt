@@ -1405,6 +1405,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Reader
   ReadestDeletions: System.Boolean | nullability=not-null | accessors=get,init
   ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
   KoboDeletions: System.Boolean | nullability=not-null | accessors=get,init
+  KoboHighlights: System.Boolean | nullability=not-null | accessors=get,init
   KoboSync: System.Boolean | nullability=not-null | accessors=get,init
   KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
   EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init

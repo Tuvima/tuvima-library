@@ -20,7 +20,7 @@ internal static partial class KoboExchange
 {
     internal static bool Paired(HttpContext http) =>
         http.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds") &&
-        (http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-1") || AllowsDeletion(http)) &&
+        (http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-1") || AllowsDeletion(http) || AllowsHighlights(http)) &&
         http.User.HasClaim(TuvimaClaimTypes.Scope, ClientApiScopes.ProgressWrite);
 
     private static bool Unsupported(Exception ex) => ex is InvalidDataException or IOException or XmlException or
@@ -143,7 +143,7 @@ internal static partial class KoboExchange
                     {
                         return ApiErrors.BadRequest("Separate annotation and progress updates.");
                     }
-                    var snapshot = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, ct);
+                    var snapshot = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, AllowsHighlights(http) ? anchors : null, ct);
                     if (change.Acknowledged != null)
                     {
                         if (change.Marks != null || change.Deleted != null || snapshot.Held || change.Acknowledged != snapshot.Version)
@@ -194,7 +194,7 @@ internal static partial class KoboExchange
             var state = await services.GetRequiredService<IUserStateStore>().GetAsync(profile, assetId, ct);
             var cfiValue = state?.ExtendedProperties.GetValueOrDefault("cfi");
             var place = state?.ContentHash == asset.ContentHash && cfiValue != null ? Locate(anchors, cfiValue) : null;
-            var annotations = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, ct);
+            var annotations = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, AllowsHighlights(http) ? anchors : null, ct);
             return Results.Ok(new
             {
                 position = place == null || repo.Pending(delivery) ? null : new

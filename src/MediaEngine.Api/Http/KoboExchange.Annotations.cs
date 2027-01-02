@@ -14,7 +14,10 @@ internal static partial class KoboExchange
         string Version, bool Held);
 
     private static bool AllowsDeletion(HttpContext http) =>
-        http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-2");
+        http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-2") || http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-4");
+
+    private static bool AllowsHighlights(HttpContext http) =>
+        http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-3") || http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-4");
 
     private static string Fingerprint(object value) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
@@ -27,15 +30,82 @@ internal static partial class KoboExchange
         JsonSerializer.Deserialize<Mark>(item.Original.Reference!)! with
         { Note = item.Details.Note, Color = item.Details.Color, Text = item.Original.Excerpt };
 
+    // Project a native selection for this delivery only. Keep the original Notebook
+    // identity for edits and never persist a second copy of the passage.
+    private static NotebookItem? Project(NotebookItem item, ReaderDelivery delivery, string prefix, List<KoboAnchor> anchors)
+    {
+        if (item.Origin != "highlight" || item.AssetId != delivery.AssetId || item.OriginalHash != delivery.ContentHash ||
+            item.Details.Correction != null || item.Placement?.Position.Cfi is not { Length: <= 4096 } cfi ||
+            string.IsNullOrWhiteSpace(item.Original.Excerpt) || item.Original.Excerpt.Length > 4000 ||
+            !cfi.StartsWith("epubcfi(", StringComparison.Ordinal) || !cfi.EndsWith(')') ||
+            cfi[8..^1].Split(',') is not [var common, var left, var right])
+        {
+            return null;
+        }
+
+        KoboAnchor? Endpoint(string part, out int offset)
+        {
+            offset = 0;
+            var colon = part.LastIndexOf(':');
+            return colon > 0 && part.StartsWith('/') && int.TryParse(part.AsSpan(colon + 1),
+                System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out offset)
+                ? Locate(anchors, $"epubcfi({common}{part})") : null;
+        }
+
+        var start = Endpoint(left, out var from);
+        var end = Endpoint(right, out var until);
+        if (start == null || end == null || start.File != end.File)
+        {
+            return null;
+        }
+
+        var key = Guid.ParseExact(Fingerprint(new { prefix, delivery.ProfileId, delivery.AssetId, item.Id })[..32], "N").ToString("D");
+        var mark = new Mark(key, item.Original.Excerpt, null, null, start.File, start.Id, from, end.Id, until);
+        var range = Range(anchors, mark);
+        if (range == null)
+        {
+            return null;
+        }
+
+        var save = new NotebookSave("text", new(Cfi: range), Excerpt: mark.Text, Source: "Kobo", ExternalId: prefix + key,
+            Reference: JsonSerializer.Serialize(mark with { Text = null }), ContentHash: delivery.ContentHash,
+            Details: new(Note: item.Details.Note, Color: item.Details.Color));
+        return NotebookService.ValidSave(save) ? item with { Original = save } : null;
+    }
+
     private static async Task<Snapshot> SnapshotAsync(NotebookService notebook, NotebookSource source,
-        ReaderDelivery delivery, string prefix, AnnotationReceipts ledger, bool deletions, CancellationToken ct)
+        ReaderDelivery delivery, string prefix, AnnotationReceipts ledger, bool deletions, List<KoboAnchor>? anchors, CancellationToken ct)
     {
         var view = await notebook.ReadAsync(delivery.ProfileId, [source], ct);
+        var rows = ledger.List();
+        var native = new List<NotebookItem>();
+        if (anchors != null)
+        {
+            var known = rows.ToDictionary(r => r.Key);
+            foreach (var entry in view.Items)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (Project(entry, delivery, prefix, anchors) is not { } projected)
+                {
+                    continue;
+                }
+                var key = projected.Original.ExternalId![prefix.Length..];
+                var receipt = known.GetValueOrDefault(key) ??
+                    await ledger.RecordAsync(entry.Id, key, Details(entry), true, 0, ct);
+                if (receipt?.Item == entry.Id)
+                {
+                    native.Add(projected);
+                }
+            }
+            if (native.Count > 0)
+            {
+                rows = ledger.List();
+            }
+        }
         var items = view.Items.Where(i => i.OriginalHash == delivery.ContentHash && i.Original.Source == "Kobo" &&
             i.Original.ExternalId?.StartsWith(prefix, StringComparison.Ordinal) == true && i.Original.Reference != null)
-            .DistinctBy(i => i.Original.ExternalId).OrderBy(i => i.Original.ExternalId, StringComparer.Ordinal).ToArray();
+            .Concat(native).DistinctBy(i => i.Original.ExternalId).OrderBy(i => i.Original.ExternalId, StringComparer.Ordinal).ToArray();
         var notes = items.Select(i => new Note(ToMark(i), i.SavedAt, i.Revision)).ToArray();
-        var rows = ledger.List();
         var ids = items.Select(i => i.Id).ToHashSet();
         // Kobo replaces a book's full annotation set. Withhold it during review, including
         // when a local-only removal or an edition correction could look like a deletion.
