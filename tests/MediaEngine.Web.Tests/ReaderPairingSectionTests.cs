@@ -32,6 +32,20 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         _session.Set("first", _account, _profile, _sessionId, null);
     }
 
+    [Fact]
+    public async Task NativeKoboRequiresASeparateOptIn()
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("My Kobo");
+        cut.Find("input[data-reader-kobo]").Change(true);
+        Assert.True(cut.Find("input[data-reader-enrich]").HasAttribute("disabled"));
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.True(_reader.Request!.KoboSync);
+        Assert.False(_reader.Request.KoReaderProgress);
+        Assert.False(_reader.Request.EnrichedEpub);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

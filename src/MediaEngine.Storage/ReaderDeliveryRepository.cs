@@ -71,6 +71,15 @@ public sealed class ReaderDeliveryRepository(IDatabaseConnection database)
         };
     }
 
+    public bool Pending(ReaderDelivery delivery)
+    {
+        using var conn = database.CreateConnection();
+        return conn.ExecuteScalar<int>("""
+            SELECT COUNT(*) FROM reader_deliveries WHERE device_id=@DeviceId AND profile_id=@ProfileId
+                AND document=@Document AND pending_receipt IS NOT NULL
+            """, delivery) != 0;
+    }
+
     // Stock KOReader sends neither an event ID nor a base revision. A repeated push
     // of its last position is an acknowledgement, never an instruction to roll back
     // Library. A pull alone is not confirmation that the user accepted a jump.
