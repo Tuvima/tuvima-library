@@ -1,4 +1,7 @@
 @page "/view/galleries"
+@using MediaEngine.Contracts.LocalAssets
+@inject ActiveProfileSessionService Profiles
+@implements IDisposable
 @using MediaEngine.Domain.PersonalMedia
 @using MediaEngine.Web.Services.Editing
 @using MediaEngine.Web.Services.Navigation
@@ -10,16 +13,24 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <PageTitle>@L["ViewGalleriesPage_GalleriesLibrary"]</PageTitle>
-<ViewSectionShell>
-    <ViewContentPage Title="@L["Common_Galleries"].Value" Subtitle="@L["ViewGalleriesPage_OrganizePersonalPhotosAndVideos"].Value">
-        <HeaderActions>
+<ViewSectionShell CollapseRail="@(!_railOpen)">
+    <ViewContentPage Title="@L["Common_Galleries"].Value" ShowHeader="false">
+    <main class="gallery-home">
+        <header class="gallery-top">
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.Menu" AriaLabel="@L["Nav_View"].Value" aria-expanded="@_railOpen" OnClick="@(() => _railOpen = !_railOpen)" />
+            <h1>@L["Common_Galleries"]</h1>
+            <AppIconButton Class="gallery-search-toggle" Icon="@AppMaterialIcons.Outlined.Search" AriaLabel="@L["Galleries_Search"].Value" aria-expanded="@_searchOpen" OnClick="@(() => _searchOpen = !_searchOpen)" />
+            <div class="gallery-search @(_searchOpen || !string.IsNullOrEmpty(_query) ? "is-open" : null)">
+                <AppTextField @bind-Value="_query" Placeholder="@L["Galleries_Search"].Value" aria-label="@L["Galleries_Search"].Value" AdornmentIcon="@AppMaterialIcons.Filled.Search" />
+            </div>
             @if (DeviceContext.CanEditItems)
             {
-                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick='@(() => OpenEditorAsync("Smart"))'><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.AutoAwesome" /> @L["ViewGalleriesPage_SmartGallery"]</AppButton>
-                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick='@(() => OpenEditorAsync("Manual"))'><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /> @L["Common_NewGallery"]</AppButton>
+                <AppOverflowMenu TriggerClass="gallery-new" Icon="@AppMaterialIcons.Outlined.Add" Label="@L["Galleries_New"].Value" AriaLabel="@L["Common_NewGallery"].Value">
+                    <AppMenuItem Icon="@AppMaterialIcons.Outlined.PhotoAlbum" Label="@L["Galleries_Manual"].Value" OnClick='@(() => OpenEditorAsync("Manual"))' />
+                    <AppMenuItem Icon="@AppMaterialIcons.Outlined.AutoAwesome" Label="@L["ViewGalleriesPage_SmartGallery"].Value" OnClick='@(() => OpenEditorAsync("Smart"))' />
+                </AppOverflowMenu>
             }
-        </HeaderActions>
-        <ChildContent>
+        </header>
         @if (_deviceNotice is not null)
         {
             <AppAlert Tone="AppUiTone.Info" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => _deviceNotice = null)" data-galleries-device-notice>@_deviceNotice</AppAlert>
@@ -28,22 +39,65 @@
         {
             <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewGalleriesPage_LoadingGalleries"].Value" Message="@L["ViewGalleriesPage_OpeningYourGalleries"].Value" />
         }
-        else if (Workspace.OwnedGalleryLinks.Count == 0 && Workspace.SharedGalleryLinks.Count == 0)
+        else if (All.Count == 0)
         {
             <AppPageState Kind="AppPageStateKind.Empty" Title="@L["ViewGalleriesPage_NoGalleriesYet"].Value" Message="@L["ViewGalleriesPage_CreateAManualGalleryOr"].Value" />
         }
         else
         {
-            @if (Workspace.OwnedGalleryLinks.Count > 0)
+            var results = Results();
+            <div class="gallery-tabs">
+                @foreach (var filter in Enum.GetValues<Filter>())
+                {
+                    <AppRowButton aria-pressed="@(_filter == filter ? "true" : "false")" OnClick="@(() => _filter = filter)">
+                        @FilterName(filter) <small>@All.Count(g => Matches(g, filter))</small>
+                    </AppRowButton>
+                }
+                <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.SwapVert" Label="@SortName(_sort)" AriaLabel="@L["Common_Sort"].Value">
+                    @foreach (var sort in Enum.GetValues<Sort>())
+                    {
+                        <AppMenuItem Checked="@(_sort == sort)" Label="@SortName(sort)" OnClick="@(() => _sort = sort)" />
+                    }
+                </AppOverflowMenu>
+            </div>
+            @if (results.Count == 0)
             {
-                <section><h2>@L["ViewGalleriesPage_MyGalleries"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.OwnedGalleryLinks) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@(gallery.Kind == ViewGalleryKind.Smart ? AppMaterialIcons.Outlined.AutoAwesome : AppMaterialIcons.Outlined.PhotoAlbum)" /><strong>@gallery.Name</strong><span>@L["ViewGalleriesPage_Items", gallery.ItemCount, gallery.Kind]</span></a> }</div></section>
+                <AppPageState Kind="AppPageStateKind.Empty" Title="@L["Galleries_Empty"].Value" />
             }
-            @if (Workspace.SharedGalleryLinks.Count > 0)
+            @foreach (var group in results.GroupBy(IsShared).OrderBy(group => group.Key))
             {
-                <section><h2>@L["ViewGalleriesPage_SharedWithYou"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.SharedGalleryLinks) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.People" /><strong>@gallery.Name</strong><span>@gallery.ItemCount items</span></a> }</div></section>
+                @if (group.Key && _filter != Filter.Shared)
+                {
+                    <h2>@L["ViewGalleriesPage_SharedWithYou"]</h2>
+                }
+                <div class="view-gallery-grid">
+                    @foreach (var gallery in group)
+                    {
+                        var link = $"/view/galleries/{gallery.Id:D}";
+                        <article @key="gallery.Id" class="view-gallery-card">
+                            <a href="@link">
+                                <ViewGalleryCover @key="@((gallery, _profileId, Workspace.ScopeKind, Workspace.ScopeProfileId))" Gallery="@gallery" ProfileId="@_profileId" />
+                                <div class="gallery-badges">
+                                    @if (group.Key) { <span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.People" />@L["Galleries_Shared"]</span> }
+                                    @if (gallery.Kind == ViewGalleryKind.Smart) { <span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.AutoAwesome" />@L["Galleries_Smart"]</span> }
+                                </div>
+                                <strong>@gallery.Name</strong>
+                                <small>@L["Galleries_Items", gallery.ItemCount]</small>
+                            </a>
+                            <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@L["Galleries_GalleryMenu", gallery.Name].Value">
+                                <AppMenuItem Icon="@AppMaterialIcons.Outlined.PhotoAlbum" Label="@L["Galleries_Open"].Value" OnClick="@(() => Nav.NavigateTo(link))" />
+                                @if (!group.Key && DeviceContext.CanEditItems && gallery.OwnerProfileId == _profileId)
+                                {
+                                    <AppMenuItem Icon="@AppMaterialIcons.Outlined.Edit" Label="@L["ViewGalleryDetailPage_EditGallery"].Value" OnClick="@(() => OpenEditorAsync(gallery.Kind.ToString(), gallery))" />
+                                }
+                                <AppMenuItem Icon="@AppMaterialIcons.Outlined.Info" Label="@L["Common_Details"].Value" OnClick='@(() => Nav.NavigateTo(link + "?details=true"))' />
+                            </AppOverflowMenu>
+                        </article>
+                    }
+                </div>
             }
         }
-        </ChildContent>
+    </main>
     </ViewContentPage>
 </ViewSectionShell>
 
@@ -54,11 +108,60 @@
     private RoutedPageQuery Query => RoutedPageQuery.From(RoutedUri ?? Nav.Uri);
     public bool CreateRequested => Query.Bool("create");
     public string? RequestedKind => Query.String("kind");
+    private enum Filter { All, Mine, Smart, Shared }
+    private enum Sort { Recent, Name, Count }
+    private string FilterName(Filter filter) => filter switch
+    {
+        Filter.Mine => L["Galleries_Mine"],
+        Filter.Smart => L["Galleries_Smart"],
+        Filter.Shared => L["Galleries_Shared"],
+        _ => L["Galleries_All"]
+    };
+    private string SortName(Sort sort) => sort switch
+    {
+        Sort.Name => L["Galleries_Name"],
+        Sort.Count => L["Galleries_Count"],
+        _ => L["Galleries_Recent"]
+    };
+    private Filter _filter;
+    private Sort _sort;
+    private string? _query;
+    private bool _railOpen, _searchOpen;
+    private Guid? _profileId;
     private bool _loading = true;
+    private IReadOnlyList<ViewGalleryDto> All => [.. Workspace.OwnedGalleryLinks, .. Workspace.SharedGalleryLinks];
+    private bool IsShared(ViewGalleryDto item) => item.OwnerProfileId != _profileId;
+    private bool Matches(ViewGalleryDto item, Filter filter) => filter switch
+    {
+        Filter.Mine => !IsShared(item),
+        Filter.Shared => IsShared(item),
+        Filter.Smart => item.Kind == ViewGalleryKind.Smart,
+        _ => true
+    };
+
+    private List<ViewGalleryDto> Results()
+    {
+        var search = _query?.Trim();
+        var matches = All.Where(g => Matches(g, _filter) && (string.IsNullOrEmpty(search)
+            || g.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || g.Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) == true));
+        var sorted = _sort switch
+        {
+            Sort.Name => matches.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase),
+            Sort.Count => matches.OrderByDescending(g => g.ItemCount),
+            _ => matches.OrderByDescending(g => g.UpdatedAt)
+        };
+        return sorted.ThenBy(g => g.Name).ThenBy(g => g.Id).ToList();
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Workspace.GalleriesChanged -= Refresh;
     private bool _handledCreateRequest;
 
     protected override async Task OnInitializedAsync()
     {
+        Workspace.GalleriesChanged += Refresh;
+        _profileId = (await Profiles.GetActiveProfileAsync())?.Id;
         await Workspace.LoadGalleriesAsync(force: true);
         _loading = false;
     }
@@ -70,10 +173,10 @@
         await OpenEditorAsync(string.Equals(RequestedKind, "smart", StringComparison.OrdinalIgnoreCase) ? "Smart" : "Manual");
     }
 
-    private async Task OpenEditorAsync(string membershipMode)
+    private async Task OpenEditorAsync(string membershipMode, ViewGalleryDto? gallery = null)
     {
         _deviceNotice = null;
-        var launch = await GalleryEditorLauncher.TryOpenAsync(new GalleryEditorLaunchRequest { InitialMembershipMode = membershipMode });
+        var launch = await GalleryEditorLauncher.TryOpenAsync(new GalleryEditorLaunchRequest { InitialMembershipMode = membershipMode, EditingGallery = gallery });
         if (launch == EditorLaunchResult.NotAvailableOnThisDevice)
         {
             // A device that may not edit items (a TV) is told in place rather than the button doing nothing.
