@@ -1354,6 +1354,7 @@ final class BookTransfer: NSObject, URLSessionTaskDelegate {
     }
 }
 
+@MainActor
 extension OfflineDownloadManager {
     func keepBook(_ asset: UUID, entity: String) {
         guard let api, let profile = activeProfile, record(for: asset) == nil else { return }
