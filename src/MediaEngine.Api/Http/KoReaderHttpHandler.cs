@@ -141,7 +141,7 @@ internal static class KoReaderHttpHandler
             string external;
             if (isBook)
             {
-                var mapped = KoReaderEpubPoint.Map(file, location, push is not null);
+                var mapped = KoReaderEpubPoint.Exchange(file, location, push is not null);
                 if (mapped is null)
                 {
                     return ApiErrors.Unprocessable("The reader position cannot be mapped.");

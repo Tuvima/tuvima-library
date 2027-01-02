@@ -435,6 +435,29 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public void Readest_MapsIndexedRunsAndBlockStartsWithoutGuessing()
+    {
+        using var file = new MemoryStream();
+        file.Write(EpubBuilder.Create("Book", "Author", "0000000000000", 2026, "Example"));
+        file.Position = 0;
+        using (var archive = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry("OEBPS/chapter1.xhtml")!.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("OEBPS/chapter1.xhtml").Open());
+            writer.Write("""<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>Before <em>here</em> after</p></body></html>""");
+        }
+        const string path = "/body/DocFragment/body/p";
+        const string after = "epubcfi(/6/2!/4/2/3:4)";
+        Assert.Equal(after, KoReaderEpubPoint.Exchange(file, path + "/text()[2].4", true)?.Cfi);
+        Assert.Equal(path + "/text()[2].4", KoReaderEpubPoint.Exchange(file, after, false)?.XPointer);
+        Assert.Equal("epubcfi(/6/2!/4/2/1:0)", KoReaderEpubPoint.Exchange(file, path, true)?.Cfi);
+        Assert.Equal("epubcfi(/6/2!/4/2/2/1:2)", KoReaderEpubPoint.Exchange(file, path + "/em/text().2", true)?.Cfi);
+        Assert.Null(KoReaderEpubPoint.Exchange(file, path + "/text().2", true));
+        Assert.Null(KoReaderEpubPoint.Exchange(file, path + "/text()[3].0", true));
+        Assert.Null(KoReaderEpubPoint.Map(file, after, false));
+    }
+
+    [Fact]
     public void KoReader_RepeatedTextUsesExactSiblingAndOffsetInEachDirection()
     {
         using var file = new MemoryStream();
@@ -471,6 +494,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Theory]
+    [InlineData(".epub", "/body[1]/DocFragment[1]/body[1]/p[2]/text()[1].3", "epubcfi(/6/2!/4/6/1:3)", "epubcfi(/6/2!/4/4/1:1)", "/body/DocFragment/body/p[1]/text().1")]
     [InlineData(".epub", "/body/DocFragment/body/p[2]/text().3", "epubcfi(/6/2!/4/6/1:3)", "epubcfi(/6/2!/4/4/1:1)", "/body/DocFragment/body/p[1]/text().1")]
     [InlineData(".pdf", "1", "1", "1", "1")]
     [InlineData(".cbz", "2", "2", "1", "1")]

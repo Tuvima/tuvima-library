@@ -19841,7 +19841,7 @@
   <data name="Shelf_Address" xml:space="preserve"><value>Reader shelf address</value></data>
   <data name="Shelf_KoboAbout" xml:space="preserve"><value>Select EPUBs below, then use the catalog address with the private Kobo adapter. Removing a selection stops sync for that title and leaves the downloaded copy on the device.</value></data>
   <data name="Shelf_Kobo" xml:space="preserve"><value>Native Kobo EPUB delivery, reading positions and this device’s private annotations (experimental)</value></data>
-  <data name="Shelf_Ko" xml:space="preserve"><value>Catalog, downloads and experimental KOReader progress exchange</value></data>
+  <data name="Shelf_Ko" xml:space="preserve"><value>Catalog, downloads and experimental KOReader or Readest progress exchange</value></data>
   <data name="Shelf_Catalog" xml:space="preserve"><value>Catalog and downloads only</value></data>
   <data name="Shelf_Copies" xml:space="preserve"><value>Compatible EPUB copies use Library metadata and covers.</value></data>
   <data name="Shelf_LastCatalog" xml:space="preserve"><value>Last catalog request · {0}</value></data>
@@ -19858,9 +19858,9 @@
   <data name="Shelf_Remove" xml:space="preserve"><value>Remove manual selection</value></data>
   <data name="Shelf_Previous" xml:space="preserve"><value>Previous page</value></data>
   <data name="Shelf_Next" xml:space="preserve"><value>Next page</value></data>
-  <data name="ReaderTransfer_Readest" xml:space="preserve"><value>To try Readest, use the OPDS address and Basic authentication. Library has not verified Readest sync. Enable the progress option only for KOReader.</value></data>
+  <data name="ReaderTransfer_Readest" xml:space="preserve"><value>For Readest downloads, use the OPDS address with Basic authentication. For Kindle, select books on a read-only shelf and use the personal Kindle delivery tool.</value></data>
   <data name="ReaderTransfer_Title" xml:space="preserve"><value>Transfer a book by file</value></data>
-  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Download an original EPUB or PDF to this computer. For Kobo, copy a compatible unprotected file by USB. For Kindle or an email reader, use your own document delivery service. Library sends nothing externally and cannot sync progress from these copies.</value></data>
+  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Download an original EPUB or PDF. Copy compatible files to Kobo by USB or use your own document service. For Kindle email delivery, run tools/kindle-delivery.mjs with a separate read-only pairing. Kindle copies cannot return progress.</value></data>
   <data name="ReaderTransfer_Failed" xml:space="preserve"><value>Could not load books for this profile. Try again.</value></data>
   <data name="ReaderTransfer_Empty" xml:space="preserve"><value>No EPUB or PDF files on this page.</value></data>
   <data name="ReaderTransfer_Save" xml:space="preserve"><value>Download {0} · {1}</value></data>
@@ -20028,9 +20028,9 @@
   <data name="ReaderPair_Enriched" xml:space="preserve"><value>Send EPUB copies with Library details and the preferred cover when compatible. Keep original files unchanged and send the original for unsupported books.</value></data>
   <data name="ReaderPair_Kobo" xml:space="preserve"><value>Allow native Kobo progress sync and private highlights and notes from this reader on downloaded books (experimental)</value></data>
   <data name="ReaderPair_KoboHelp" xml:space="preserve"><value>Select EPUBs in Devices. Use this password with the private Kobo wireless adapter and set TUVIMA_KOBO_SYNC=1. Use a dedicated test reader. Library keeps the original EPUB and sends a Kobo copy. Verify positions before replacing an existing setup.</value></data>
-  <data name="ReaderPair_Sync" xml:space="preserve"><value>Also allow KOReader to read and update this profile’s progress for downloaded books (experimental)</value></data>
-  <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader custom progress sync server</value></data>
-  <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>Use the same sign-in in Progress sync. Choose binary matching and download the full file through this pairing. Some positions cannot be translated. Review conflicting positions in Devices.</value></data>
+  <data name="ReaderPair_Sync" xml:space="preserve"><value>Allow KOReader or Readest to read and update this profile’s progress for downloaded books (experimental)</value></data>
+  <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader or Readest custom sync server</value></data>
+  <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>In Readest, open Integrations → Reading Sync, choose KOReader and use File Content matching. In KOReader, choose binary matching. Sign in with the credentials below and download the entire book through this pairing. Review conflicts in Devices.</value></data>
   <data name="ReaderPair_Description" xml:space="preserve"><value>Give one reader permission to browse and download this profile’s books and comics. Sign it out below to stop future access. Downloaded files stay on the reader.</value></data>
   <data name="ReaderPair_Https" xml:space="preserve"><value>Open Library at its HTTPS address to create a reader password.</value></data>
   <data name="ReaderPair_Address" xml:space="preserve"><value>OPDS catalog address</value></data>

@@ -4,7 +4,7 @@
 
 An authorized client can browse the current profile's shared books and comics, follow the next page and download a file. Downloading leaves reading progress unchanged. Revoking access stops later requests. A reader may still keep a copy it already saved.
 
-Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. The ordinary grant covers search and downloads. KOReader progress exchange is a separate opt-in at pairing. Physical client qualification remains pending.
+Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. The ordinary grant covers search and downloads. KOReader or Readest progress exchange is a separate opt-in at pairing. Physical client qualification remains pending.
 
 ## Requests
 
@@ -22,7 +22,13 @@ Under Devices, open the paired reader for the active account and profile. Add in
 - The interactive Dashboard reads and changes `/api/v1/pairing/reader/{deviceId}/shelf`. A POST sets one manual file, one collection or the automatic-next switch. The shelf address never contains a device ID or credential.
 - An individual selection tracks the file version. A replacement requires a new selection. Enabled, accessible curated collections contribute their currently visible titles. Overlapping sources show one entry per file.
 - Automatic next starts off. A saved completion at 100% for the current file with no open conflict can select the next owned, readable, numbered title in the same series and media type. Use the existing series ordering. Skip inaccessible and supplementary titles and leave ambiguous positions out.
-- The catalog timestamp records a GET handled by Library. The progress timestamp records a KOReader exchange with a supported position. Neither confirms that a reader downloaded a file or accepted a position.
+- The catalog timestamp records a GET handled by Library. The progress timestamp records a KOReader or Readest exchange with a supported position. Neither confirms that a reader downloaded a file or accepted a position.
+
+## Readest progress
+
+Create a separate pairing with progress enabled. Add the OPDS address in Readest with Basic authentication. Download the complete publication using that pairing. In [Readest sync settings](https://readest.com/docs/sync) open Integrations → Reading Sync, select KOReader and enter the HTTPS custom server address ending in `/reader-catalog/kosync`. Use the same username and reader password. Choose File Content matching and sign in to the existing server. Never register a new account or use the public sync server with this credential.
+
+Use KOReader Sync in the book menu to push or pull. Automatic timing depends on client settings. Library maps exact block starts, simple inline elements and indexed text runs in supported EPUBs, and one-based pages in supported fixed-page documents. Ambiguous offsets stay unmapped. Review divergent positions in Devices. This channel exchanges progress only. Use Notebook’s single-book import separately for supported Readest JSON exports.
 
 ## Native Kobo pairing
 
@@ -36,9 +42,9 @@ For a local reader import folder, set the reader password in the child process a
 
 | Client | Available path | Qualification still needed |
 |---|---|---|
-| Readest | Try HTTPS OPDS with Basic authentication and the reader credential. [Readest's Basic authentication discussion](https://github.com/readest/readest/issues/4498) describes another server. | Record client version and platform, full and selected catalog, relative links, search, paging, actual downloads and revocation. No progress exchange claimed. |
+| Readest | OPDS downloads and optional two-way progress using the same reader pairing. | Verify a named client build, search, download, push, pull, restart and revocation. |
 | Native Kobo | Use the [experimental HTTPS adapter](../validation/kobo-wireless.md) for the selected EPUB shelf. For USB save a compatible unprotected EPUB or PDF under Devices and follow [Kobo's USB instructions](https://help.kobo.com/hc/en-us/articles/360024775093-Add-non-protected-PDF-and-ePub-files-to-your-Kobo-eReader-using-your-computer). | Verify device and firmware. Native sync, collection reconciliation, notes and highlights require separate client evidence. |
-| Kindle and email readers | Save the original EPUB or PDF locally and use a personal delivery service if permitted. [Kindle sender approvals](https://digprjsurvey.amazon.com/csad/help/node/GX9XLEVV8G4DB28H) belong to the recipient's service. | Automated sending, supported conversions and receipt tracking are unqualified. Library's notification channel has no document-attachment workflow. |
+| Kindle and email readers | [Personal Kindle delivery](../validation/kindle-delivery.md) or manual file transfer. | Confirm sender approval, conversion and receipt separately. No progress return. |
 
 For local transfer the signed-in Dashboard searches Library's own authorized catalog. Only a validated asset ID and a supported format are used to build the download path. The Engine checks the active viewer, Vault exclusions and extension at download. No external address, SMTP message, stored reader password or new sync grant is involved.
 

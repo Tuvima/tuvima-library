@@ -17,6 +17,14 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         @"^/body/DocFragment(?:\[(\d+)\])?/body((?:/[a-z][a-z0-9]*(?:\[\d+\])?)+)/text\(\)(?:\[1\])?\.(\d+)\z",
         RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
 
+    // Readest can send a block start or an indexed direct text run between inline elements.
+    private static readonly Regex DevicePoint = new(
+        @"^/body(?:\[1\])?/DocFragment(?:\[(\d+)\])?/body(?:\[1\])?((?:/[a-z][a-z0-9]*(?:\[\d+\])?)+)(?:/text\(\)(?:\[(?<run>\d+)\])?\.(\d+))?\z",
+        RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
+
+    internal static KoReaderEpubPoint? Exchange(Stream stream, string input, bool fromReader) =>
+        Map(stream, input, fromReader, out _, exchange: true);
+
     private static readonly Regex CfiPoint = new(
         @"^epubcfi\(/6/(\d+)(?:\[([a-zA-Z0-9_.-]+)\])?!/4((?:/\d+)+)/1:(\d+)\)\z",
         RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
@@ -25,7 +33,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         Map(stream, input, fromReader, out _);
 
     internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader, out XElement? chapter,
-        List<BookParagraph>? reached = null, CancellationToken ct = default)
+        List<BookParagraph>? reached = null, CancellationToken ct = default, bool exchange = false)
     {
         chapter = null;
         if (input.Length > 2048)
@@ -34,8 +42,10 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
         }
 
         var lookup = reached != null && !fromReader;
-        var match = (fromReader ? Xp : lookup ? BookPoint : CfiPoint).Match(input);
-        if (!match.Success || !int.TryParse(match.Groups[fromReader ? 3 : 4].Value, CultureInfo.InvariantCulture, out var offset))
+        var pattern = fromReader ? (exchange ? DevicePoint : Xp) : (lookup || exchange ? BookPoint : CfiPoint);
+        var match = pattern.Match(input);
+        var block = exchange && fromReader && !match.Groups[3].Success;
+        if (!match.Success || !int.TryParse(block ? "0" : match.Groups[fromReader ? 3 : 4].Value, CultureInfo.InvariantCulture, out var offset))
         {
             return null;
         }
@@ -125,7 +135,7 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             }
             if (node.Name.Namespace != ns || node.Name.LocalName is not
                 ("section" or "article" or "div" or "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "blockquote") &&
-                !(lookup && Inline(node)))
+                !((lookup || exchange) && Inline(node)))
             {
                 return null;
             }
@@ -149,6 +159,11 @@ internal sealed partial record KoReaderEpubPoint(string XPointer, string Cfi)
             }
             ReadThrough(zip, opfPath, items, entries, index, html, cursor, offset, reached!, ct);
             return new KoReaderEpubPoint("", input);
+        }
+
+        if (exchange)
+        {
+            return ExchangeText(node, match, offset, fromReader, block, input, xp, cfi);
         }
 
         // Whitespace folding and supplementary characters can change the unit of the offset.
