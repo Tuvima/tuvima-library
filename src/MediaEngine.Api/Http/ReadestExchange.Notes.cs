@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MediaEngine.Application.Reading;
+using MediaEngine.Contracts.Progress;
 using MediaEngine.Contracts.Reading;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Storage;
@@ -148,8 +149,8 @@ internal static partial class ReadestExchange
             }
         }
 
-        var add = new List<Annotation>();
-        var edit = new List<Annotation>();
+        var add = new List<ReadestAnnotation>();
+        var edit = new List<ReadestAnnotation>();
         var more = false;
         foreach (var item in items)
         {
@@ -187,11 +188,11 @@ internal static partial class ReadestExchange
             }
             touched.Add(key);
             var target = known.Contains(key) ? edit : add;
-            target.Add(new Annotation(receipt.Id, receipt.Version, key, mark.Datetime,
+            target.Add(new ReadestAnnotation(receipt.Id, receipt.Version, key, mark.Datetime,
                 DateTime.UtcNow.ToString(Stamp, CultureInfo.InvariantCulture), mark.Drawer ?? "lighten",
                 mark.Color ?? "yellow", mark.Text ?? "", mark.Note, mark.PosFormat, mark.Pos0, mark.Pos1));
         }
-        var result = new BookResult(book.Hash, 1, new Changes(add, edit, []), more, 0);
-        return Results.Ok(new Exchange([result], []));
+        var result = new ReadestBookResult(book.Hash, 1, new ReadestChanges(add, edit, []), more, 0);
+        return Results.Ok(new ReadestExchangeResponse([result], []));
     }
 }

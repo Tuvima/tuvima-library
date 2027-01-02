@@ -14,19 +14,19 @@ internal static class KoReaderEndpoints
             .WithMetadata(new KoSyncEndpoint()).RequireRateLimiting("reader_files");
 
         group.MapGet("/plugin/version", ReadestExchange.Version)
-            .Produces<ReadestExchange.VersionResponse>()
+            .Produces<ReadestVersionResponse>()
             .RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
 
         group.MapPost("/plugin/match-check", ReadestExchange.MatchAsync)
-            .Produces<ReadestExchange.MatchResponse>()
+            .Produces<ReadestMatchResponse>()
             .RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
 
         group.MapPost("/plugin/annotations/exchange", ReadestExchange.ExchangeAsync)
-            .Produces<ReadestExchange.Exchange>()
+            .Produces<ReadestExchangeResponse>()
             .RequireProfileOperation(ApplicationPermissionIds.ProgressWrite);
 
         group.MapPost("/plugin/annotations/exchange-ack", ReadestExchange.AckAsync)
-            .Produces<ReadestExchange.Acknowledgement>()
+            .Produces<ReadestAcknowledgement>()
             .RequireProfileOperation(ApplicationPermissionIds.ProgressWrite);
 
         group.MapGet("/users/auth", (HttpContext context) =>
