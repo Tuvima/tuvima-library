@@ -6294,6 +6294,118 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
     .gallery-picker-bar h2 { flex-basis:100%; }
 }
 
+/* People uses shared controls for portraits, face selection and the timeline. */
+
+.people-top,.people-tabs,.people-identity,.people-actions,.people-meta,.people-review-top,.people-target,.people-notice,.people-zoom { display:flex;align-items:center;gap:1rem; }
+.people-top,.people-review-top,.people-target,.people-actions { flex-wrap:wrap;justify-content:space-between; }
+.people-top h1,.people-identity h1 { margin:0;letter-spacing:-.035em;font-size:var(--tl-type-page-title-size); }
+.people-top h1,.people-notice span:first-child { margin-right:auto; }
+.people-search { width:min(25vw,20rem); }
+.people-top .people-search-toggle { display:none; }
+.people-tabs { min-height:4rem;margin:1rem 0 1.5rem;gap:1.8rem;border-bottom:1px solid var(--tl-border-default); }
+.people-tabs>.app-row-button { align-self:stretch;gap:.45rem;font-weight:var(--tl-type-control-weight);color:var(--tl-text-secondary); }
+.people-tabs>.app-row-button[aria-pressed=true] { color:var(--tl-text-primary);box-shadow:inset 0 -3px var(--tl-accent-primary-hover); }
+.people-tabs small,.people-card strong svg { color:var(--tl-accent-primary-hover); }
+.people-tabs>.app-overflow-menu,.people-zoom,.people-identity .people-actions,.people-target .people-actions { margin-left:auto; }
+.people-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr));gap:2rem 1.4rem; }
+.people-grid article { min-width:0;position:relative; }
+.people-grid .people-card { width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:.32rem;text-align:left; }
+.people-card img { width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--tl-radius-lg);margin-bottom:.45rem; }
+.people-card:hover img { outline:2px solid var(--tl-accent-primary); }
+.people-card strong,.people-card small { padding-right:2.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.people-card strong { font-size:var(--tl-type-subheading-size); }
+.people-card small,.people-identity small,.people-bar small,.people-meta,.people-review-top p { color:var(--tl-text-secondary); }
+.people-card strong svg { margin-left:.35rem;width:var(--tl-icon-size-xs);height:var(--tl-icon-size-xs);vertical-align:middle; }
+.people-grid article>.app-overflow-menu { position:absolute;right:0;bottom:0; }
+.people-person,.people-naming,.people-notice { background:linear-gradient(115deg,color-mix(in srgb,var(--tl-accent-primary) 9%,var(--tl-bg-root)),var(--tl-bg-surface)); }
+.people-person { padding:1.4rem 2rem 2rem; }
+.people-identity { margin-top:1.5rem;flex-wrap:wrap;overflow-wrap:anywhere; }
+.people-identity img { width:7rem;aspect-ratio:1;object-fit:cover;border-radius:50%; }
+.people-identity>div { min-width:0; }
+.people-detail .people-tabs { padding-inline:1.5rem;margin:0; }
+.people-person.is-review { display:grid;grid-template-columns:3.5rem minmax(0,1fr) 3.5rem;align-items:center;padding:1rem; }
+.people-person.is-review .people-top { grid-area:1/1/2/4; }
+.people-person.is-review .people-identity { grid-area:1/2/2/3;margin:0;pointer-events:none; }
+.people-detail:has(.people-review) .people-identity img { width:4rem; }
+.people-zoom { gap:0; }
+.people-detail .people-zoom .playback-range-slider { width:clamp(5rem,10vw,11rem);--playback-range-track-y:24px; }
+.people-naming { display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);align-items:center;gap:2rem;padding:1.5rem;border-radius:var(--tl-radius-lg);margin:0 auto 2rem;max-width:76rem; }
+.people-confirm { grid-column:1/-1; }
+.people-confirm p { margin-bottom:1.2rem; }
+.people-task h2,.people-confirm h2 { margin:0;letter-spacing:-.025em; }
+.people-meta { margin:.4rem 0 1rem;gap:.4rem; }
+.people-samples { display:grid;gap:.25rem;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:var(--tl-radius-lg);overflow:hidden; }
+.people-samples[data-count="1"] { grid-template-columns:1fr; }
+.people-samples img { border-radius:0; }
+.people-samples .app-row-button { display:block;width:100%; }
+.people-task .people-actions,.people-confirm .people-actions { margin-top:1rem; }
+.people-actions .app-button,.people-person .app-button { border-radius:var(--tl-radius-round); }
+.people-home .view-whos-this .view-face-tile { width:9rem; }
+.people-home .view-whos-this img { border-radius:var(--tl-radius-lg); }
+.people-task .people-suggestion { width:100%;padding:.5rem;display:flex;gap:.6rem; }
+.people-suggestion img,.people-option img { width:2.2rem; }
+.people-review { padding:1rem 2rem 0; }
+.people-review-top { margin-bottom:1rem;gap:.5rem; }
+.people-faces { display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1rem; }
+.people-crop { position:relative; }
+.people-crop .people-check { display:block;width:100%; }
+.people-check .view-face-image { border-radius:var(--tl-radius-lg); }
+.people-check[aria-pressed=true] img { outline:3px solid var(--tl-accent-primary-hover);outline-offset:1px; }
+.people-check span:not(.view-face-image) { position:absolute;right:.5rem;top:.5rem;display:grid;place-items:center;width:1.6rem;height:1.6rem;border:2px solid var(--tl-text-on-accent);color:var(--tl-text-on-accent);background:var(--tl-scrim-dark-4);border-radius:50%; }
+.people-check[aria-pressed=true] span:not(.view-face-image) { background:var(--tl-accent-primary); }
+.people-check svg { width:var(--tl-icon-size-xs);height:var(--tl-icon-size-xs); }
+.people-crop>.playback-tooltip-owner { display:inline-flex;position:absolute;bottom:0;left:0; }
+.people-crop .people-preview { background:var(--tl-scrim-dark-5);color:var(--tl-text-on-accent);border-radius:var(--tl-radius-round); }
+.people-bar,.people-notice { position:sticky;z-index:var(--tl-z-sticky);padding:1rem 2rem; }
+.people-bar { bottom:0;background:var(--tl-bg-shell);border-top:1px solid var(--tl-border-default);margin:1.5rem -2rem 0;padding-bottom:calc(1rem + env(safe-area-inset-bottom)); }
+.people-notice { top:0; }
+.people-bar .people-review-top { margin:0 0 .4rem; }
+.people-bar small { display:block;margin-top:.5rem; }
+.people-target>.app-overflow-menu { max-width:100%; }
+@media (max-width:840px) {
+    .people-faces { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .people-naming { gap:1rem;padding:1rem; }
+    .people-identity .people-actions { margin-left:0; }
+    .people-actions { gap:.6rem; }
+}
+@media (max-width:600px) {
+    .people-top { gap:.3rem; }
+    .people-search { display:none;order:1;width:100%; }
+    .people-top .people-search-toggle { display:inline-flex; }
+    .people-search.is-open { display:block; }
+    .people-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem .85rem; }
+    .people-card strong { font-size:var(--tl-type-control-size); }
+    .people-tabs { gap:1rem;margin:.65rem 0 1.1rem;min-height:3.7rem;flex-wrap:wrap; }
+    .people-tabs .app-overflow-menu__trigger span { display:none; }
+    .people-tabs>.app-row-button { gap:.35rem;min-height:3rem; }
+    .people-person { padding:1rem; }
+    .people-identity { margin-top:1rem; }
+    .people-identity img { width:5.4rem; }
+    .people-actions { width:100%; }
+    .people-actions .app-button { flex:auto;padding-inline:.6rem; }
+    .people-identity .people-actions .app-button svg { display:none; }
+    .people-detail .people-tabs { padding-inline:.85rem;gap:.75rem; }
+    .people-detail .people-zoom .playback-range-slider { width:clamp(3rem,15vw,5rem); }
+    .people-naming { display:block;padding:0;background:none;margin-bottom:1.5rem; }
+    .people-samples { grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:1rem; }
+    .people-samples[data-count="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .people-samples:is([data-count="3"],[data-count="4"])>*:first-child { grid-area:1/1/3/3; }
+    .people-samples[data-count="4"]>*:last-child { display:none; }
+    .people-home .view-whos-this .view-face-tile { width:7rem; }
+    .people-person.is-review { padding:.55rem; }
+    .people-person.is-review .people-identity img { width:3.2rem; }
+    .people-person.is-review h1 { font-size:var(--tl-type-heading-size); }
+    .people-review { padding:.5rem 1.25rem 0; }
+    .people-review .people-review-top { margin-bottom:.5rem; }
+    .people-review-top p { margin:0;flex:1; }
+    .people-faces { grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem; }
+    .people-confirm .people-faces:has(> :nth-child(4):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .people-check span:not(.view-face-image) { top:.3rem;right:.3rem; }
+    .people-bar { margin-inline:-1.25rem;padding:.5rem 1rem calc(.75rem + env(safe-area-inset-bottom)); }
+    .people-target,.people-notice { gap:.5rem; }
+    .people-notice { padding:.5rem; }
+}
+
 /* Photos smart search bar (view-people-search WP4): the chip remove button and the text box are drawn by shared components, so their rules live here. */
 .view-smart-search__chip .view-smart-search__remove{display:inline-grid;width:2.75rem;height:2.75rem;margin-block:-.25rem;place-items:center;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
 .view-smart-search__chip .view-smart-search__remove:hover,.view-smart-search__chip .view-smart-search__remove:focus-visible{background:var(--tl-bg-surface-hover)}
@@ -6320,18 +6432,12 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
 .view-whos-this small { color: var(--tl-text-secondary); }
 .view-whos-this ul { list-style: none; margin: 0; padding: 0 0 .25rem; display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; }
 .view-whos-this li { flex: 0 0 auto; scroll-snap-align: start; }
-.view-person-header { display: flex; align-items: center; gap: 1rem; margin: 0 0 1rem; }
-.view-person-header .view-face-image { width: 5rem; flex: 0 0 5rem; }
-.view-person-header__text { flex: 1 1 auto; display: grid; gap: .15rem; }
-.view-person-header__text h2 { margin: 0; }
-.view-person-header__text small { color: var(--tl-text-secondary); }
 .view-face-status { color: var(--tl-text-secondary); margin: 0 0 1rem; }
-.view-people-hidden { margin: 0 0 1rem; }
+
 .view-people-settings { display: grid; gap: .75rem; margin-top: 2rem; max-width: 46rem; }
 .view-people-settings h3 { margin: 0; }
 @media (max-width: 640px) {
     .view-face-tile { width: 6rem; }
-    .view-person-header .view-face-image { width: 4rem; flex-basis: 4rem; }
 }
 /* Window footer (Look v3 D14, D15.3; Shy 2026-11-07: as in the mock): every button sits in one right-hand group in reading order,
    destructive (outlined red), then Cancel or Discard, then the one primary last. Only a quiet extra action marked app-footer-start

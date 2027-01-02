@@ -71,8 +71,8 @@ public sealed class ViewDiscoveryRepositoryTests : IDisposable
     {
         var owner = await CreateOwnership();
         var privateOwner = await CreateOwnership();
-        var alice = await AddAsset(owner, "Alice photo", null, null, null);
-        var bob = await AddAsset(owner, "Bob photo", null, null, null);
+        var alice = await AddAsset(owner, "Alice photo", null, null, null, DateTimeOffset.UtcNow.AddDays(-2));
+        var bob = await AddAsset(owner, "Bob photo", null, null, null, DateTimeOffset.UtcNow.AddDays(-1));
         var unreviewed = await AddAsset(owner, "Unreviewed face", null, null, null);
         var ignored = await AddAsset(owner, "Object label", null, null, null);
         var privateAsset = await AddAsset(privateOwner, "Private person", null, null, null);
@@ -90,6 +90,15 @@ public sealed class ViewDiscoveryRepositoryTests : IDisposable
         var page = _discovery.QueryPeople(new ViewPeopleDiscoveryQuery([owner.LibraryId]));
 
         Assert.Equal(2, page.Items.Count);
+        foreach (var sort in new[] { "name", "recent" })
+        {
+            var query = new ViewPeopleDiscoveryQuery([owner.LibraryId], Limit: 1, PeopleSort: sort);
+            var first = _discovery.QueryPeople(query);
+            var second = _discovery.QueryPeople(query with { Cursor = first.NextCursor });
+            Assert.Equal(sort == "name" ? "Alice" : "Bob", Assert.Single(first.Items).DisplayName);
+            Assert.Equal(sort == "name" ? "Bob" : "Alice", Assert.Single(second.Items).DisplayName);
+        }
+
         var aliceResult = Assert.Single(page.Items, person => person.DisplayName == "Alice");
         Assert.Contains("person_name", aliceResult.AnnotationKinds);
         Assert.Contains("user", aliceResult.ProvenanceSources);

@@ -53,7 +53,9 @@ public interface IViewFaceRepository
     Task<bool> ConfirmFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> acceptedFaceIds, IReadOnlyCollection<Guid> rejectedFaceIds, CancellationToken ct = default);
 
     /// <summary>Move the selected faces together. A null destination creates a group, unnamed if the label was removed.</summary>
-    Task<bool> ReassignFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, Guid? intoPersonId, string? newName, CancellationToken ct = default);
+    Task<ViewFaceMove?> ReassignFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, Guid? intoPersonId, string? newName, CancellationToken ct = default);
+
+    Task<bool> UndoFaceMoveAsync(Guid ownerProfileId, ViewFaceMove move, CancellationToken ct = default);
 
     /// <summary>"Not Sam": the faces may never be put with that person again.</summary>
     Task<bool> RejectFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, CancellationToken ct = default);
@@ -68,3 +70,9 @@ public interface IViewFaceRepository
     /// <summary>"Remove from all photos": deletes the person and every face matched to them.</summary>
     Task<bool> DeletePersonAsync(Guid ownerProfileId, Guid personId, CancellationToken ct = default);
 }
+
+/// <summary>Server-only before image of a reviewed selection, scoped to the editing profile.</summary>
+public sealed record ViewFaceMove(
+    Guid Owner, Guid Source, Guid Target, string Stamp, string? Name, string Created,
+    Guid? Cover, Guid? PreviousCover, bool Emptied, Guid[] Faces, Guid[] Confirmed,
+    (Guid Face, Guid Person)[] Rejections);

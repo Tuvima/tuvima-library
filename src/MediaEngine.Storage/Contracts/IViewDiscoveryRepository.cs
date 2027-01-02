@@ -42,7 +42,8 @@ public sealed record ViewPeopleDiscoveryQuery(
     string? Search = null,
     ViewDiscoveryCursor? Cursor = null,
     bool IncludeSharedLibraryAssets = false,
-    IReadOnlyCollection<string>? ExcludedContentKinds = null);
+    IReadOnlyCollection<string>? ExcludedContentKinds = null,
+    string? PeopleSort = null);
 
 public sealed record ViewAtlasDiscoveryQuery(
     IReadOnlyCollection<Guid> AuthorizedLibraryIds,

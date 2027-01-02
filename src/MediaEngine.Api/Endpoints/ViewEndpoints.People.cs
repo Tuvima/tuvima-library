@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Faces;
@@ -107,7 +108,8 @@ public static partial class ViewEndpoints
                 await repository.ConfirmFacesAsync(profileId, personId, request.AcceptedFaceIds, request.RejectedFaceIds, ct) ? Results.NoContent() : Missing()))
             .WithName("ConfirmViewFaces").Produces(StatusCodes.Status204NoContent);
 
-        faces.MapPost("/groups/{personId:guid}/reassign", async (Guid personId, [FromBody] ViewReassignFacesRequest request, IViewRequestProfileContext identity,
+        faces.MapPost("/groups/{personId:guid}/reassign", async (Guid personId, [FromBody] ViewReassignFacesRequest request, Guid? changeId, bool? undo,
+            IViewRequestProfileContext identity, [FromServices] IMemoryCache cache,
             [FromServices] IViewFaceRepository repository, [FromServices] IViewProfileRepository profiles, IViewResourceAuthorizationService authorization, CancellationToken ct) =>
             await OwnFacesAsync(identity, profiles, authorization, manage: true, ct, async profileId =>
             {
@@ -117,8 +119,31 @@ public static partial class ViewEndpoints
                     return ApiErrors.BadRequest("Select 1 to 500 faces and one destination.");
                 }
 
-                return await repository.ReassignFacesAsync(profileId, personId, request.FaceIds, request.IntoPersonId, request.NewName, ct)
-                    ? Results.NoContent() : Missing();
+                var key = (typeof(ViewFaceMove), profileId);
+                if (undo == true)
+                {
+                    if (!cache.TryGetValue(key, out (Guid Id, ViewFaceMove Move) last)
+                        || last.Id != changeId || last.Move.Source != personId
+                        || !last.Move.Faces.SequenceEqual(request.FaceIds))
+                    {
+                        return Missing();
+                    }
+
+                    return await repository.UndoFaceMoveAsync(profileId, last.Move, ct) ? Results.NoContent() : Missing();
+                }
+
+                var move = await repository.ReassignFacesAsync(profileId, personId, request.FaceIds, request.IntoPersonId, request.NewName, ct);
+                if (move is null)
+                {
+                    return Missing();
+                }
+
+                if (changeId is { } id)
+                {
+                    cache.Set(key, (id, move), TimeSpan.FromMinutes(5));
+                }
+
+                return Results.NoContent();
             }))
             .WithName("ReassignViewFaces").Produces(StatusCodes.Status204NoContent);
 

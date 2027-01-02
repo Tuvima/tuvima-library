@@ -766,6 +766,94 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         Assert.NotNull(detail.Find(".gallery-details"));
     }
 
+    [Theory]
+    [InlineData("desktop", false)]
+    [InlineData("phone", true)]
+    public async Task PeopleNamingReviewPreviewAndUndo(string device, bool touch)
+    {
+        await UseAsync(device, touch);
+        Services.AddSingleton<IUserPlaybackPreferencesAccessor, NoPlaybackPreferences>();
+        Services.AddSingleton(provider => new PlaybackSessionController(
+            null!, null!, preferences: provider.GetRequiredService<IUserPlaybackPreferencesAccessor>()));
+        var handler = RegisterPhotosPage(Enumerable.Range(0, 12).Select(i => Photo($"Photo-{i}")).ToArray());
+        handler.People = true;
+        var page = Render<ViewPeoplePage>();
+        page.WaitForAssertion(() => Assert.Equal(12, page.FindAll(".people-card").Count));
+        page.Find(".people-top .app-overflow-menu__trigger").Click();
+        await page.FindAll("[role=menuitemcheckbox]").First().ClickAsync(new());
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".view-people-settings")));
+        page.Find(".people-top .app-overflow-menu__trigger").Click();
+        await page.FindAll("[role=menuitemcheckbox]").First().ClickAsync(new());
+        page.FindAll(".people-tabs button")[1].Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".people-samples img")));
+        var input = page.Find(".people-task input");
+        input.Input("Ju");
+        Assert.Contains("June", page.Find(".people-suggestion").TextContent);
+        input.Input("Anna");
+        page.Find(".people-naming").KeyDown("Escape");
+        page.Find(".people-task input").Input("Anna");
+        page.Find(".people-task input").KeyDown("Enter");
+        page.WaitForAssertion(() => Assert.Contains("Anna", page.Find(".people-confirm h2").TextContent));
+        page.Find(".people-confirm button.people-check").Click();
+        page.Find(".people-confirm .people-actions button").Click();
+        page.Find(".people-tabs button").Click();
+        page.Find(".people-card").Click();
+        page.WaitForAssertion(() => Assert.Contains("Sofia", page.Find(".people-person").TextContent));
+        page.FindAll(".people-tabs button")[1].Click();
+        page.WaitForAssertion(() => Assert.Equal(12, page.FindAll(".people-check").Count));
+        page.FindAll(".people-check")[2].Click();
+        page.Find(".people-review").KeyDown("Escape");
+        Assert.Empty(page.FindAll(".people-bar"));
+        page.FindAll(".people-check")[2].Click();
+        page.FindAll(".people-check")[9].Click();
+        page.Find(".people-preview").Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".media-viewer")));
+        await page.InvokeAsync(() => page.FindComponent<ViewImmersiveViewer>().Instance.OnClose.InvokeAsync());
+        Assert.Equal(2, page.FindAll(".people-check[aria-pressed=true]").Count);
+        page.Find(".people-bar .app-overflow-menu__trigger").Click();
+        await page.FindAll("[role=menuitem]").Single(b => b.TextContent.Contains("June")).ClickAsync(new());
+        page.WaitForAssertion(() => Assert.Contains("June", page.Find(".people-bar .app-overflow-menu__trigger").TextContent));
+        Assert.False(page.Find(".people-bar .people-actions button:last-child").HasAttribute("disabled"));
+        await page.Find(".people-bar .people-actions button:last-child").ClickAsync(new());
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".people-notice")));
+        page.Find(".people-notice button").Click();
+        page.WaitForAssertion(() => Assert.Equal(2, handler.Moves.Count));
+        Assert.Contains("undo=False", handler.Moves[0]);
+        Assert.Equal(handler.Moves[0].Replace("undo=False", "undo=True", StringComparison.Ordinal), handler.Moves[1]);
+    }
+
+    [Theory]
+    [InlineData("desktop", false, ViewFaceStates.Off)]
+    [InlineData("phone", true, ViewFaceStates.Off)]
+    [InlineData("desktop", false, ViewFaceStates.Looking)]
+    [InlineData("phone", true, ViewFaceStates.Looking)]
+    [InlineData("desktop", false, ViewFaceStates.Done)]
+    [InlineData("phone", true, ViewFaceStates.Done)]
+    public async Task PeopleEmptyStatesRespectRecognition(string device, bool touch, string state)
+    {
+        await UseAsync(device, touch);
+        var handler = RegisterPhotosPage();
+        handler.People = true;
+        handler.Progress = state;
+        var page = Render<ViewPeoplePage>();
+        if (state == ViewFaceStates.Off)
+        {
+            page.WaitForAssertion(() => Assert.Contains(ViewPeopleText.OffTitle, page.Markup));
+            Assert.Single(page.FindAll(".people-tabs .app-row-button"));
+        }
+        else if (state == ViewFaceStates.Looking)
+        {
+            page.WaitForAssertion(() => Assert.Contains(ViewPeopleText.EmptyTitle, page.Markup));
+        }
+        else
+        {
+            page.FindAll(".people-tabs .app-row-button")[1].Click();
+            Assert.Contains("No more faces to name", page.Markup);
+        }
+
+        Assert.Empty(page.FindAll(".people-card,.people-samples"));
+    }
+
     private static LocalAssetDto Photo(string name, bool canTrash = true) => JsonSerializer.Deserialize<LocalAssetDto>(PhotoJson(Guid.NewGuid(), name, canTrash))!;
 
     private PhotosHandler RegisterPhotosPage(params LocalAssetDto[] photos)
@@ -1118,6 +1206,39 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
 
     private sealed class PhotosHandler(IReadOnlyList<LocalAssetDto> photos) : HttpMessageHandler
     {
+        public bool People { get; set; }
+        public string? Progress { get; set; }
+        public List<string> Moves { get; } = [];
+        private readonly ViewFaceGroupDto[] _named = new[] { "Sofia", "Marco", "Jasmine", "Nonno", "Mina", "Leo", "Claire", "Ravi", "Nonna", "Mateo", "Lucy", "June" }
+            .Select((name, i) => new ViewFaceGroupDto(Guid.NewGuid(), name, false, 342 - i * 29, 342 - i * 29, Guid.NewGuid(), [])).ToArray();
+        private readonly ViewFaceGroupDto[] _unknown = new[] { 27, 18, 12, 6 }
+            .Select(count => new ViewFaceGroupDto(Guid.NewGuid(), null, false, count, count, Guid.NewGuid(), [])).ToArray();
+        private readonly ViewFaceBoxDto[] _faces = photos.Select(p => new ViewFaceBoxDto(Guid.NewGuid(), p.Id, null, null, .1, .1, .3, .3)).ToArray();
+
+        private object PeopleResult(string path, string query)
+        {
+            if (path.EndsWith("/reassign", StringComparison.Ordinal))
+            {
+                Moves.Add(query);
+                return new { };
+            }
+
+            return path switch
+            {
+                "/view/people" when Progress is not null => new ViewPeoplePageDto([], null, false, new("empty", false, false, "", [])),
+                "/view/faces/progress" when Progress is not null => new ViewFaceProgressDto(Progress, 170, 400, 0, 0, 0),
+                "/view/faces/groups" when Progress is not null => new ViewFaceGroupsDto([]),
+                "/view/people" => new ViewPeoplePageDto(_named.Select((p, i) => new ViewPersonDto(p.Name!, p.Name!, p.PhotoCount,
+                    photos[i].LibraryId, photos[i].Id, [], [], i % 3 != 2)).ToList(), null, false, new("ready", true, true, "", [])),
+                "/view/faces/progress" => new ViewFaceProgressDto("done", 400, 400, 300, 12, 4),
+                "/view/faces/groups" => new ViewFaceGroupsDto(query.Contains("named=false") ? _unknown : _named),
+                _ when path.EndsWith("/name", StringComparison.Ordinal) => new ViewNamePersonResultDto(_unknown[1].PersonId, false),
+                _ when path.EndsWith("/suggestions", StringComparison.Ordinal) => new ViewFaceSuggestionsDto([new(_unknown[0], _faces.Take(4).ToArray())]),
+                _ when path.StartsWith("/view/items/", StringComparison.Ordinal) => photos[0],
+                _ => new ViewFaceBoxesDto(_faces)
+            };
+        }
+
         public ViewGalleryListResponse? Galleries { get; set; }
 
         public List<Guid> Trashed { get; } = [];
@@ -1151,7 +1272,8 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
 
             var json = path switch
             {
-                "/profiles" when Galleries is not null => JsonSerializer.Serialize(new[] { new { id = GalleryOwner, display_name = "Owner", role = "Admin" } }),
+                _ when People && (path == "/view/people" || path.StartsWith("/view/faces/", StringComparison.Ordinal) || path.StartsWith("/view/items/", StringComparison.Ordinal)) => JsonSerializer.Serialize(PeopleResult(path, request.RequestUri.Query)),
+                "/profiles" when People || Galleries is not null => JsonSerializer.Serialize(new[] { new { id = GalleryOwner, display_name = "Owner", role = "Admin" } }),
                 "/view/galleries" when Galleries is not null => JsonSerializer.Serialize(Galleries),
                 _ when path == $"/view/galleries/{Galleries?.Owned[0].Id}" => JsonSerializer.Serialize(Galleries?.Owned[0]),
                 _ when path.EndsWith("/shares", StringComparison.Ordinal) || path == "/view/share-targets" => "[]",

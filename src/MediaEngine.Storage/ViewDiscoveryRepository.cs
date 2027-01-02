@@ -423,6 +423,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
 
         ct.ThrowIfCancellationRequested();
         var parameters = Parameters(libraries, query.Limit, query.Search, query.Cursor, query.ExcludedContentKinds);
+        parameters.Add("PeopleSort", query.PeopleSort switch { "name" => 1, "recent" => 2, _ => 0 });
         var libraryPredicate = SharedAwareLibraryPredicate(query.IncludeSharedLibraryAssets, libraries.Length);
         var evidencePredicate = """
             ((lia.annotation_kind IN ('person_name', 'named_person', 'face_name'))
@@ -474,6 +475,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
             ), grouped AS (
                 SELECT PersonKey AS Key,
                        MAX(DisplayName) AS DisplayName,
+                       MAX(EffectiveAt) AS Latest,
                        COUNT(DISTINCT ItemId) AS AssetCount,
                        MAX(CASE WHEN RepresentativeRank = 1 THEN LibraryId END) AS RepresentativeLibraryId,
                        MAX(CASE WHEN RepresentativeRank = 1 THEN ItemId END) AS RepresentativeAssetId,
@@ -486,10 +488,13 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
             SELECT Key, DisplayName, AssetCount, RepresentativeLibraryId, RepresentativeAssetId,
                    AnnotationKinds, ProvenanceSources, HasReviewedEvidence
               FROM grouped
-             WHERE (@CursorCount IS NULL
-                    OR AssetCount < @CursorCount
-                    OR (AssetCount = @CursorCount AND Key > @CursorKey))
-             ORDER BY AssetCount DESC, Key
+             WHERE @CursorCount IS NULL
+                OR (@PeopleSort = 1 AND Key > @CursorKey)
+                OR (@PeopleSort = 2 AND (Latest < (SELECT Latest FROM grouped WHERE Key = @CursorKey)
+                    OR (Latest = (SELECT Latest FROM grouped WHERE Key = @CursorKey) AND Key > @CursorKey)))
+                OR (@PeopleSort = 0 AND (AssetCount < @CursorCount OR (AssetCount = @CursorCount AND Key > @CursorKey)))
+             ORDER BY CASE WHEN @PeopleSort = 0 THEN AssetCount END DESC,
+                      CASE WHEN @PeopleSort = 2 THEN Latest END DESC, Key
              LIMIT @Take;
             """, parameters, cancellationToken: ct)).ToList();
 

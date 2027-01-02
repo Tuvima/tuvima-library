@@ -3,7 +3,8 @@
 @using MediaEngine.Domain.PersonalMedia
 @using MediaEngine.Web.Components.View
 @using MediaEngine.Web.Services.Ui
-@implements IDisposable
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @inject IEngineApiClient ApiClient
 @inject ViewWorkspaceService Workspace
 @inject UIOrchestratorService Orchestrator
@@ -14,98 +15,257 @@
 @namespace MediaEngine.Web.Components.Pages
 @inject IStringLocalizer<SharedStrings> L
 <PageTitle>@L["ViewPeoplePage_PeopleLibrary"]</PageTitle>
-<ViewSectionShell><ViewContentPage Title="@L["Wikidata_PeopleGroupTitle"].Value" Subtitle="@L["ViewPeoplePage_BrowseNamedAndReviewedPeople"].Value">
-@if (_person is null && _progress is { State: ViewFaceStates.Off })
+<ViewSectionShell CollapseRail="@(!_railOpen)">
+<ViewContentPage Title="@L["Wikidata_PeopleGroupTitle"].Value" ShowHeader="false" Class="@(_person is not null || _review is not null ? "people-frame photo-browser" : "people-frame")">
+@if (_undo is { } change && CanManage)
 {
-    <AppPageState Kind="AppPageStateKind.Empty" Title="@ViewPeopleText.OffTitle" Message="@ViewPeopleText.OffMessage" />
-    <AppButton Label="@ViewPeopleText.SwitchOn" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="TurnOnAsync" />
-}
-else if (_person is null)
-{
-    @if (_progress is { State: ViewFaceStates.GettingTools }) { <p class="view-face-status">@ViewPeopleText.GettingTools</p> }
-    else if (_progress is { State: ViewFaceStates.Looking }) { <p class="view-face-status">@ViewPeopleText.Looking(_progress.PhotosLooked, _progress.PhotosTotal)</p> }
-    <ViewWhosThisRow Groups="@_unnamed" ProfileId="@_profileId" OnOpen="NameGroupAsync"
-                     ReviewLabel="@(EditorHost.CanEdit ? L["ViewPeople_Review"].Value : null)" OnReview="OpenReview" />
-    @if (_progress is { } progress && _unnamed.Count == _unnamedLimit && _unnamedLimit < Math.Min(500, progress.UnnamedGroups))
-    {
-        <AppButton Label="@L["Common_LoadMore"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="LoadMoreUnknownAsync" />
-    }
-}
-<AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged"
-    SearchPlaceholder="@L["ViewPeoplePage_SearchPeople"].Value" SearchAriaLabel="@L["ViewPeoplePage_SearchPeople"].Value" />
-@if (_loading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPeoplePage_LoadingPeople"].Value" Message="@L["ViewPeoplePage_LookingAtIndexedLocalMetadata"].Value" /> }
-else if (_page is null) { <AppErrorState Title="@L["ViewPeoplePage_PeopleCouldNotBeLoaded"].Value" Message="@L["ViewPeoplePage_NoResult"].Value" Retry="LoadAsync" /> }
-else if (_page.Items.Count == 0 && _unnamed.Count == 0 && _progress is { State: ViewFaceStates.Looking or ViewFaceStates.GettingTools }) { <AppPageState Kind="AppPageStateKind.Empty" Title="@ViewPeopleText.EmptyTitle" Message="@ViewPeopleText.EmptyLooking" /> }
-else if (_page.Items.Count == 0 && _unnamed.Count == 0 && _progress is not { State: ViewFaceStates.Off }) { <AppPageState Kind="AppPageStateKind.Empty" Title="@(_page.Capability.State == ViewDiscoveryCapabilityStates.NoMatches ? L["ViewPeoplePage_NoMatch"].Value : L["ViewPeoplePage_NoPeople"].Value)" Message="@_page.Capability.Message" /> }
-else if (_page.Items.Count == 0 && _person is null) { }
-else if (_person is not null)
-{
-    <AppButton Label="@L["ViewPeoplePage_AllPeople"].Value" OnClick="ClosePerson" />
-    <div class="view-person-header">
-        <ViewFaceImage FaceId="@_group?.CoverFaceId" ProfileId="@_profileId" />
-        <div class="view-person-header__text">
-            <h2>@_person.DisplayName</h2>
-            <small>@ViewPeopleText.Photos(_person.AssetCount)</small>
-        </div>
-        @if (_group is not null && Workspace.ScopeKind == ViewScopeKind.Mine && EditorHost.CanEdit)
-        {
-            <AppOverflowMenu AriaLabel="@_person.DisplayName" SheetTitle="@_person.DisplayName">
-                <AppMenuItem Label="@L["ViewPeople_Review"].Value" Icon="@AppMaterialIcons.Outlined.People" OnClick="@(() => OpenReview(_group))" />
-                <AppMenuItem Label="@ViewPeopleText.Rename" Icon="@AppMaterialIcons.Outlined.Edit" OnClick="RenamePersonAsync" />
-                <AppMenuItem Label="@ViewPeopleText.MergeWith" OnClick="MergePersonAsync" />
-                <AppMenuItem Label="@ViewPeopleText.ChooseCover" OnClick="ChooseCoverAsync" />
-                <AppMenuItem Label="@(_group.Hidden ? ViewPeopleText.Unhide : ViewPeopleText.Hide)" OnClick="ToggleHiddenAsync" DividerBefore="true" />
-                <AppMenuItem Label="@ViewPeopleText.RemoveEverywhere" Icon="@AppMaterialIcons.Outlined.Delete" OnClick="RemovePersonAsync" />
-            </AppOverflowMenu>
-        }
+    <div class="people-notice" role="status">
+        <span>@(change.Request.FaceIds.Count == 1 ? L["People_OneMoved"] : L["People_Moved", change.Request.FaceIds.Count])</span>
+        <AppButton Label="@L["People_Undo"].Value" Disabled="_undoing" OnClick="UndoAsync" />
+        <AppIconButton AriaLabel="@L["Common_Close"].Value" Icon="@AppMaterialIcons.Outlined.Close" OnClick="@(() => _undo = null)" />
     </div>
-    @if (Workspace.ScopeKind == ViewScopeKind.Mine && EditorHost.CanEdit && _group?.Hidden != true && !string.IsNullOrWhiteSpace(_person.DisplayName))
-    {
-        <AppButton Label="@L["ViewDiscovery_Create"].Value" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="CreateForPersonAsync" />
-    }
-    @if (_mediaLoading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPeoplePage_LoadingPhotos"].Value" /> }
-    else if (_media is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Retry="@(() => OpenPersonAsync(_person))" /> }
-    else
-    {
-        <ViewPhotoTimeline Items="@_media.Items" Selected="@_selected" ThumbnailUrl="@(item => Thumbnail(item.LibraryId, item.Id))" OnOpen="@(item => _active = item)" OnToggleSelection="ToggleSelection" OnSelectDateGroup="SelectGroup" />
-        @if (_selected.Count > 0) { <ViewSelectionToolbar Count="@_selected.Count" OnClear="@(() => _selected.Clear())" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite" /> }
-        @if (_media.HasMore) { <AppButton Label="@L["ViewPeoplePage_LoadMorePhotos"].Value" Disabled="@_mediaLoadingMore" OnClick="LoadMoreMediaAsync" /> }
-    }
 }
-else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroupTitle"].Value">@foreach (var person in _page.Items) { <AppRowButton Bare Class="view-discovery-card" AriaLabel="@($"View photos of {person.DisplayName}")" OnClick="@(_ => OpenPersonAsync(person))"><img src="@Thumbnail(person.RepresentativeLibraryId, person.RepresentativeAssetId)" alt="" loading="lazy" /><strong>@person.DisplayName</strong><span>@L["ViewPeoplePage_MediaItems", person.AssetCount]</span>@if (person.HasReviewedEvidence) { <small>@L["ViewPeoplePage_ReviewedIdentity"]</small> }</AppRowButton> }</section>@if (_page.HasMore) { <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="LoadMoreAsync">@L["Common_LoadMore"]</AppButton> } }
-@if (_person is null && _hiddenGroups.Count > 0)
+@if (_person is null && _review is null)
 {
-    <div class="view-people-hidden">
-        <AppCheckbox Value="@_showHidden" ValueChanged="@(value => _showHidden = value)" Label="@ViewPeopleText.ShowHidden" />
-        @if (_showHidden)
+    <div class="people-home">
+        <header class="people-top">
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.Menu" AriaLabel="@L["Nav_View"].Value" aria-expanded="@_railOpen" OnClick="@(() => _railOpen = !_railOpen)" />
+            <h1>@L["Wikidata_PeopleGroupTitle"]</h1>
+            @if (!_unknown)
+            {
+                <AppIconButton Class="people-search-toggle" Icon="@AppMaterialIcons.Outlined.Search" AriaLabel="@L["ViewPeoplePage_SearchPeople"].Value" OnClick="@(() => _searchOpen = !_searchOpen)" />
+                <div class="people-search @(_searchOpen || _search.Length > 0 ? "is-open" : null)">
+                    <AppTextField DebounceInterval="200" Value="@_search" ValueChanged="SearchChanged" Placeholder="@L["ViewPeoplePage_SearchPeople"].Value" aria-label="@L["ViewPeoplePage_SearchPeople"].Value" AdornmentIcon="@AppMaterialIcons.Filled.Search" />
+                </div>
+            }
+            @if (CanManage && _progress is not null)
+            {
+                <AppOverflowMenu AriaLabel="@ViewPeopleText.SettingsTitle">
+                    <AppMenuItem Label="@ViewPeopleText.SettingsTitle" OnClick="@(() => _settings = !_settings)" Checked="_settings" />
+                    @if (_hiddenGroups.Count > 0)
+                    {
+                        <AppMenuItem Label="@ViewPeopleText.ShowHidden" OnClick="@(() => _showHidden = !_showHidden)" Checked="_showHidden" />
+                    }
+                </AppOverflowMenu>
+            }
+        </header>
+        @if (_settings && CanManage && _progress is not null)
         {
+            <ViewPeopleSettings Progress="@_progress" OnChanged="ReloadAfterChangeAsync" />
+        }
+        @if (_showHidden && CanManage)
+        {
+            <h2>@ViewPeopleText.ShowHidden</h2>
             <ul class="view-face-grid">
                 @foreach (var hidden in _hiddenGroups)
                 {
                     <li @key="hidden.PersonId">
-                        <AppRowButton Bare Type="button" Class="view-face-tile" AriaLabel="@ViewPeopleText.Unhide" OnClick="@(_ => UnhideAsync(hidden))">
+                        <AppRowButton Bare Class="view-face-tile" AriaLabel="@ViewPeopleText.Unhide" OnClick="@(() => UnhideAsync(hidden))">
                             <ViewFaceImage FaceId="@hidden.CoverFaceId" ProfileId="@_profileId" />
-                            <span>@hidden.Name</span>
+                            <span>@hidden.Name · @ViewPeopleText.Unhide</span>
                         </AppRowButton>
                     </li>
                 }
             </ul>
         }
+        <div class="people-tabs">
+            <AppRowButton aria-pressed="@(!_unknown ? "true" : "false")" OnClick="ShowNamedAsync">
+                @L["People_Named"] <small>@(_page?.Items.Count)@(_page?.HasMore == true ? "+" : "")</small>
+            </AppRowButton>
+            @if (CanManage && _progress is { State: not ViewFaceStates.Off })
+            {
+                <AppRowButton aria-pressed="@(_unknown ? "true" : "false")" OnClick="@(() => _unknown = true)">
+                    @ViewPeopleText.WhosThis <small>@_progress.UnnamedGroups</small>
+                </AppRowButton>
+            }
+            @if (!_unknown)
+            {
+                <AppOverflowMenu Label="@SortLabel(_sort)" AriaLabel="@L["Common_Sort"].Value" Icon="@AppMaterialIcons.Outlined.SwapVert">
+                    @foreach (var sort in new[] { "count", "name", "recent" })
+                    {
+                        <AppMenuItem Label="@SortLabel(sort)" Checked="@(sort == _sort)" OnClick="@(() => SortAsync(sort))" />
+                    }
+                </AppOverflowMenu>
+            }
+        </div>
+        @if (_progress is { State: ViewFaceStates.Off } && CanManage)
+        {
+            <AppPageState Kind="AppPageStateKind.Empty" Title="@ViewPeopleText.OffTitle" Message="@ViewPeopleText.OffMessage">
+                <Actions>
+                    <AppButton Label="@ViewPeopleText.SwitchOn" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="TurnOnAsync" />
+                </Actions>
+            </AppPageState>
+        }
+        @if (_progress is { State: ViewFaceStates.GettingTools }) { <p role="status">@ViewPeopleText.GettingTools</p> }
+        else if (_progress is { State: ViewFaceStates.Looking }) { <p role="status">@ViewPeopleText.Looking(_progress.PhotosLooked, _progress.PhotosTotal)</p> }
+        @if (_unknown && CanManage)
+        {
+            @if (_unnamed.FirstOrDefault() is { } current)
+            {
+                <ViewNamePersonDialog @key="current.PersonId" Inline="true" PersonId="@current.PersonId" ProfileId="@_profileId"
+                    PhotoCount="@current.PhotoCount" People="@_namedGroups" OnSaved="AfterNamingAsync" OnSkip="SkipGroup" OnConfirming="@(state => _confirming = state)"
+                    OnReview="@(() => OpenReview(current))" OnPreview="PreviewAsync" />
+                @if (!_confirming && _unnamed.Count > 1)
+                {
+                    <h2>@L["People_UpNext"]</h2>
+                    <ViewWhosThisRow Upcoming="true" Groups="@(_unnamed.Skip(1).ToList())" ProfileId="@_profileId" OnOpen="Prioritize" />
+                }
+                @if (_unnamed.Count == _unnamedLimit && _unnamedLimit < Math.Min(500, _progress?.UnnamedGroups ?? 0))
+                {
+                    <AppButton Label="@L["Common_LoadMore"].Value" OnClick="LoadMoreUnknownAsync" />
+                }
+            }
+            else if (_faceError)
+            {
+                <AppErrorState Title="@L["ViewPeoplePage_PeopleCouldNotBeLoaded"].Value" Retry="LoadFacesAsync" />
+            }
+            else { <AppPageState Kind="AppPageStateKind.Empty" Title="@L["People_Done"].Value" /> }
+        }
+        else if (_loading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPeoplePage_LoadingPeople"].Value" Message="@L["ViewPeoplePage_LookingAtIndexedLocalMetadata"].Value" /> }
+        else if (_page is null) { <AppErrorState Title="@L["ViewPeoplePage_PeopleCouldNotBeLoaded"].Value" Message="@L["ViewPeoplePage_NoResult"].Value" Retry="LoadAsync" /> }
+        else if (_page.Items.Count == 0)
+        {
+            @if (_progress is { State: ViewFaceStates.Looking or ViewFaceStates.GettingTools } && _unnamed.Count == 0)
+            {
+                <AppPageState Kind="AppPageStateKind.Empty" Title="@ViewPeopleText.EmptyTitle" Message="@ViewPeopleText.EmptyLooking" />
+            }
+            else if (!CanManage || _progress?.State != ViewFaceStates.Off || _search.Length > 0)
+            {
+                <AppPageState Kind="AppPageStateKind.Empty" Title="@(_page.Capability.State == ViewDiscoveryCapabilityStates.NoMatches ? L["ViewPeoplePage_NoMatch"].Value : L["ViewPeoplePage_NoPeople"].Value)" />
+            }
+        }
+        else
+        {
+            <section class="people-grid" aria-label="@L["Wikidata_PeopleGroupTitle"]">
+                @foreach (var person in _page.Items)
+                {
+                    var group = GroupFor(person);
+                    <article @key="person.Key">
+                        <AppRowButton Bare Class="people-card" AriaLabel="@person.DisplayName" OnClick="@(() => OpenPersonAsync(person))">
+                            @if (group?.CoverFaceId is { } cover)
+                            {
+                                <ViewFaceImage FaceId="@cover" ProfileId="@_profileId" />
+                            }
+                            else { <img src="@Thumbnail(person.RepresentativeLibraryId, person.RepresentativeAssetId)" alt="" loading="lazy" /> }
+                            <strong>@person.DisplayName
+                                @if (person.HasReviewedEvidence)
+                                {
+                                    <span role="img" aria-label="@L["ViewPeoplePage_ReviewedIdentity"]"><AppMaterialIcon Icon="@AppMaterialIcons.Filled.CheckCircle" /></span>
+                                }
+                            </strong>
+                            <small>@ViewPeopleText.Photos(person.AssetCount)</small>
+                        </AppRowButton>
+                        @if (CanManage && group is not null)
+                        {
+                            <AppOverflowMenu AriaLabel="@person.DisplayName" SheetTitle="@person.DisplayName">
+                                <AppMenuItem Label="@L["ViewPeople_Review"].Value" OnClick="@(() => ReviewPerson(person, group))" />
+                                <AppMenuItem Label="@ViewPeopleText.Rename" OnClick="@(() => RenameAsync(group))" />
+                                <AppMenuItem Label="@ViewPeopleText.MergeWith" OnClick="@(() => MergeAsync(group))" />
+                                <AppMenuItem Label="@ViewPeopleText.ChooseCover" OnClick="@(() => CoverAsync(group))" />
+                                <AppMenuItem Label="@ViewPeopleText.Hide" OnClick="@(() => HideAsync(group))" />
+                            </AppOverflowMenu>
+                        }
+                    </article>
+                }
+            </section>
+            @if (_page.HasMore) { <AppButton Label="@L["Common_LoadMore"].Value" Disabled="_loadingMore" OnClick="LoadMoreAsync" /> }
+        }
     </div>
 }
-@if (_person is null && _progress is not null && Workspace.ScopeKind == ViewScopeKind.Mine && EditorHost.CanEdit)
+else
 {
-    <ViewPeopleSettings Progress="@_progress" OnChanged="ReloadAfterChangeAsync" />
+    <div class="people-detail">
+        <header class="people-person @(_review is not null ? "is-review" : null)">
+            <div class="people-top">
+                @if (_review is null)
+                {
+                    <AppButton Label="@L["ViewPeoplePage_AllPeople"].Value" StartIcon="@AppMaterialIcons.Outlined.ArrowBack" OnClick="ClosePerson" />
+                }
+                else
+                {
+                    <AppIconButton AriaLabel="@(_person is null ? ViewPeopleText.WhosThis : L["ViewPeoplePage_AllPeople"].Value)" Icon="@AppMaterialIcons.Outlined.ArrowBack" OnClick="ClosePerson" />
+                }
+                @if (_group is not null && CanManage)
+                {
+                    <AppOverflowMenu AriaLabel="@_person!.DisplayName" SheetTitle="@_person.DisplayName">
+                        <AppMenuItem Label="@ViewPeopleText.Rename" OnClick="@(() => RenameAsync(_group))" />
+                        <AppMenuItem Label="@ViewPeopleText.MergeWith" OnClick="@(() => MergeAsync(_group))" />
+                        <AppMenuItem Label="@ViewPeopleText.ChooseCover" OnClick="@(() => CoverAsync(_group))" />
+                        <AppMenuItem Label="@(_group.Hidden ? ViewPeopleText.Unhide : ViewPeopleText.Hide)" OnClick="@(() => HideAsync(_group))" />
+                        <AppMenuItem Label="@ViewPeopleText.RemoveEverywhere" Icon="@AppMaterialIcons.Outlined.Delete" OnClick="RemovePersonAsync" />
+                    </AppOverflowMenu>
+                }
+            </div>
+            <div class="people-identity">
+                @if ((_group ?? _review)?.CoverFaceId is { } cover)
+                {
+                    <ViewFaceImage FaceId="@cover" ProfileId="@_profileId" />
+                }
+                else if (_person is not null)
+                {
+                    <img src="@Thumbnail(_person.RepresentativeLibraryId, _person.RepresentativeAssetId)" alt="" />
+                }
+                <div><h1>@(_person?.DisplayName ?? ViewPeopleText.WhosThis)</h1><small>@ViewPeopleText.Photos(_person?.AssetCount ?? _review!.PhotoCount)</small></div>
+                @if (_review is null)
+                {
+                    <div class="people-actions">
+                        @if (_media?.Items.Count > 1)
+                        {
+                            <AppButton StartIcon="@AppMaterialIcons.Outlined.PlayArrow" Label="@L["Galleries_Play"].Value" OnClick="Play" />
+                        }
+                        @if (CanManage && _group?.Hidden != true && !string.IsNullOrWhiteSpace(_person?.DisplayName))
+                        {
+                            <AppButton Label="@L["ViewDiscovery_Create"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="CreateForPersonAsync" />
+                        }
+                    </div>
+                }
+            </div>
+        </header>
+        <div class="people-tabs">
+            @if (_person is not null)
+            {
+                <AppRowButton aria-pressed="@(_review is null ? "true" : "false")" OnClick="@(() => _review = null)">@L["Common_Photos"]</AppRowButton>
+            }
+            @if ((_group ?? _review) is { } selectedGroup && CanManage)
+            {
+                <AppRowButton aria-pressed="@(_review is not null ? "true" : "false")" OnClick="@(() => OpenReview(selectedGroup))">@L["ViewPeople_Review"]</AppRowButton>
+            }
+            @if (_review is null && _media?.Items.Count > 0)
+            {
+                <div class="people-zoom">
+                            <AppIconButton Icon="@AppMaterialIcons.Outlined.Remove" AriaLabel="@L["Common_ZoomOut"].Value" Disabled="@(_savingSize || TileSize == 0)" OnClick="@(() => SizeAsync(TileSize - 1))" />
+                            <AppRangeSlider Surface="panel" Min="0" Max="2" Step="1" Value="@TileSize" ShowTicks="false" CommitOnChange="true"
+                                            ValueFormatter="SizeName" AriaLabel="@L["ViewPage_TimelineDensity"].Value" ValueChanged="SizeAsync" />
+                            <AppIconButton Icon="@AppMaterialIcons.Outlined.Add" AriaLabel="@L["Common_ZoomIn"].Value" Disabled="@(_savingSize || TileSize == 2)" OnClick="@(() => SizeAsync(TileSize + 1))" />
+                        </div>
+            }
+        </div>
+        @if (_review is not null && CanManage)
+        {
+            <ViewReviewFacesDialog @key="_review.PersonId" Group="@_review" ProfileId="@_profileId" People="@_namedGroups"
+                                   OnClose="CloseReview" OnSaved="AfterReviewAsync" OnPreview="PreviewAsync" />
+        }
+        else if (_mediaLoading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPeoplePage_LoadingPhotos"].Value" /> }
+        else if (_media is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Retry="@(() => OpenPersonAsync(_person!))" /> }
+        else
+        {
+            <ViewPhotoTimeline Immersive="true" Density="@(_deviceSize ?? Workspace.Density)" Items="@_media.Items" Selected="@_selected" ThumbnailUrl="@(item => Thumbnail(item.LibraryId, item.Id))" OnOpen="OpenItem" OnToggleSelection="ToggleSelection" OnSelectDateGroup="SelectGroup" />
+            @if (_selected.Count > 0) { <ViewSelectionToolbar Count="@_selected.Count" OnClear="@(() => _selected.Clear())" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite" /> }
+            @if (_media.HasMore) { <AppButton Label="@L["ViewPeoplePage_LoadMorePhotos"].Value" Disabled="@_mediaLoadingMore" OnClick="LoadMoreMediaAsync" /> }
+        }
+    </div>
 }
-</ViewContentPage></ViewSectionShell>
-@if (_review is not null && EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine)
+</ViewContentPage>
+</ViewSectionShell>
+@if (_preview is not null)
 {
-    <ViewReviewFacesDialog @key="_review.PersonId" Group="@_review" ProfileId="@_profileId" People="@_namedGroups"
-                           OnClose="@(() => _review = null)" OnSaved="AfterReviewAsync" />
+    <ViewImmersiveViewer @key="_preview.Id" Item="@_preview" ContentUrl="@Resource(_preview, ViewMediaResourceKind.Preview)"
+                         OriginalUrl="@Resource(_preview, ViewMediaResourceKind.Content)" ThumbnailUrl="@Thumbnail(_preview.LibraryId, _preview.Id)"
+                         FacePreview="true" CanEdit="false" CanManage="false" OnClose="@(() => _preview = null)" />
 }
 @if (_active is not null)
 {
-    <ViewImmersiveViewer Neighbors="@_media?.Items" ActiveIndex="@ActiveIndex"
+    <ViewImmersiveViewer StartSlideshow="@_playing" Neighbors="@_media?.Items" ActiveIndex="@ActiveIndex"
                          ThumbnailFor="@(item => Thumbnail(item.LibraryId, item.Id))" OnPick="@(item => _active = item)"
                          Item="@_active" ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@Resource(_active, ViewMediaResourceKind.Content)"
         ThumbnailUrl="@Thumbnail(_active.LibraryId, _active.Id)" OnClose="@(() => _active = null)" MotionUrl="@MotionUrl(_active)"
@@ -115,17 +275,135 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
         Actions="@ActionsFor(_active)" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnTrash="TrashActiveAsync" />
 }
 @code {
-    private ViewFaceGroupDto? _review;
-    private void OpenReview(ViewFaceGroupDto? group) => _review = group;
-    private async Task AfterReviewAsync()
+    private bool _confirming, _unknown, _settings, _showHidden, _railOpen, _searchOpen, _faceError, _playing, _undoing, _savingSize;
+    private string _sort = "count";
+    private LocalAssetDto? _preview;
+    private Timer? _expiry;
+    private ViewReviewFacesDialog.Change? _undo;
+    private bool CanManage => EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine && Workspace.Scopes?.CanViewPhotos == true;
+    private string SortLabel(string sort) => sort switch
     {
-        _review = null;
-        var id = _group?.PersonId;
+        "name" => L["Galleries_Name"],
+        "recent" => L["People_Recent"],
+        _ => L["People_Most"]
+    };
+    private async Task SortAsync(string sort) { _sort = sort; await LoadAsync(); }
+    private void Prioritize(ViewFaceGroupDto group) => _unnamed = [group, .. _unnamed.Where(g => g.PersonId != group.PersonId)];
+    private void SkipGroup()
+    {
+        if (_unnamed.Count < 2) _unknown = false;
+        else _unnamed = [.. _unnamed.Skip(1), _unnamed[0]];
+    }
+    private async Task ShowNamedAsync()
+    {
+        _unknown = false;
+        if (_confirming) await AfterNamingAsync();
+    }
+    private async Task AfterNamingAsync()
+    {
+        _confirming = false;
         await ReloadAfterChangeAsync();
-        if (id is not null && _person is { } previous)
+        if (_unnamed.Count == 0) _unknown = false;
+    }
+    private void Play() { if (_media?.Items.FirstOrDefault() is { } item) { _playing = true; _active = item; } }
+    private void OpenItem(LocalAssetDto item) { _playing = false; _active = item; }
+    private async Task PreviewAsync(Guid itemId)
+    {
+        if (!CanManage) return;
+        var version = _facesVersion;
+        var review = _review;
+        var item = await ApiClient.GetViewItemAsync(itemId, ViewScopeKind.Mine);
+        if (version != _facesVersion || !CanManage || review != _review || review is null && !_unknown) return;
+        if (item is null || item.FileMissing) Ribbon.Add(L["Common_PhotosCouldNotBeLoaded"], AppSeverity.Error);
+        else _preview = item;
+    }
+    private ViewFaceGroupDto? _review;
+    private void OpenReview(ViewFaceGroupDto group) { _selected.Clear(); _review = group; }
+    private async Task ReviewPerson(ViewPersonDto person, ViewFaceGroupDto group)
+    {
+        OpenReview(group);
+        await OpenPersonAsync(person);
+    }
+    private void CloseReview() { if (_person is null) ClosePerson(); else _review = null; }
+    private async Task AfterReviewAsync(ViewReviewFacesDialog.Change? change)
+    {
+        if (!CanManage || change is not null && change.Source != _review?.PersonId) return;
+        _undo = change;
+        _expiry?.Dispose();
+        _expiry = change is null ? null : new Timer(_ => InvokeAsync(() =>
         {
-            var person = _page?.Items.FirstOrDefault(item => item.Key == previous.Key);
-            await OpenPersonAsync(person ?? previous);
+            if (_undo == change) { _undo = null; StateHasChanged(); }
+        }), null, TimeSpan.FromMinutes(5), Timeout.InfiniteTimeSpan);
+        await RefreshReviewAsync();
+    }
+    private async Task UndoAsync()
+    {
+        if (_undoing || _undo is not { } change || !CanManage) return;
+        _undoing = true;
+        try
+        {
+            var restored = await ApiClient.ReassignViewFacesAsync(change.Source, change.Request, change.Id, undo: true);
+            _undo = null;
+            if (!restored) Ribbon.Add(L["People_UndoFailed"], AppSeverity.Warning);
+            else await RefreshReviewAsync();
+        }
+        finally { _undoing = false; }
+    }
+    private async Task RefreshReviewAsync()
+    {
+        var person = _person;
+        ClosePerson();
+        await ReloadAfterChangeAsync();
+        if (person is not null)
+        {
+            var updated = _page?.Items.FirstOrDefault(p => p.Key == person.Key);
+            if (updated is null && GroupFor(person) is { } group)
+                updated = person with { AssetCount = group.PhotoCount };
+            if (updated is not null) await OpenPersonAsync(updated);
+        }
+    }
+    private IJSObjectReference? _sizes;
+    private ViewTimelineDensity? _deviceSize;
+    private Guid? _sizeProfile;
+    private int TileSize => (int)(_deviceSize ?? Workspace.Density);
+    private string SizeName(double size) => L[size switch
+    {
+        0 => "ViewPage_DensityCompact",
+        2 => "ViewPage_DensityRelaxed",
+        _ => "ViewPage_DensityComfortable"
+    }].Value;
+
+    private async Task SizeAsync(double size)
+    {
+        if (_savingSize || size is < 0 or > 2 || size == TileSize) return;
+        _savingSize = true;
+        try
+        {
+            var density = (ViewTimelineDensity)(int)size;
+            if (!await Workspace.SetDensityAsync(density))
+            {
+                Ribbon.Add(L["ViewPage_TimelineDensityCouldNotBe"].Value, AppSeverity.Warning);
+                return;
+            }
+            _deviceSize = density;
+            if (_sizes is not null && _profileId is { } profile) await _sizes.InvokeVoidAsync("saveTileSize", profile, (int)size);
+        }
+        catch (JSDisconnectedException) { }
+        finally { _savingSize = false; }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_profileId is { } profile && _sizeProfile != profile)
+        {
+            _sizeProfile = profile;
+            try
+            {
+                _sizes ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-timeline.js");
+                var size = await _sizes.InvokeAsync<int?>("readTileSize", profile);
+                _deviceSize = size is >= 0 and <= 2 ? (ViewTimelineDensity)size.Value : null;
+                StateHasChanged();
+            }
+            catch (JSException) { }
         }
     }
     private async Task CreateForPersonAsync()
@@ -147,7 +425,7 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     private bool _mediaLoadingMore;
     private int _mediaVersion;
     private int ActiveIndex => _active is null ? -1 : _media?.Items.ToList().FindIndex(item => item.Id == _active.Id) ?? -1;
-    private void ClosePerson() { ++_mediaVersion; _person = null; _group = null; _active = null; _selected.Clear(); }
+    private void ClosePerson() { ++_mediaVersion; _person = null; _group = null; _review = null; _preview = null; _media = null; _active = null; _selected.Clear(); }
     private void PreviousItem() { if (ActiveIndex > 0) _active = _media!.Items[ActiveIndex - 1]; }
     private async Task NextItemAsync()
     {
@@ -204,7 +482,7 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     private async Task OpenPersonAsync(ViewPersonDto person)
     {
         var version = ++_mediaVersion;
-        _person = person; _group = GroupFor(person); _mediaLoading = true; _selected.Clear();
+        _person = person; _group = GroupFor(person); _media = null; _mediaLoading = true; _selected.Clear();
         var page = await ApiClient.GetViewAssetsAsync(new(Workspace.ScopeKind, Workspace.ScopeProfileId, PersonKey: person.Key));
         if (version != _mediaVersion) return;
         _media = page; _mediaLoading = false;
@@ -238,7 +516,6 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
         _unnamedLimit = count;
         _unnamed = groups.Items;
     }
-    private bool _showHidden;
     private IReadOnlyList<ViewFaceGroupDto> _hiddenGroups => _namedGroups.Where(group => group.Hidden).ToList();
     private async Task UnhideAsync(ViewFaceGroupDto group)
     {
@@ -249,6 +526,7 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     {
         var version = ++_facesVersion;
         _review = null;
+        _confirming = false;
         _group = null;
         _progress = null;
         _unnamed = [];
@@ -258,49 +536,43 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
         await Workspace.RefreshPeopleWaitingAsync();
         if (version != _facesVersion) return;
         _progress = progress;
+        if (progress is null or { State: ViewFaceStates.Off }) _unknown = false;
         if (progress is null or { State: ViewFaceStates.Off }) return;
 
         var unnamed = await ApiClient.GetViewFaceGroupsAsync(false, false, _unnamedLimit);
         var named = await ApiClient.GetViewFaceGroupsAsync(true, true, 500);
         if (version != _facesVersion) return;
+        _faceError = unnamed is null;
         _unnamed = unnamed?.Items ?? [];
         _namedGroups = named?.Items ?? [];
+        if (_hiddenGroups.Count == 0) _showHidden = false;
         if (_person is not null) { _group = GroupFor(_person); }
     }
     private ViewFaceGroupDto? GroupFor(ViewPersonDto person) =>
         _namedGroups.FirstOrDefault(group => string.Equals(group.Name, person.DisplayName, StringComparison.OrdinalIgnoreCase));
     private async Task TurnOnAsync()
     {
+        if (!CanManage) return;
         if (!await ApiClient.SetViewRecognizePeopleAsync(true)) { Ribbon.Add(ViewPeopleText.CouldNotSave, AppSeverity.Error); return; }
         await LoadFacesAsync();
     }
-    private async Task NameGroupAsync(ViewFaceGroupDto group)
+    private async Task RenameAsync(ViewFaceGroupDto group)
     {
-        var dialog = await DialogService.ShowAsync<ViewNamePersonDialog>(string.Empty,
-            new AppDialogParameters<ViewNamePersonDialog> { { component => component.PersonId, group.PersonId }, { component => component.ProfileId, _profileId } },
-            new AppDialogOptions { NoHeader = true, FullWidth = true, MaxWidth = AppMaxWidth.Medium, Sheet = AppDialogSheetMode.PhoneAndTablet });
-        if ((await dialog.Result) is { Canceled: false }) { await LoadFacesAsync(); await LoadAsync(); }
-    }
-    private async Task RenamePersonAsync()
-    {
-        if (_group is not { } group || _person is null) return;
         var dialog = await DialogService.ShowAsync<ViewNamePersonDialog>(string.Empty,
             new AppDialogParameters<ViewNamePersonDialog> { { component => component.PersonId, group.PersonId }, { component => component.CurrentName, group.Name }, { component => component.ProfileId, _profileId }, { component => component.OfferSuggestions, false } },
             new AppDialogOptions { NoHeader = true, FullWidth = true, MaxWidth = AppMaxWidth.Small, Sheet = AppDialogSheetMode.PhoneAndTablet });
         if ((await dialog.Result) is { Canceled: false }) { await ReloadAfterChangeAsync(); }
     }
-    private async Task MergePersonAsync()
+    private async Task MergeAsync(ViewFaceGroupDto group)
     {
-        if (_group is not { } group) return;
         var others = _namedGroups.Where(other => other.PersonId != group.PersonId && !other.Hidden).Select(other => new ViewPickItem(other.PersonId, other.CoverFaceId, other.Name)).ToList();
         var chosen = await PickAsync(ViewPeopleText.PickMergeTitle, ViewPeopleText.NoOthers, others);
         if (chosen is not { } target) return;
         if (await ApiClient.MergeViewFacePeopleAsync(group.PersonId, target)) { await ReloadAfterChangeAsync(); }
         else Ribbon.Add(ViewPeopleText.CouldNotSave, AppSeverity.Error);
     }
-    private async Task ChooseCoverAsync()
+    private async Task CoverAsync(ViewFaceGroupDto group)
     {
-        if (_group is not { } group) return;
         var faces = await ApiClient.GetViewFaceGroupFacesAsync(group.PersonId, 40);
         var items = faces?.Items.Select(face => new ViewPickItem(face.FaceId, face.FaceId, null)).ToList() ?? [];
         var chosen = await PickAsync(ViewPeopleText.PickCoverTitle, string.Empty, items);
@@ -308,10 +580,9 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
         if (await ApiClient.SetViewFacePersonCoverAsync(group.PersonId, faceId)) { await LoadFacesAsync(); }
         else Ribbon.Add(ViewPeopleText.CouldNotSave, AppSeverity.Error);
     }
-    private async Task ToggleHiddenAsync()
+    private async Task HideAsync(ViewFaceGroupDto group)
     {
-        if (_group is not { } group) return;
-        if (await ApiClient.HideViewFacePersonAsync(group.PersonId, !group.Hidden)) { await LoadFacesAsync(); }
+        if (await ApiClient.HideViewFacePersonAsync(group.PersonId, !group.Hidden)) { ClosePerson(); await ReloadAfterChangeAsync(); }
         else Ribbon.Add(ViewPeopleText.CouldNotSave, AppSeverity.Error);
     }
     private async Task RemovePersonAsync()
@@ -341,13 +612,21 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     }
     private ViewPeoplePageDto? _page; private string _search = ""; private bool _loading = true; private Guid? _profileId;
     protected override async Task OnInitializedAsync() { Workspace.ScopeChanged += ScopeSwitchedAsync; await Workspace.InitializeAsync(); _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await LoadAsync(); await LoadFacesAsync(); }
-    private ViewDiscoveryQueryOptions Query(string? cursor = null) => new(Workspace.ScopeKind, Workspace.ScopeProfileId, _search, cursor);
+    private ViewDiscoveryQueryOptions Query(string? cursor = null) => new(Workspace.ScopeKind, Workspace.ScopeProfileId, _search, cursor, PeopleSort: _sort);
     private int _peopleVersion;
     private bool _loadingMore;
-    public void Dispose() => Workspace.ScopeChanged -= ScopeSwitchedAsync;
-    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { ++_mediaVersion; ++_facesVersion; _person = null; _review = null; _group = null; _active = null; _namedGroups = []; _unnamed = []; _progress = null; await LoadAsync(); await LoadFacesAsync(); StateHasChanged(); }); }
+    public async ValueTask DisposeAsync()
+    {
+        _expiry?.Dispose();
+        Workspace.ScopeChanged -= ScopeSwitchedAsync;
+        if (_sizes is not null)
+        {
+            try { await _sizes.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+    }
+    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { ClosePerson(); _unknown = _settings = _showHidden = _confirming = false; _undo = null; ++_facesVersion; _person = null; _review = null; _group = null; _active = null; _namedGroups = []; _unnamed = []; _progress = null; await LoadAsync(); await LoadFacesAsync(); StateHasChanged(); }); }
     private async Task LoadAsync() { var version = ++_peopleVersion; _loading = true; var page = await ApiClient.GetViewPeopleAsync(Query()); if (version != _peopleVersion) return; _page = page; _loading = false; }
-    private async Task SearchChanged(object? value) { _search = value?.ToString() ?? ""; ++_mediaVersion; _person = null; _active = null; await LoadAsync(); }
+    private async Task SearchChanged(string? value) { _search = value?.ToString() ?? ""; ++_mediaVersion; _person = null; _active = null; await LoadAsync(); }
     private async Task LoadMoreAsync() { if (_page?.NextCursor is null || _loadingMore) return; var version = _peopleVersion; _loadingMore = true; try { var next = await ApiClient.GetViewPeopleAsync(Query(_page.NextCursor)); if (version == _peopleVersion && next is not null) _page = next with { Items = [.. _page.Items, .. next.Items] }; } finally { _loadingMore = false; } }
     private string Thumbnail(Guid libraryId, Guid assetId) => _profileId.HasValue ? $"/view-media/{MediaGrants.Create(_profileId.Value, libraryId, assetId, ViewMediaResourceKind.Thumbnail, scopeKind: Workspace.ScopeKind, scopeProfileId: Workspace.ScopeProfileId).Value}" : "";
 }
