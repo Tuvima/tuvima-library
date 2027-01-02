@@ -150,6 +150,7 @@
 </AppFocusTrap>
 
 @code {
+    [Parameter] public bool StartSlideshow { get; set; }
     [Parameter] public bool PhotoLayout { get; set; }
     [Parameter] public string? PhotoDate { get; set; }
     [Parameter] public string? PhotoPlace { get; set; }
@@ -255,7 +256,8 @@
     private string ZoomLabel => _zoom <= 1 ? "Fit" : $"{_zoom * 100:0}%";
     protected override async Task OnInitializedAsync()
     {
-        _showInfo = InfoInitiallyOpen;
+        _showInfo = InfoInitiallyOpen && !StartSlideshow;
+        if (StartSlideshow && HasNext) ToggleSlideshow();
         Playback.Changed += HandlePlaybackChanged;
         var preferences = await PlaybackPreferences.GetAsync();
         _videoSkipBackSeconds = preferences?.Watching.SkipBackSeconds ?? _videoSkipBackSeconds;

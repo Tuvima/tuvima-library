@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -6,6 +7,7 @@ using AngleSharp.Dom;
 using Bunit;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Web.Components.Pages;
 using MediaEngine.Web.Components.Shared;
 using MediaEngine.Web.Components.View;
@@ -16,6 +18,7 @@ using MediaEngine.Web.Services.Theming;
 using MediaEngine.Web.Services.Ui;
 using MediaEngine.Web.Tests.Support;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -722,6 +725,47 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         + "\"width\":1600,\"height\":1200,\"source_count\":1,\"files\":[],\"tags\":[],\"thumbnail_url\":\"/t\",\"content_url\":\"/c\",\"favorite\":false,\"hidden\":false,"
         + "\"can_trash\":" + (canTrash ? "true" : "false") + "}";
 
+    private static readonly Guid GalleryOwner = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+    private sealed class GalleryAuthentication : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(
+            new ClaimsPrincipal(new ClaimsIdentity([new Claim("tuvima:active_profile_id", GalleryOwner.ToString("D"))], "test"))));
+    }
+
+    [Theory]
+    [InlineData("desktop", false)]
+    [InlineData("phone", true)]
+    public async Task GalleryFiltersAndDetailsRespectMembership(string device, bool touch)
+    {
+        await UseAsync(device, touch);
+        var handler = RegisterPhotosPage(Enumerable.Range(0, 24).Select(i => Photo($"Photo-{i}")).ToArray());
+        var now = DateTimeOffset.UtcNow;
+        var manual = new ViewGalleryDto(Guid.NewGuid(), GalleryOwner, Guid.NewGuid(), "Amalfi Coast", null,
+            ViewGalleryKind.Manual, null, null, 0, 24, now, now);
+        var smart = manual with { Id = Guid.NewGuid(), Name = "Summer", Kind = ViewGalleryKind.Smart };
+        var shared = manual with { Id = Guid.NewGuid(), Name = "Family", OwnerProfileId = Guid.NewGuid() };
+        handler.Galleries = new ViewGalleryListResponse([manual, smart], [shared]);
+
+        var landing = Render<ViewGalleriesPage>();
+        landing.WaitForAssertion(() => Assert.Equal(3, landing.FindAll(".view-gallery-card").Count));
+        foreach (var cover in landing.FindComponents<ViewGalleryCover>())
+        {
+            await landing.InvokeAsync(cover.Instance.LoadMoreFromObserverAsync);
+        }
+        Assert.Equal(3, landing.FindAll(".gallery-cover img").Count);
+        landing.FindAll(".gallery-tabs button").First(b => b.TextContent.Contains("Smart")).Click();
+        Assert.Contains("Summer", Assert.Single(landing.FindAll(".view-gallery-card")).TextContent);
+        landing.FindAll(".gallery-tabs button").First(b => b.TextContent.Contains("Shared")).Click();
+        Assert.Contains("Family", Assert.Single(landing.FindAll(".view-gallery-card")).TextContent);
+
+        var detail = Render<ViewGalleryDetailPage>(parameters => parameters.Add(p => p.GalleryId, manual.Id));
+        detail.WaitForAssertion(() => Assert.Contains("Amalfi Coast", detail.Find(".gallery-hero").TextContent));
+        Assert.Contains("Add photos", detail.Find(".gallery-buttons").TextContent);
+        detail.FindAll(".gallery-tabs button").First(b => b.TextContent.Contains("Details")).Click();
+        Assert.NotNull(detail.Find(".gallery-details"));
+    }
+
     private static LocalAssetDto Photo(string name, bool canTrash = true) => JsonSerializer.Deserialize<LocalAssetDto>(PhotoJson(Guid.NewGuid(), name, canTrash))!;
 
     private PhotosHandler RegisterPhotosPage(params LocalAssetDto[] photos)
@@ -731,7 +775,7 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         var api = new EngineApiClient(http, NullLogger<EngineApiClient>.Instance);
         Services.AddSingleton<IEngineApiClient>(api);
         Services.AddScoped<ActiveProfileAccessor>();
-        var session = new ActiveProfileSessionService(JSInterop.JSRuntime, api);
+        var session = new ActiveProfileSessionService(JSInterop.JSRuntime, api, authenticationStateProvider: new GalleryAuthentication());
         Services.AddSingleton(session);
         Services.AddSingleton(new UIOrchestratorService(api, new UniverseStateContainer(), session, new ConfigurationBuilder().Build(), NullLogger<UIOrchestratorService>.Instance));
         Services.AddSingleton<ViewAssetDragService>();
@@ -834,6 +878,8 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
         {
             Description = "Lunch above the beach in Positano.",
             LocationName = "Positano, Italy",
+            Latitude = 40.63,
+            Longitude = 14.48,
             Rating = 4,
             DeviceModel = "iPhone 15 Pro",
             Tags = ["Summer", "Food"]
@@ -865,6 +911,11 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
             viewer.Find(".photo-actions button[aria-pressed]").Click();
         }
         var info = viewer.Find(".media-viewer__info");
+        var map = viewer.FindComponent<ViewMap>().Instance;
+        Assert.True(map.Interactive);
+        Assert.True(map.ShowNavigation);
+        Assert.Equal(items[5].Latitude, map.Latitude);
+        Assert.Equal(items[5].Longitude, map.Longitude);
         Assert.Contains("Lunch above the beach", info.TextContent);
         Assert.Contains("★★★★☆", info.TextContent);
         Assert.Contains("Summer", info.TextContent);
@@ -1067,6 +1118,8 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
 
     private sealed class PhotosHandler(IReadOnlyList<LocalAssetDto> photos) : HttpMessageHandler
     {
+        public ViewGalleryListResponse? Galleries { get; set; }
+
         public List<Guid> Trashed { get; } = [];
 
         public List<Guid> Archived { get; } = [];
@@ -1098,6 +1151,10 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
 
             var json = path switch
             {
+                "/profiles" when Galleries is not null => JsonSerializer.Serialize(new[] { new { id = GalleryOwner, display_name = "Owner", role = "Admin" } }),
+                "/view/galleries" when Galleries is not null => JsonSerializer.Serialize(Galleries),
+                _ when path == $"/view/galleries/{Galleries?.Owned[0].Id}" => JsonSerializer.Serialize(Galleries?.Owned[0]),
+                _ when path.EndsWith("/shares", StringComparison.Ordinal) || path == "/view/share-targets" => "[]",
                 "/profiles" => "[]",
                 "/view/preferences" => "{\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"scope\":1,\"scope_profile_id\":null,\"timeline_density\":1,\"viewer_info_open\":true,\"updated_at\":null}",
                 "/view/scopes" => "{\"scope\":{\"kind\":1,\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"was_fallback\":false},\"available_scopes\":[{\"kind\":1,\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"label\":\"Mine\",\"avatar_color\":null,\"avatar_url\":null}],\"can_browse_other_people\":false,\"can_view_documents\":true}",

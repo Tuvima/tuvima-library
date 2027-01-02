@@ -12,7 +12,7 @@
 
 <MediaViewerShell Item="@ViewerItem"
                   Capabilities="@ViewerCapabilities"
-                  IsViewPlayback="true"
+                  IsViewPlayback="true" StartSlideshow="@StartSlideshow"
                   PhotoDate="@CapturedLocal.ToString("D")"
                   PhotoPlace="@string.Join(" · ", new[] { LocationLabel, CapturedLocal.ToString("t") }.Where(value => !string.IsNullOrWhiteSpace(value)))"
                   PhotoLayout="@(ThumbnailFor is not null)"
@@ -132,7 +132,10 @@
                 @if (!string.IsNullOrWhiteSpace(LocationLabel)) { <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.LocationOn" /><span><strong>@LocationLabel</strong></span></div> }
                 @if (HasLocation)
                 {
-                    <div class="view-viewer-info__map"><ViewMap Latitude="@Item.Latitude" Longitude="@Item.Longitude" Interactive="false" ShowNavigation="false" AriaLabel="@($"Map showing {LocationLabel}")" /></div>
+                    <div class="view-viewer-info__map" @onkeydown:stopPropagation="true">
+                        <ViewMap @key="Item.Id" Latitude="@Item.Latitude" Longitude="@Item.Longitude" Interactive="true" ShowNavigation="true"
+                                 AriaLabel="@(string.IsNullOrWhiteSpace(LocationLabel) ? L["Common_Location"].Value : LocationLabel)" />
+                    </div>
                     <AppButton ButtonStyle="AppButtonStyle.Text" Href="@PlacesHref" Label="@MediaEngine.Web.Components.View.ViewPeopleText.OpenInPlaces" />
                 }
             </section>
@@ -205,6 +208,7 @@
     [Parameter] public EventCallback<LocalAssetDto> OnPick { get; set; }
     private bool Photo => ThumbnailFor is not null && ViewerItem.Kind == MediaViewerKind.Image;
     private bool CanEditHere => CanEdit && DeviceContext.CanEditItems && !Item.FileMissing;
+    [Parameter] public bool StartSlideshow { get; set; }
     [Parameter] public bool CanManage { get; set; }
 
     /// <summary>The actions this item offers, from the one shared rule (ViewActionPolicy). Left unset, the viewer works it out from CanManage.</summary>
