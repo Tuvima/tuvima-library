@@ -19576,11 +19576,8 @@
   <data name="Adaptation_AiEvidence" xml:space="preserve"><value>Local AI clue</value></data>
   <data name="Adaptation_NameClue" xml:space="preserve"><value>Possible name · {0}</value></data>
   <data name="Adaptation_ActionClue" xml:space="preserve"><value>Possible action · {0}</value></data>
-  <data name="Adaptation_Speech" xml:space="preserve"><value>Use local speech recognition</value></data>
-  <data name="Adaptation_SpeechHint" xml:space="preserve"><value>Optional. Requires the audio pack and Reading Sync speech. Processing can take several minutes.</value></data>
   <data name="Adaptation_NoBooks" xml:space="preserve"><value>No matching EPUBs. Try another title or author.</value></data>
   <data name="Adaptation_NoData" xml:space="preserve"><value>No comparison available. Check the EPUB and indexed subtitles.</value></data>
-  <data name="Adaptation_NoSpeech" xml:space="preserve"><value>Speech comparison unavailable. Check the audio pack, speech settings and maintenance window.</value></data>
   <data name="Adaptation_NoMatches" xml:space="preserve"><value>No scenes matched closely enough for review.</value></data>
   <data name="Adaptation_Change" xml:space="preserve"><value>Change book</value></data>
   <data name="Adaptation_Reload" xml:space="preserve"><value>Reload comparison</value></data>
