@@ -107,22 +107,14 @@ public sealed class ReaderHighlightRepository : IReaderHighlightRepository
         return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(Guid id, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var conn = _db.CreateConnection();
-        using var tx = conn.BeginTransaction();
-        conn.Execute("""
+    public Task DeleteAsync(Guid id, CancellationToken ct = default) =>
+        _db.ExecuteWriteAsync((conn, tx, _) => conn.Execute("""
             UPDATE readest_receipts SET disposition='remove', version=version+1
             WHERE item_id=@id AND disposition!='removed'
                 AND device_id IN (SELECT id FROM client_devices WHERE client_version='kobo-4')
                 AND EXISTS (SELECT 1 FROM reader_highlights h WHERE h.id=@id AND h.asset_id=readest_receipts.asset_id);
             DELETE FROM reader_highlights WHERE id = @id;
-            """, new { id }, tx);
-        tx.Commit();
-
-        return Task.CompletedTask;
-    }
+            """, new { id }, tx), ct);
 
     // ── Private DTO + mapper ─────────────────────────────────────────────────
     // SQLite stores GUIDs as BLOBs and timestamps as TEXT. Dapper's registered
