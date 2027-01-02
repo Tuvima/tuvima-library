@@ -56,7 +56,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         using var text = new StreamReader(archive.GetEntry("OEBPS/s1.xhtml")!.Open());
         Assert.Contains("kobo.1.1", await text.ReadToEndAsync());
         for (var i = 0; i < 100 && (await client.GetAsync(exchange)).StatusCode == HttpStatusCode.NoContent; i++)
+        {
             await Task.Delay(10);
+        }
+
         async Task<HttpStatusCode> Put(object body) =>
             (await client.PutAsync(exchange, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"))).StatusCode;
         Assert.Equal(HttpStatusCode.UnprocessableEntity, await Put(new { chapter = "s1.xhtml", span = "kobo.1.2", percent = 60 }));

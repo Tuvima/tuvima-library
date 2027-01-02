@@ -44,9 +44,17 @@ internal sealed partial record KoReaderEpubPoint
         {
             ct.ThrowIfCancellationRequested();
             var name = entry.FullName;
-            if (name.StartsWith('/') || name.Contains('\\') || name.Split('/').Contains("..")) throw new InvalidDataException();
+            if (name.StartsWith('/') || name.Contains('\\') || name.Split('/').Contains(".."))
+            {
+                throw new InvalidDataException();
+            }
+
             var copy = output?.CreateEntry(name, name == "mimetype" ? CompressionLevel.NoCompression : CompressionLevel.Fastest);
-            if (copy != null) copy.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            if (copy != null)
+            {
+                copy.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            }
+
             using var target = copy?.Open();
             if (!chapters.Remove(name, out var chapter))
             {
@@ -62,13 +70,24 @@ internal sealed partial record KoReaderEpubPoint
             var body = html.Elements(ns + "body").Single();
             if (body.ElementsBeforeSelf().Single().Name != ns + "head" ||
                 html.Descendants().Any(e => ((string?)e.Attribute("id"))?.StartsWith("kobo.", StringComparison.Ordinal) == true))
+            {
                 throw new InvalidDataException();
+            }
+
             var number = 0;
             void Add(XElement element, string path, int depth)
             {
-                if (depth > 64) throw new InvalidDataException();
+                if (depth > 64)
+                {
+                    throw new InvalidDataException();
+                }
+
                 if (element.Name.Namespace != ns || element.Name.LocalName is "script" or "style" or "template" or "noscript" ||
-                    element.Attribute("hidden") != null || (string?)element.Attribute("aria-hidden") == "true") return;
+                    element.Attribute("hidden") != null || (string?)element.Attribute("aria-hidden") == "true")
+                {
+                    return;
+                }
+
                 var step = 0;
                 var seenText = false;
                 foreach (var node in element.Nodes().ToArray())
@@ -81,22 +100,43 @@ internal sealed partial record KoReaderEpubPoint
                     }
                     else if (node is XText text)
                     {
-                        if (seenText) throw new InvalidDataException();
+                        if (seenText)
+                        {
+                            throw new InvalidDataException();
+                        }
+
                         seenText = true;
-                        if (string.IsNullOrWhiteSpace(text.Value)) continue;
-                        if (anchors.Count >= 100000) throw new InvalidDataException();
+                        if (string.IsNullOrWhiteSpace(text.Value))
+                        {
+                            continue;
+                        }
+
+                        if (anchors.Count >= 100000)
+                        {
+                            throw new InvalidDataException();
+                        }
+
                         var span = $"kobo.{++number}.1";
                         anchors.Add(new(chapter.Href, name, chapter.SpineId, span, $"{path}/{step + 1}", text.Value));
                         if (target != null)
+                        {
                             text.ReplaceWith(new XElement(ns + "span", new XAttribute("class", "koboSpan"),
                                 new XAttribute("id", span), text.Value));
+                        }
                     }
                 }
             }
             Add(body, $"/6/{chapter.Index * 2}!/4", 0);
-            if (target != null) html.Save(target, SaveOptions.DisableFormatting);
+            if (target != null)
+            {
+                html.Save(target, SaveOptions.DisableFormatting);
+            }
         }
-        if (chapters.Count != 0 || anchors.Count == 0) throw new InvalidDataException();
+        if (chapters.Count != 0 || anchors.Count == 0)
+        {
+            throw new InvalidDataException();
+        }
+
         return anchors;
     }
 }
