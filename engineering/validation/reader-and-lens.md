@@ -16,7 +16,7 @@ Use a disposable Library, two profiles and generated media. Pair directly. No Tu
 | Readest | Paired folder delivery and local import of a single supported JSON export. Unresolved positions can stay unplaced. | Verify a real catalog and export against a named client build. Import does not imply ongoing sync. |
 | Kindle and mail readers | Personal download or paired folder for manual delivery. | No automatic email, Kindle progress return or third-party account integration. |
 | Android mobile | Native CI run [52704198892](https://github.com/Tuvima/tuvima-library/actions/runs/52704198892) on `3272fffb5` passed. Tests cover digest mismatch, journal isolation and retry handling. Offline reader scope is PDF, numbered CBZ and simple EPUB text. | Test airplane mode, process restart, credential revocation, profile switching, interrupted resumes and storage expiry on hardware before promoting support. |
-| Apple | Native build and Beacon lookup checks in the same run. | No offline book support claim. Verify manual and confirmed Lens lookups on a real client. |
+| Apple | iOS Downloads supports simple EPUB text, numbered CBZ and PDF up to 256 MiB. Offline Lens searches earlier EPUB pages. | Check download integrity, expiry, cold restart, account switch, conflict replay, notes and confirmed lookups on iPhone. No device qualification yet. |
 
 Revocation blocks future requests. The paired stream also rechecks the device on first read, after seeks and after each 256 KiB of source data. Bytes already buffered or saved on a reader cannot be recalled. Use a large generated file, revoke during transfer and confirm the client cannot resume or obtain a receipt. Repeat through the public edge. Record device model, version, format and visible outcome only.
 

@@ -18,6 +18,7 @@ private struct DownloadsList: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @AppStorage("tuvima.downloadCapGB") private var capGB = 10
     @State private var pendingDelete: DownloadRecord?
+    @State private var book: DownloadRecord?
     @State private var viewer: ViewerSelection?
 
     var body: some View {
@@ -28,13 +29,16 @@ private struct DownloadsList: View {
                     ContentUnavailableView(
                         "No downloads yet",
                         systemImage: "arrow.down.circle",
-                        description: Text("Download a movie, episode or audiobook from its details page, or from the download button on a poster, and it will be listed here, ready to play without a connection. Photos and galleries you keep on this device from View are listed here too.")
+                        description: Text("Download a book, comic, movie, episode or audiobook from its details page, or from the download button on a poster, and it will be listed here, ready to play without a connection. Photos and galleries you keep on this device from View are listed here too.")
                     )
                 } else {
                     list
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .fullScreenCover(item: $book) { held in
+            OfflineBookView(manager: manager, held: held)
         }
         .fullScreenCover(item: $viewer) { selection in
             PhotoViewer(items: selection.items, startIndex: selection.index)
@@ -73,7 +77,7 @@ private struct DownloadsList: View {
                     DownloadRow(
                         manager: manager,
                         held: held,
-                        onPlay: { playback.play(.download(held)) },
+                        onPlay: { if held.itemKind == .book { book = held } else { playback.play(.download(held)) } },
                         onView: {
                             let items = manager.keptPhotoItems()
                             viewer = ViewerSelection(items: items, index: items.firstIndex { $0.id == held.assetId } ?? 0)
@@ -142,7 +146,9 @@ private struct DownloadRow: View {
     private var primaryAction: some View {
         switch held.state {
         case .complete:
-            if held.isPhoto {
+            if held.itemKind == .book {
+                Button(action: onPlay) { Label("Read", systemImage: "book") }
+            } else if held.isPhoto {
                 Button(action: onView) { Label("View", systemImage: "photo") }
             } else {
                 Button(action: onPlay) { Label("Play", systemImage: "play.fill") }

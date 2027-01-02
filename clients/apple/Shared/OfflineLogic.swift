@@ -84,7 +84,7 @@ public enum OfflineLogic {
         var keep: [DownloadRecord] = []
         var purge: [DownloadRecord] = []
         for record in local {
-            // Downloads still in progress are never judged, and neither is a kind this app does not keep yet (books).
+            // Downloads still in progress are never judged, and books are checked through their own manifest.
             if !record.isComplete || record.itemKind == .book {
                 keep.append(record)
                 continue
