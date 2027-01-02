@@ -1404,6 +1404,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
   ReadestDeletions: System.Boolean | nullability=not-null | accessors=get,init
   ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
+  KoboDeletions: System.Boolean | nullability=not-null | accessors=get,init
   KoboSync: System.Boolean | nullability=not-null | accessors=get,init
   KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
   EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init
@@ -11804,6 +11805,7 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookReview
   ReaderNote: System.String | nullability=nullable | accessors=get,init
   ReaderColor: System.String | nullability=nullable | accessors=get,init
   Revision: System.String | nullability=nullable | accessors=get,init
+  Reader: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookSave
   Kind: System.String | nullability=not-null | accessors=get,init

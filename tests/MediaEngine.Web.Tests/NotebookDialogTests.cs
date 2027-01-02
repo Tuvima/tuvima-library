@@ -119,10 +119,12 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("Private text", cut.Markup));
     }
 
-    [Fact]
-    public async Task ReviewShowsBothVersionsAndPostsOnlyTheDisplayedRevision()
+    [Theory]
+    [InlineData("Kobo")]
+    [InlineData("Readest")]
+    public async Task ReviewShowsBothVersionsAndPostsOnlyTheDisplayedRevision(string reader)
     {
-        var client = new NotebookClient { Conflict = true };
+        var client = new NotebookClient { Conflict = true, Reader = reader };
         var session = new DashboardSessionAccessor();
         var profile = Guid.NewGuid();
         var account = Guid.NewGuid();
@@ -138,13 +140,14 @@ public sealed class NotebookDialogTests : AsyncBunitContext
 
         var cut = Render<NotebookDialog>(p => p.Add(x => x.Asset, client.Asset));
         cut.WaitForElement("[data-notebook-review]");
-        Assert.Contains("Readest offline", cut.Markup);
+        Assert.Contains(reader + " offline", cut.Markup);
+        Assert.Contains("Use " + reader + " version", cut.Markup);
         Assert.Contains("Private text", cut.Markup);
         Assert.Contains("Yellow", cut.Markup);
         Assert.Contains("Green", cut.Markup);
-        await cut.Find("[data-use-readest]").ClickAsync(new());
+        await cut.Find("[data-use-reader]").ClickAsync(new());
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-notebook-review]")));
-        Assert.Equal(new NotebookDecision("readest", "revision", 12, 3), client.Decision);
+        Assert.Equal(new NotebookDecision(reader.ToLowerInvariant(), "revision", 12, 3), client.Decision);
         await cut.FindAll("[data-delete-mark]").First().ClickAsync(new());
         Assert.Equal(new NotebookDecision("delete", "revision"), client.Decision);
     }
@@ -154,6 +157,7 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         public Guid Id { get; } = Guid.NewGuid();
         public Guid Asset { get; } = Guid.NewGuid();
         public bool Conflict { get; init; }
+        public string Reader { get; init; } = "Readest";
         public NotebookDecision? Decision { get; private set; }
         public NotebookExport? Export { get; private set; }
         public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("https://engine.test/") };
@@ -170,7 +174,7 @@ public sealed class NotebookDialogTests : AsyncBunitContext
                 var other = item with { Id = Guid.NewGuid(), Placement = null, Details = new("Other save"), PeopleAndTopics = [] };
                 var view = new NotebookView([item, other], [new(Asset, work, "Example", "v1", "Book")],
                     Conflict && Decision == null ? [new(12, 3, Asset, Id, "Example", "My tablet", "Morning sun.",
-                        false, "Private text", "#EAB308", false, "Readest offline", "#34D399", "revision")] : []);
+                        false, "Private text", "#EAB308", false, Reader + " offline", "#34D399", "revision", Reader)] : []);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(view) };
             }
             if (request.RequestUri!.AbsolutePath == $"/api/v1/notebook/{Asset:D}/{Id:D}/decision")

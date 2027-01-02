@@ -3,7 +3,7 @@ using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Storage;
 
-public sealed class ReadestReceipts(IDatabaseConnection database, ReaderDelivery delivery)
+public sealed class AnnotationReceipts(IDatabaseConnection database, ReaderDelivery delivery)
 {
     public sealed class Receipt
     {
@@ -61,7 +61,7 @@ public sealed class ReadestReceipts(IDatabaseConnection database, ReaderDelivery
             "WHERE id=@id AND disposition='remove' AND review_json IS NULL AND " + Scope,
             new { delivery.DeviceId, delivery.ProfileId, delivery.AssetId, delivery.FullHash, id }, tx), ct);
 
-    public Task<bool> ReviewAsync(Receipt receipt, ReadestCandidate candidate, CancellationToken ct) =>
+    public Task<bool> ReviewAsync(Receipt receipt, AnnotationCandidate candidate, CancellationToken ct) =>
         database.ExecuteWriteAsync((connection, tx, _) => connection.Execute(
             "UPDATE readest_receipts SET review_json=@json, version=version+1 " +
             "WHERE id=@Id AND version=@Version AND review_json IS NOT @json AND " + Scope,

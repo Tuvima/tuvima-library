@@ -20,15 +20,17 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
-    [Fact]
-    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant(bool deletions)
     {
         var devices = new ClientAuthorizationService(
             new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
         var account = Guid.NewGuid();
         await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
         var profile = ProfileOf(account);
-        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true));
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true, koboDeletions: deletions));
         var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
         await using var host = await StartOpdsAsync(null, devices);
         using var client = host.Client;
@@ -73,6 +75,76 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal(1, state.RootElement.GetProperty("notes").GetArrayLength());
         var item = Assert.Single(new NotebookRepository(_database).List(profile, default));
         Assert.Equal("epubcfi(/6/4!/4/2,/1:0,/1:7)", item.Original.Position?.Cfi);
+        var notebook = new NotebookService(new NotebookRepository(_database));
+        async Task<MediaEngine.Contracts.Reading.NotebookView> ViewAsync() =>
+            await notebook.ReadAsync(profile, [new(asset, Guid.NewGuid(), "Test", "Book", [])], default);
+        async Task<JsonElement> GetAsync()
+        {
+            using var response = JsonDocument.Parse(await client.GetStringAsync(exchange));
+            return response.RootElement.Clone();
+        }
+        Task<HttpStatusCode> UpdateNote(string note) => Put(new { marks = new[] { marks[0] with { note = note } } });
+        var remove = new { deleted = new[] { "abc" } };
+        Assert.Equal(deletions, state.RootElement.GetProperty("allowDeletes").GetBoolean());
+        Assert.False(state.RootElement.GetProperty("hasRemovals").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, await UpdateNote("From Kobo"));
+        var single = Assert.Single((await ViewAsync()).Items);
+        Assert.Equal(item.Id, single.Id);
+        Assert.Equal("From Kobo", single.Details.Note);
+        Assert.Equal(NotebookWriteStatus.Saved, await notebook.EditAsync(profile, asset, single.Id,
+            new(single.Origin, single.Revision, single.Details with { Note = "Library edit" }), default));
+        Assert.Equal(HttpStatusCode.OK, await UpdateNote("Offline"));
+        Assert.Equal(HttpStatusCode.OK, await UpdateNote("Offline"));
+        Assert.True((await GetAsync()).GetProperty("annotationsHeld").GetBoolean());
+        var conflict = Assert.Single((await ViewAsync()).Reviews!);
+        Assert.Equal("Kobo", conflict.Reader);
+        Assert.Equal("Offline", conflict.ReaderNote);
+        Assert.Equal("Library edit", conflict.LibraryNote);
+        Assert.False(await notebook.DecideAsync(profile, asset, item.Id,
+            new("kobo", single.Revision, conflict.Receipt, conflict.Version), default));
+        Assert.True(await notebook.DecideAsync(profile, asset, item.Id,
+            new("kobo", conflict.Revision, conflict.Receipt, conflict.Version), default));
+        Assert.Equal("Offline", Assert.Single((await ViewAsync()).Items).Details.Note);
+        Assert.Equal(HttpStatusCode.BadRequest, await Put(new { marks, remove.deleted }));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(new { acknowledged = "stale" }));
+        if (deletions)
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, await Put(new { deleted = new[] { "unknown" } }));
+            var edited = Assert.Single((await ViewAsync()).Items);
+            Assert.Equal(NotebookWriteStatus.Saved, await notebook.EditAsync(profile, asset, edited.Id,
+                new(edited.Origin, edited.Revision, edited.Details with { Note = "Do not lose" }), default));
+            Assert.Equal(HttpStatusCode.OK, await Put(remove));
+            var missing = Assert.Single((await ViewAsync()).Reviews!);
+            Assert.True(missing.ReaderDeleted);
+            Assert.Equal("Do not lose", missing.LibraryNote);
+            Assert.True(await notebook.DecideAsync(profile, asset, item.Id,
+                new("library", missing.Revision, missing.Receipt, missing.Version), default));
+            var restored = await GetAsync();
+            Assert.False(restored.GetProperty("annotationsHeld").GetBoolean());
+            Assert.Equal("Do not lose", restored.GetProperty("notes")[0].GetProperty("mark").GetProperty("note").GetString());
+            Assert.Equal(HttpStatusCode.OK, await Put(new { acknowledged = restored.GetProperty("annotationRevision").GetString() }));
+            Assert.Equal(HttpStatusCode.OK, await Put(remove));
+            Assert.Equal(HttpStatusCode.OK, await Put(remove));
+            Assert.Empty((await ViewAsync()).Items);
+            Assert.Equal(HttpStatusCode.OK, await UpdateNote("Recreated"));
+            var recreated = Assert.Single((await ViewAsync()).Reviews!);
+            Assert.True(recreated.LibraryDeleted);
+            Assert.True(await notebook.DecideAsync(profile, asset, item.Id,
+                new("kobo", recreated.Revision, recreated.Receipt, recreated.Version), default));
+            var recovered = Assert.Single((await ViewAsync()).Items);
+            Assert.Equal("Recreated", recovered.Details.Note);
+            Assert.True(await notebook.DecideAsync(profile, asset, item.Id, new("delete", recovered.Revision), default));
+            var empty = await GetAsync();
+            Assert.True(empty.GetProperty("hasRemovals").GetBoolean());
+            Assert.Empty(empty.GetProperty("notes").EnumerateArray());
+            Assert.Equal(HttpStatusCode.OK, await Put(new { acknowledged = empty.GetProperty("annotationRevision").GetString() }));
+            Assert.False((await GetAsync()).GetProperty("hasRemovals").GetBoolean());
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await Put(remove));
+            Assert.Single((await ViewAsync()).Items);
+        }
         var orphan = marks[0] with { id = "unknown", text = "Other text" };
         Assert.Equal(HttpStatusCode.OK, await Put(new { marks = new[] { orphan } }));
         Assert.Contains(new NotebookRepository(_database).List(profile, default),

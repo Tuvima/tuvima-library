@@ -72,16 +72,25 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         Assert.Contains("File Content", cut.Markup);
     }
 
-    [Fact]
-    public async Task NativeKoboRequiresASeparateOptIn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NativeKoboRequiresASeparateOptIn(bool deletions)
     {
         var cut = Render<ReaderPairingSection>();
         cut.Find("input[data-reader-name]").Input("My Kobo");
+        Assert.Empty(cut.FindAll("input[data-kobo-delete]"));
         cut.Find("input[data-reader-kobo]").Change(true);
+        if (deletions)
+        {
+            cut.Find("input[data-kobo-delete]").Change(true);
+        }
         Assert.True(cut.Find("input[data-reader-enrich]").HasAttribute("disabled"));
         _reader.Complete();
         await cut.Find("button[data-reader-pair]").ClickAsync(new());
         Assert.True(_reader.Request!.KoboSync);
+        Assert.Equal(deletions, _reader.Request.KoboDeletions);
+        Assert.False(_reader.Request.ReadestDeletions);
         Assert.False(_reader.Request.KoReaderProgress);
         Assert.False(_reader.Request.EnrichedEpub);
     }

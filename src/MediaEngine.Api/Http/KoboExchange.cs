@@ -16,11 +16,11 @@ using Microsoft.Net.Http.Headers;
 
 namespace MediaEngine.Api.Http;
 
-internal static class KoboExchange
+internal static partial class KoboExchange
 {
     internal static bool Paired(HttpContext http) =>
         http.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds") &&
-        http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-1") &&
+        (http.User.HasClaim(TuvimaClaimTypes.ClientVersion, "kobo-1") || AllowsDeletion(http)) &&
         http.User.HasClaim(TuvimaClaimTypes.Scope, ClientApiScopes.ProgressWrite);
 
     private static bool Unsupported(Exception ex) => ex is InvalidDataException or IOException or XmlException or
@@ -82,7 +82,8 @@ internal static class KoboExchange
 
     internal sealed record Mark(string Id, string? Text, string? Note, string? Color, string? File,
         string? Start, int StartChar, string? End, int EndChar);
-    internal sealed record Update(string? Chapter, string? Span, double? Percent, bool Finished, Mark[]? Marks);
+    internal sealed record Update(string? Chapter, string? Span, double? Percent, bool Finished, Mark[]? Marks,
+        string[]? Deleted, string? Acknowledged);
 
     internal static async Task<IResult> SyncAsync(Guid assetId, string digest, HttpContext http, CancellationToken ct)
     {
@@ -126,6 +127,8 @@ internal static class KoboExchange
             var notebook = services.GetRequiredService<NotebookService>();
             var source = new NotebookSource(assetId, row.WorkId, row.Title, "book", []);
             var prefix = $"{device:N}:{digest}:";
+            var ledger = new AnnotationReceipts(services.GetRequiredService<MediaEngine.Storage.Contracts.IDatabaseConnection>(), delivery);
+            var deletions = AllowsDeletion(http);
             if (HttpMethods.IsPut(http.Request.Method))
             {
                 if (http.Request.ContentLength is null or <= 0 or > 262144 || !http.Request.HasJsonContentType())
@@ -134,26 +137,24 @@ internal static class KoboExchange
                 }
 
                 var change = await http.Request.ReadFromJsonAsync<Update>(cancellationToken: ct);
-                if (change?.Marks is { Length: > 0 and <= 100 } marks)
+                if (change is { Marks: not null } or { Deleted: not null } or { Acknowledged: not null })
                 {
-                    var saves = new List<NotebookSave>();
-                    foreach (var mark in marks)
+                    if (change.Percent != null || change.Span != null || change.Chapter != null || change.Finished)
                     {
-                        if (mark is null || mark.Id is not { Length: > 0 and <= 100 } || mark.Id.Any(char.IsControl))
-                        {
-                            return ApiErrors.BadRequest("Invalid annotation.");
-                        }
-
-                        var cfi = Range(anchors, mark);
-                        var reference = JsonSerializer.Serialize(mark with { Text = null, Note = null });
-                        saves.Add(new("text", cfi == null ? null : new NotebookPosition(Cfi: cfi),
-                            Excerpt: mark.Text, Source: "Kobo", ExternalId: prefix + mark.Id, Reference: reference,
-                            ContentHash: asset.ContentHash, Details: new(Note: mark.Note, Color: mark.Color)));
+                        return ApiErrors.BadRequest("Separate annotation and progress updates.");
                     }
-                    var result = await notebook.AddAsync(profile, assetId, new(asset.ContentHash, saves.ToArray()), ct);
-                    if (result.Status != NotebookWriteStatus.Saved)
+                    var snapshot = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, ct);
+                    if (change.Acknowledged != null)
                     {
-                        return ApiErrors.Conflict("Review annotations in Library.");
+                        if (change.Marks != null || change.Deleted != null || snapshot.Held || change.Acknowledged != snapshot.Version)
+                        {
+                            return ApiErrors.Conflict("Refresh annotations.");
+                        }
+                        await ConfirmAsync(snapshot, ledger, ct);
+                    }
+                    else
+                    {
+                        return await ApplyAsync(change, snapshot, notebook, source, delivery, prefix, ledger, anchors, deletions, ct);
                     }
                 }
                 else if (change is { Marks: null, Percent: >= 0 and <= 100 } &&
@@ -193,16 +194,7 @@ internal static class KoboExchange
             var state = await services.GetRequiredService<IUserStateStore>().GetAsync(profile, assetId, ct);
             var cfiValue = state?.ExtendedProperties.GetValueOrDefault("cfi");
             var place = state?.ContentHash == asset.ContentHash && cfiValue != null ? Locate(anchors, cfiValue) : null;
-            var view = await notebook.ReadAsync(profile, [source], ct);
-            var notes = view.Items.Where(i => i.OriginalHash == asset.ContentHash && i.Original.Source == "Kobo" &&
-                i.Original.ExternalId?.StartsWith(prefix, StringComparison.Ordinal) == true && i.Original.Reference != null)
-                .DistinctBy(i => i.Original.ExternalId).Select(i => new
-                {
-                    mark = JsonSerializer.Deserialize<Mark>(i.Original.Reference!)! with
-                    { Note = i.Details.Note, Color = i.Details.Color, Text = i.Original.Excerpt },
-                    saved = i.SavedAt,
-                    revision = i.Revision,
-                }).ToArray();
+            var annotations = await SnapshotAsync(notebook, source, delivery, prefix, ledger, deletions, ct);
             return Results.Ok(new
             {
                 position = place == null || repo.Pending(delivery) ? null : new
@@ -212,7 +204,11 @@ internal static class KoboExchange
                     percent = state!.ProgressPct,
                     updated = state.LastAccessed,
                 },
-                notes,
+                notes = annotations.Held ? [] : annotations.Notes,
+                annotationRevision = annotations.Version,
+                annotationsHeld = annotations.Held,
+                allowDeletes = deletions,
+                hasRemovals = deletions && annotations.Rows.Any(r => r.Disposition == "remove"),
             });
         }
         catch (JsonException) { return ApiErrors.BadRequest("Invalid update."); }

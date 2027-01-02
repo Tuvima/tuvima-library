@@ -53,12 +53,33 @@ function annotation({mark, saved}) {
       startPath:spanPath(start), startChar, endPath:spanPath(end), endChar}}};
 }
 
-function annotationBatch(input) {
-  // Do not acknowledge a destructive patch, unknown operation or incomplete write as applied.
-  if (!input || Object.keys(input).some(k => /delet|remov/i.test(k) && input[k]?.length !== 0)) return;
-  const entries = input.updatedAnnotations ?? input.annotations;
-  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 100) return;
-  const marks = [];
+function annotationBatch(input, allowDeletes) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+  const fields = ['deletedAnnotationIds','deletedAnnotations','removedAnnotations'];
+  if (Object.keys(input).some(k => /delet|remov/i.test(k) && !fields.includes(k))) return;
+  const entries = [], marks = [], deleted = [], ids = new Set();
+  const take = id => {
+    if (typeof id !== 'string' || !id.trim() || id.length > 100 || /[\x00-\x1f\x7f]/.test(id) ||
+        ids.has(id) || ids.size >= 100) return false;
+    ids.add(id);
+    return true;
+  };
+  for (const key of ['updatedAnnotations','annotations',...fields]) {
+    if (!Object.hasOwn(input,key)) continue;
+    if (!Array.isArray(input[key])) return;
+    for (const item of input[key]) {
+      const removal = fields.includes(key);
+      const id = removal && typeof item === 'string' ? item : item?.id;
+      if (!take(id)) return;
+      const flags = ['deleted','isDeleted','isRemoved','_deleted'];
+      if (!removal && flags.some(f => f in item && typeof item[f] !== 'boolean')) return;
+      if (removal || flags.some(f => item[f] === true)) {
+        if (!allowDeletes) return;
+        deleted.push(id);
+      } else entries.push(item);
+    }
+  }
+  if (!ids.size) return;
   const path = value => typeof value === 'string' && /^span#kobo\\?\.\d+\\?\.\d+$/.test(value)
     ? value.slice(5).replaceAll('\\.', '.') : undefined;
   for (const entry of entries) {
@@ -72,7 +93,7 @@ function annotationBatch(input) {
       color:/^#[a-f0-9]{6}$/i.test(entry.highlightColor) ? entry.highlightColor : undefined,
       file:span.chapterFilename, start, end, startChar:span.startChar, endChar:span.endChar});
   }
-  return {marks};
+  return deleted.length ? {marks,deleted} : {marks};
 }
 
 function entitlement(book, base) {
@@ -180,7 +201,8 @@ export function wireless({catalog, password, origin, secret, saveProgress, nativ
         const book = await describe(item);
         if (!book || !assets.has(book.id)) continue;
         const value = await exchange(book);
-        if (value?.notes.length && seen.get(book.id) !== fingerprint(value.notes)) changed.push(book.id);
+        if (value && !value.annotationsHeld && (value.notes.length || (value.allowDeletes && value.hasRemovals)) &&
+            seen.get(book.id) !== (value.annotationRevision ?? fingerprint(value.notes))) changed.push(book.id);
       }
       return json(changed);
     }
@@ -193,20 +215,26 @@ export function wireless({catalog, password, origin, secret, saveProgress, nativ
     const value = await exchange(book);
     if (!value) return unavailable();
     if (marks) {
-      const hash = fingerprint(value.notes);
+      const hash = value.annotationRevision ?? fingerprint(value.notes);
       const etag = 'W/"' + hash + '"';
       if (method === 'GET') {
-        // An empty response must not replace an existing reader's annotations.
-        if (value.notes.length === 0 || headers['if-none-match'] === etag) {
+        // A full set replaces existing highlights. Never send an empty first sync,
+        // or a partial set while the profile is deciding a conflict.
+        if (value.annotationsHeld || (!value.notes.length && !(value.allowDeletes && value.hasRemovals))) {
+          return new Response(null,{status:304});
+        }
+        if (headers['if-none-match'] === etag) {
+          if (value.annotationRevision && seen.get(id) !== hash) await exchange(book,{acknowledged:hash});
           seen.set(id,hash);
           return new Response(null,{status:304,headers:{etag}});
         }
         return json({annotations:value.notes.map(annotation)}, {etag});
       }
       if (method !== 'PATCH') return unavailable();
-      const update = annotationBatch(await readBody());
+      const update = annotationBatch(await readBody(),value.allowDeletes === true);
       if (!update) return new Response(null,{status:422});
       await exchange(book,update);
+      seen.delete(id);
       return new Response(null,{status:204});
     }
     if (method === 'GET') {

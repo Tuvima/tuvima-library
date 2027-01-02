@@ -20022,7 +20022,7 @@
   <data name="ReaderPair_DeleteOff" xml:space="preserve"><value>Deletions stay local.</value></data>
   <data name="Notebook_ReviewTitle" xml:space="preserve"><value>Review changes from {0}</value></data>
   <data name="Notebook_ReviewLocal" xml:space="preserve"><value>Library</value></data>
-  <data name="Notebook_ReviewRemote" xml:space="preserve"><value>Readest</value></data>
+  <data name="Notebook_KeepKobo" xml:space="preserve"><value>Use Kobo version</value></data>
   <data name="Notebook_Deleted" xml:space="preserve"><value>Deleted</value></data>
   <data name="Notebook_Purple" xml:space="preserve"><value>Purple</value></data>
   <data name="Notebook_Pink" xml:space="preserve"><value>Pink</value></data>

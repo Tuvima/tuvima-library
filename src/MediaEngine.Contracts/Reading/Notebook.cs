@@ -31,7 +31,7 @@ public sealed record NotebookItem(
 public sealed record NotebookEdition(Guid AssetId, Guid WorkId, string Title, string ContentHash, string MediaType);
 public sealed record NotebookReview(long Receipt, long Version, Guid AssetId, Guid ItemId, string Title,
     string Device, string? Excerpt, bool LibraryDeleted, string? LibraryNote, string? LibraryColor,
-    bool ReaderDeleted, string? ReaderNote, string? ReaderColor, string? Revision);
+    bool ReaderDeleted, string? ReaderNote, string? ReaderColor, string? Revision, string Reader = "Readest");
 public sealed record NotebookDecision(string Choice, string? Revision, long Receipt = 0, long Version = 0);
 public sealed record NotebookView(NotebookItem[] Items, NotebookEdition[] Editions, NotebookReview[]? Reviews = null);
 public sealed record NotebookBatch(string ContentHash, NotebookSave[] Items);
