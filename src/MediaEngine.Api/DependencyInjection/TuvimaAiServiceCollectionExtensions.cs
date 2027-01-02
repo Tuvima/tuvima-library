@@ -1,8 +1,8 @@
-using MediaEngine.AI.Speech;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Connections;
 using MediaEngine.AI.Features;
 using MediaEngine.AI.Infrastructure;
+using MediaEngine.AI.Speech;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Api.Services;
 using MediaEngine.Application.DependencyInjection;

@@ -97,13 +97,21 @@ public sealed class SubtitleSpeechFitTests
         public bool IsAvailable => true;
         public HardwareCapabilities HardwareCapabilities { get; } = new();
         public Task<MediaProbeResult?> ProbeAsync(string filePath, CancellationToken ct = default) =>
-            Task.FromResult<MediaProbeResult?>(null);
+            Task.FromResult<MediaProbeResult?>(new MediaProbeResult
+            {
+                AudioStreams = [
+                    new(0, "aac", "en", true, IsCommentary: true),
+                    new(1, "aac", "en", false, IsDescriptive: true),
+                    new(2, "aac", "en", false)
+                ]
+            });
         public Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
         public async Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
             IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
+            Assert.Contains("0:a:2", arguments);
             Files.Add(arguments[^1]);
             await File.WriteAllTextAsync(arguments[^1], "sample", ct);
             return (0, "", "");
