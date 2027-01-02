@@ -6320,6 +6320,7 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetDt
   Rating: System.Int32 | nullability=not-null | accessors=get,init
   StackId: System.Guid? | nullability=nullable | accessors=get,init
   StackSize: System.Int32 | nullability=not-null | accessors=get,init
+  GalleryIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetFileDto
   Id: System.Guid | nullability=not-null | accessors=get,init
