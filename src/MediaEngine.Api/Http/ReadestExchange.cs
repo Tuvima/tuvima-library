@@ -12,6 +12,16 @@ namespace MediaEngine.Api.Http;
 // Readest's BookOrbit notes connector uses KOSync credentials but requires its own explicit grant.
 internal static partial class ReadestExchange
 {
+    internal sealed record VersionResponse(string PluginVersion, string ServerVersion, string[] Capabilities);
+    internal sealed record Match(string Hash, int BookId, int BookFileId);
+    internal sealed record MatchResponse(Match[] Matches, string LibraryVersion);
+    internal sealed record Acknowledgement(bool Accepted);
+    internal sealed record Annotation(long ServerId, long Version, string Key, string Datetime, string DatetimeUpdated,
+        string Drawer, string Color, string Text, string? Note, string PosFormat, string Pos0, string? Pos1);
+    internal sealed record Changes(List<Annotation> Add, List<Annotation> Edit, Annotation[] Delete);
+    internal sealed record BookResult(string Hash, int BookId, Changes ToApply, bool More, int SkippedNoPosition);
+    internal sealed record Exchange(BookResult[] Results, string[] Unmatched);
+
     private sealed record Request(Book[] Books);
     private sealed record Book(string Hash, Key[]? Keys, Mark[]? Changes, Ack[]? Applied);
     private sealed record Key(string K);
@@ -27,7 +37,7 @@ internal static partial class ReadestExchange
     }
 
     internal static IResult Version(HttpContext context) => Granted(context)
-        ? Results.Ok(new { pluginVersion = "1", serverVersion = "1", capabilities = Array.Empty<string>() })
+        ? Results.Ok(new VersionResponse("1", "1", []))
         : Results.Forbid();
 
     internal static Task<IResult> MatchAsync(HttpContext context, CancellationToken ct) =>
@@ -80,7 +90,7 @@ internal static partial class ReadestExchange
             }
             if (action == "match")
             {
-                return Results.Ok(new { matches = new[] { new { book.Hash, bookId = 1, bookFileId = 1 } }, libraryVersion = "1" });
+                return Results.Ok(new MatchResponse([new(book.Hash, 1, 1)], "1"));
             }
             var receipts = new ReadestReceipts(services.GetRequiredService<IDatabaseConnection>(), delivery);
             if (action == "ack")
@@ -93,7 +103,7 @@ internal static partial class ReadestExchange
                 {
                     await receipts.AcknowledgeAsync(ack.ServerId, ack.Version, ct);
                 }
-                return Results.Ok(new { accepted = true });
+                return Results.Ok(new Acknowledgement(true));
             }
             return await SyncAsync(services, delivery, receipts, book, file, ct);
         }

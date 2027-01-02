@@ -148,8 +148,8 @@ internal static partial class ReadestExchange
             }
         }
 
-        var add = new List<object>();
-        var edit = new List<object>();
+        var add = new List<Annotation>();
+        var edit = new List<Annotation>();
         var more = false;
         foreach (var item in items)
         {
@@ -187,24 +187,11 @@ internal static partial class ReadestExchange
             }
             touched.Add(key);
             var target = known.Contains(key) ? edit : add;
-            target.Add(new
-            {
-                serverId = receipt.Id,
-                receipt.Version,
-                key,
-                mark.Datetime,
-                datetimeUpdated = DateTime.UtcNow.ToString(Stamp, CultureInfo.InvariantCulture),
-                drawer = mark.Drawer ?? "lighten",
-                color = mark.Color ?? "yellow",
-                text = mark.Text ?? "",
-                mark.Note,
-                mark.PosFormat,
-                mark.Pos0,
-                mark.Pos1,
-            });
+            target.Add(new Annotation(receipt.Id, receipt.Version, key, mark.Datetime,
+                DateTime.UtcNow.ToString(Stamp, CultureInfo.InvariantCulture), mark.Drawer ?? "lighten",
+                mark.Color ?? "yellow", mark.Text ?? "", mark.Note, mark.PosFormat, mark.Pos0, mark.Pos1));
         }
-        var toApply = new { add, edit, delete = Array.Empty<object>() };
-        var result = new { book.Hash, bookId = 1, toApply, more, skippedNoPosition = 0 };
-        return Results.Ok(new { results = new[] { result }, unmatched = Array.Empty<string>() });
+        var result = new BookResult(book.Hash, 1, new Changes(add, edit, []), more, 0);
+        return Results.Ok(new Exchange([result], []));
     }
 }
