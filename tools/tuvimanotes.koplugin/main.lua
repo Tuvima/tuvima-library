@@ -70,7 +70,7 @@ function Notes:sync()
     if #ack.applied + #ack.deleted > 0 then
         assert(request(settings, "annotations/exchange-ack", ack).accepted)
     end
-    local summary = string.format("Tuvima notes: %d sent, %d applied, %d removed here, %d skipped.",
+    local summary = string.format("Library notes: %d sent, %d applied, %d removed here, %d skipped.",
         #book.changes, #ack.applied, #ack.deleted, skipped)
     return summary .. (more and " Sync again for more." or " Check Notebook for conflicts.")
 end
@@ -81,13 +81,13 @@ end
 
 function Notes:addToMainMenu(items)
     items.tuvimanotes = {
-        text="Sync Tuvima notes",
+        text="Sync Library notes",
         enabled_func=function() return self.ui.rolling and self.ui.kosync ~= nil end,
         callback=function()
             NetworkMgr:runWhenOnline(function()
                 local ok, message = pcall(self.sync, self)
                 UIManager:show(InfoMessage:new{ text=ok and message or
-                    "Sync incomplete. Check Progress sync sign-in, the selected EPUB and Tuvima notes permission, then retry." })
+                    "Sync incomplete. Check Progress sync sign-in, the selected EPUB and Library notes permission, then retry." })
             end)
         end,
     }
