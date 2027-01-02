@@ -302,7 +302,7 @@ public sealed class PlainKindLookupRefusalTests : IDisposable
             new TextTrackRepository(_db),
             [lyrics],
             new AssetPathService(Path.Combine(_tempRoot, "assets")),
-            NullLogger<TextTrackEnrichmentWorker>.Instance,
+            NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis(),
             configurationLoader: _libraries);
 
         var refused = await worker.EnrichAsync(audio.AssetId, TextTrackKind.Lyrics);

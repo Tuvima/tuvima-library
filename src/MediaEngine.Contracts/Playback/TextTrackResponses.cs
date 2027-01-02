@@ -107,6 +107,12 @@ public sealed record TextTrackAlternativeDto
 
     /// <summary>Seconds the result is longer (positive) or shorter (negative) than the song, or the file's end against the film's length.</summary>
     public double? length_difference_seconds { get; init; }
+
+    /// <summary>Sampled speech and cue overlap (0–100) at the offered timing, absent if unmeasured.</summary>
+    public int? speech_overlap_percent { get; init; }
+
+    /// <summary>Signed correction to this provider copy. Zero confirms timing, null indicates no reliable offset.</summary>
+    public int? speech_offset_ms { get; init; }
 }
 
 /// <summary>One line of a result's preview. <c>at_seconds</c> is set for subtitles only.</summary>

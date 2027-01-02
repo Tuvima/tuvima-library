@@ -41,7 +41,7 @@ public sealed class TextTrackAlternativesTests : IDisposable
             _tracks,
             [_source],
             new AssetPathService(_central),
-            NullLogger<TextTrackEnrichmentWorker>.Instance);
+            NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
         var album = _world.AddParent("Music", "The Best Of");
         var path = MoveFileWorld.WriteFile(files.Managed, "inbox/001 Song.flac", "audio");
         _assetId = _world.AddChild(album, "Music", "Song", 1, filePath: path).Item3!.Value;

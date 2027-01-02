@@ -4,6 +4,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Providers;
+using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Workers;
@@ -31,7 +32,9 @@ public sealed record TextTrackAlternative(
     IReadOnlyList<TextTrackPreviewLine>? PreviewLines = null,
     double? EndsAtSeconds = null,
     string? LengthCheck = null,
-    double? LengthDifferenceSeconds = null);
+    double? LengthDifferenceSeconds = null,
+    int? SpeechOverlapPercent = null,
+    int? SpeechOffsetMs = null);
 
 /// <summary>One line of a result's preview: the words, and (subtitles) the second at which they appear.</summary>
 public sealed record TextTrackPreviewLine(double? AtSeconds, string Text);
@@ -180,7 +183,7 @@ public sealed partial class TextTrackEnrichmentWorker
                 var download = kind == TextTrackKind.Lyrics || (!deferSubtitlePreview && items.Count == 0)
                     ? await TryDownloadAsync(provider, candidate, ct).ConfigureAwait(false)
                     : null;
-                items.Add(BuildAlternative(kind, provider, candidate, download, current, session.Lookup!.DurationSeconds));
+                items.Add(await BuildPreviewAsync(kind, provider, candidate, download, current, session.Lookup!, ct).ConfigureAwait(false));
             }
         }
 
@@ -270,7 +273,7 @@ public sealed partial class TextTrackEnrichmentWorker
 
             var download = await TryDownloadAsync(source, chosen, ct).ConfigureAwait(false);
             var save = System.Diagnostics.Stopwatch.StartNew();
-            var saved = download is null ? null : await SaveDownloadAsync(session.Asset!, download, ct).ConfigureAwait(false);
+            var saved = download is null ? null : await SaveDownloadAsync(session.Asset!, download, session.Lookup!, ct).ConfigureAwait(false);
             _logger.LogDebug("Saving {Kind} from {Provider} took {ElapsedMs} ms, saved {Saved}", kind, source.Name, save.ElapsedMilliseconds, saved is not null);
             if (saved is null)
             {
@@ -383,6 +386,28 @@ public sealed partial class TextTrackEnrichmentWorker
             _logger.LogDebug(ex, "Could not fetch a {Provider} result for a preview", provider.Name);
             return null;
         }
+    }
+
+    // Measure only files the user has already requested. A hit list never spends extra download credits.
+    private async Task<TextTrackAlternative> BuildPreviewAsync(
+        TextTrackKind kind, ITextTrackProvider provider, TextTrackCandidate candidate, TextTrackDownload? download,
+        TextTrack? current, TextTrackLookup lookup, CancellationToken ct)
+    {
+        SubtitleFit? fit = null;
+        if (kind == TextTrackKind.Subtitles && download is not null)
+        {
+            var normalized = SubtitleNormalizer.NormalizeToWebVtt(download.Content, download.SourceFormat);
+            fit = await CheckSpeechAsync(lookup, download, normalized, ct).ConfigureAwait(false);
+            if (fit?.AlignedWebVtt is { } shifted)
+            {
+                download = download with { Content = shifted, SourceFormat = "vtt" };
+            }
+        }
+        return BuildAlternative(kind, provider, candidate, download, current, lookup.DurationSeconds) with
+        {
+            SpeechOverlapPercent = fit?.ScorePercent,
+            SpeechOffsetMs = fit?.OffsetMs,
+        };
     }
 
     /// <summary>Everything the results list says about one result: its own name, the words (or the first lines), and the length check.</summary>
@@ -522,7 +547,8 @@ public sealed partial class TextTrackEnrichmentWorker
                 return new("Unavailable", null, "The result could not be read.");
             }
 
-            return new("Found", BuildAlternative(kind, source, chosen, download, null, session.Lookup!.DurationSeconds), string.Empty);
+            var item = await BuildPreviewAsync(kind, source, chosen, download, null, session.Lookup!, ct).ConfigureAwait(false);
+            return new("Found", item, string.Empty);
         }
 
         return new("NotFound", null, "That result is no longer offered by the source.");

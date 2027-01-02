@@ -89,7 +89,7 @@ public sealed class SubdlPreferenceContinuityTests
         {
             var worker = new TextTrackEnrichmentWorker(assetRepo, workRepo, canonicalRepo, bridgeRepo,
                 trackRepo, [new DownloadProvider()], new AssetPathService(temp),
-                NullLogger<TextTrackEnrichmentWorker>.Instance);
+                NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
 
             var result = await worker.EnrichAsync(assetId, TextTrackKind.Subtitles);
 

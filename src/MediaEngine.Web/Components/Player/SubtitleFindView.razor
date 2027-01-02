@@ -13,7 +13,7 @@
    Engine's own message. With no source switched on (checked once without contacting a source) nothing is searched. *@
 <AppPickResultDialog Title="@L["AudioSubtitles_FindTitle"].Value" Visible="true" CoverShape="AppPickCoverShape.Portrait"
                      SearchText="@SearchText" Results="@Results" Loading="@(!NoSource && Presenter.Loading)" LoadingText="@SearchingText"
-                     Busy="@(Presenter.ChoosingSourceId is not null)" Problem="@ProblemText"
+                     Busy="@(Presenter.ChoosingSourceId is not null)" Problem="@ProblemText" BestMatchKey="@BestTimingMatch"
                      OnSearch="SearchAsync" OnUse="UseAsync" OnSelect="SelectAsync" OnCancel="CloseAsync">
     <Filters>
         @if (!NoSource && ShowsLanguage)
@@ -86,6 +86,21 @@
 
     // The Engine's confidence is the source's base score plus how much of the release name matches the file's own, so a high one reads as the same release.
     private const double SameReleaseConfidence = 0.9;
+
+    // Compare only files already previewed. Avoid additional provider calls and keep keyboard focus on the same row.
+    private string? BestTimingMatch
+    {
+        get
+        {
+            if (Presenter.Response?.items is not { } items || !items.Any(item => item.speech_overlap_percent.HasValue))
+            {
+                return null;
+            }
+            var best = items.Where(item => item.speech_offset_ms.HasValue && item.speech_overlap_percent.HasValue)
+                .OrderByDescending(item => item.speech_overlap_percent).FirstOrDefault();
+            return best is null ? string.Empty : KeyOf(best);
+        }
+    }
 
     private Action? _changed;
     private TextTrackAlternativesResponse? _mapped;

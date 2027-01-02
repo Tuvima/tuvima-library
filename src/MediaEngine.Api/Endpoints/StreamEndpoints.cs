@@ -1121,6 +1121,8 @@ public static class StreamEndpoints
         ends_at_seconds = item.EndsAtSeconds,
         length_check = item.LengthCheck,
         length_difference_seconds = item.LengthDifferenceSeconds,
+        speech_overlap_percent = item.SpeechOverlapPercent,
+        speech_offset_ms = item.SpeechOffsetMs,
     };
 
     private static bool IsValidSearchText(string? value) =>

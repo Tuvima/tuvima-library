@@ -16391,6 +16391,15 @@
   <data name="PickResult_FitsTheFilm" xml:space="preserve">
     <value>Fits the film</value>
   </data>
+  <data name="PickResult_SpeechUncertain" xml:space="preserve">
+    <value>{0}% speech overlap · Timing uncertain, no adjustment</value>
+  </data>
+  <data name="PickResult_SpeechAligned" xml:space="preserve">
+    <value>{0}% speech overlap · Timing matches</value>
+  </data>
+  <data name="PickResult_SpeechAdjusted" xml:space="preserve">
+    <value>{0}% speech overlap after auto-sync ({1} s)</value>
+  </data>
   <data name="PickResult_EndsMinutesShortOfFilm" xml:space="preserve">
     <value>Ends {0} minutes short of the film</value>
   </data>

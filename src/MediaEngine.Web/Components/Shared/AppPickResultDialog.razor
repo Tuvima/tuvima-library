@@ -84,7 +84,7 @@
                                 {
                                     <span class="app-pick-result__pill app-pick-result__pill--note" data-pick-note>@result.Note</span>
                                 }
-                                @if (index == 0)
+                                @if (BestMatchKey is null ? index == 0 : BestMatchKey == result.Key)
                                 {
                                     <span class="app-pick-result__pill" data-pick-best>@L["PickResult_BestMatch"]</span>
                                 }
@@ -156,6 +156,9 @@
 
     /// <summary>True while the chosen result is being used; the rows and Use this wait.</summary>
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Update the badge without moving rows or changing the person's selection. Empty means no reliable match.</summary>
+    [Parameter] public string? BestMatchKey { get; set; }
 
     /// <summary>One plain sentence shown when there are no results (and no <see cref="Empty"/> block).</summary>
     [Parameter] public string? Message { get; set; }

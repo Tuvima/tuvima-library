@@ -45,7 +45,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
             new TextTrackRepository(files.Database),
             [_source],
             new AssetPathService(Path.Combine(files.Managed, ".library")),
-            NullLogger<TextTrackEnrichmentWorker>.Instance);
+            NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
         _worker = new TextTrackRefreshOperationWorker(_operations, _signals, enrichment, NullLogger<TextTrackRefreshOperationWorker>.Instance);
         var album = _world.AddParent("Music", "The Best Of");
         var path = MoveFileWorld.WriteFile(files.Managed, "inbox/001 Song.flac", "audio");

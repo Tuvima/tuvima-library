@@ -36,6 +36,7 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
     private readonly ITvEpisodeCrosswalk? _episodeCrosswalk;
     private readonly ILibraryKindSource? _kindSource;
     private readonly IPluginAccessGate? _accessGate;
+    private readonly ISubtitleSpeechAnalysis _speechAnalysis;
 
     public TextTrackEnrichmentWorker(
         IMediaAssetRepository assetRepo,
@@ -46,6 +47,7 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
         IEnumerable<ITextTrackProvider> providers,
         AssetPathService assetPaths,
         ILogger<TextTrackEnrichmentWorker> logger,
+        ISubtitleSpeechAnalysis speechAnalysis,
         ITextTrackExportService? textTrackExportService = null,
         IConfigurationLoader? configurationLoader = null,
         ITvEpisodeCrosswalk? episodeCrosswalk = null,
@@ -53,6 +55,7 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
         IPluginAccessGate? accessGate = null,
         ICanonicalValueArrayRepository? arrayRepo = null)
     {
+        _speechAnalysis = speechAnalysis;
         _arrayRepo = arrayRepo;
         _accessGate = accessGate;
         _kindSource = kindSource;
@@ -264,7 +267,7 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
                     continue;
                 }
 
-                var saved = await SaveDownloadAsync(asset, download, ct).ConfigureAwait(false);
+                var saved = await SaveDownloadAsync(asset, download, lookup, ct).ConfigureAwait(false);
                 if (saved is not null)
                 {
                     // An existing preference may have been selected by the user, including a
@@ -769,7 +772,17 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
             subtitleContext);
     }
 
-    private async Task<TextTrack?> SaveDownloadAsync(MediaAsset asset, TextTrackDownload download, CancellationToken ct)
+    private async Task<SubtitleFit?> CheckSpeechAsync(TextTrackLookup lookup, TextTrackDownload download, string webVtt, CancellationToken ct)
+    {
+        if (lookup.MediaType is not (MediaType.Movies or MediaType.TV)
+            || download.Candidate.Kind != TextTrackKind.Subtitles || download.Candidate.IsForced)
+        {
+            return null;
+        }
+        return await _speechAnalysis.AnalyzeAsync(lookup.Asset.FilePathRoot, lookup.DurationSeconds, webVtt, ct).ConfigureAwait(false);
+    }
+
+    private async Task<TextTrack?> SaveDownloadAsync(MediaAsset asset, TextTrackDownload download, TextTrackLookup lookup, CancellationToken ct)
     {
         var candidate = download.Candidate;
         var plainLyrics = candidate.Kind == TextTrackKind.Lyrics
@@ -777,6 +790,11 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
         var normalized = candidate.Kind == TextTrackKind.Lyrics
             ? plainLyrics ? download.Content.Trim() : LrcParser.Normalize(download.Content)
             : SubtitleNormalizer.NormalizeToWebVtt(download.Content, download.SourceFormat);
+        if (candidate.Kind == TextTrackKind.Subtitles)
+        {
+            var fit = await CheckSpeechAsync(lookup, download, normalized, ct).ConfigureAwait(false);
+            normalized = fit?.AlignedWebVtt ?? normalized;
+        }
         var extension = candidate.Kind == TextTrackKind.Lyrics ? plainLyrics ? ".txt" : ".lrc" : ".vtt";
         var kindName = candidate.Kind == TextTrackKind.Lyrics ? "Lyrics" : "Subtitles";
         var sourceIdentity = string.IsNullOrWhiteSpace(candidate.SourceId) ? candidate.SourceUrl : candidate.SourceId;

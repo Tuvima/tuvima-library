@@ -150,7 +150,7 @@ public sealed class TextTrackUnreachableSourceTests
         {
             var worker = new TextTrackEnrichmentWorker(
                 assetRepo, workRepo, canonicalRepo, bridgeRepo, trackRepo, sources, new AssetPathService(temp),
-                NullLogger<TextTrackEnrichmentWorker>.Instance);
+                NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
             return await worker.EnrichAsync(assetId, TextTrackKind.Lyrics);
         }
         finally
