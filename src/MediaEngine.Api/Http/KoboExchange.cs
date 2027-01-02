@@ -41,9 +41,10 @@ internal static class KoboExchange
         try
         {
             await using var original = File.OpenRead(asset.FilePathRoot);
-            if (original.Length > EpubMetadataTagger.DeliveryLimit ||
-                (await new AssetHasher().ComputeAsync(asset.FilePathRoot, ct)).Hex != asset.ContentHash)
-                return ApiErrors.Conflict("Publication changed or too large.");
+            if (original.Length > EpubMetadataTagger.DeliveryLimit)
+                return ApiErrors.Unprocessable("Publication too large for a Kobo copy.");
+            if ((await new AssetHasher().ComputeAsync(asset.FilePathRoot, ct)).Hex != asset.ContentHash)
+                return ApiErrors.Conflict("Publication changed.");
             var originalHash = Convert.ToHexStringLower(await SHA256.HashDataAsync(original, ct));
             var copy = new FileStream(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew,
                 FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
@@ -177,7 +178,8 @@ internal static class KoboExchange
     {
         if (!cfi.StartsWith("epubcfi(", StringComparison.Ordinal) || !cfi.EndsWith(')') || cfi.Contains(',')) return null;
         var path = cfi[8..^1];
-        if (path.IndexOf('[') is var open && open >= 0)
+        var open = path.IndexOf('[');
+        if (open >= 0)
         {
             var close = path.IndexOf(']');
             if (close <= open || close + 1 != path.IndexOf('!') ||
@@ -194,8 +196,11 @@ internal static class KoboExchange
 
     private static string? Range(List<KoboAnchor> anchors, Mark mark)
     {
-        var start = anchors.FindIndex(a => a.File == mark.File && a.Id == mark.Start);
-        var end = anchors.FindIndex(a => a.File == mark.File && a.Id == mark.End);
+        var file = anchors.FirstOrDefault(a => a.File == mark.File || a.Chapter == mark.File)?.File;
+        if (file == null || anchors.Any(a => (a.Chapter == mark.File || a.File == mark.File) && a.File != file))
+            return null;
+        var start = anchors.FindIndex(a => a.File == file && a.Id == mark.Start);
+        var end = anchors.FindIndex(a => a.File == file && a.Id == mark.End);
         if (start < 0 || end < start || !anchors[start].ValidOffset(mark.StartChar) || !anchors[end].ValidOffset(mark.EndChar) ||
             (start == end && mark.EndChar <= mark.StartChar)) return null;
         if (!string.IsNullOrWhiteSpace(mark.Text))

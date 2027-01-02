@@ -238,12 +238,20 @@ export function wireless({catalog, password, origin, secret, saveProgress, nativ
       if (!details) continue;
       const record = native ? await exchange(details) : null;
       const position = readingState(details.id, record?.position);
-      const value = fingerprint(details.version, book.title, book.author, book.updated, position);
+      const prior = previous?.get(details.id);
+      const metadata = fingerprint(details.version, book.title, book.author, book.updated);
+      const progress = fingerprint(position);
       issued.set(details.id, book.id);
-      current.set(details.id, value);
-      if (previous?.get(details.id) === value) continue;
-      const action = previous?.has(details.id) ? 'ChangedEntitlement' : 'NewEntitlement';
-      changes.push({[action]:{...entitlement(details, base), ...(position ? {ReadingState:position} : {})}});
+      current.set(details.id, {metadata, progress});
+      if (!prior) {
+        changes.push({NewEntitlement:{...entitlement(details, base), ...(position ? {ReadingState:position} : {})}});
+        continue;
+      }
+      if (prior.metadata !== metadata) {
+        changes.push({ChangedProductMetadata:{BookMetadata:entitlement(details, base).BookMetadata}});
+      }
+      // A reading-only delta must not trigger another acquisition or reset a local position.
+      if (position && prior.progress !== progress) changes.push({ChangedReadingState:{ReadingState:position}});
     }
     for (const [id, asset] of issued) assets.set(id, asset);
     for (const id of assets.keys()) {

@@ -173,7 +173,8 @@ test('automatic pairing carries the exact delivered location and device annotati
   assert.deepEqual(saved.CurrentBookmark.Location,location);
   position.span = 'kobo.2.1';
   const delta = await (await adapter('GET',path+'library/sync',{'x-kobo-synctoken':token})).json();
-  assert.equal(delta[0].ChangedEntitlement.ReadingState.CurrentBookmark.Location.Value,'kobo.2.1');
+  assert.equal(delta.length,1);
+  assert.equal(delta[0].ChangedReadingState.ReadingState.CurrentBookmark.Location.Value,'kobo.2.1');
 
   const root = '/api/v3/content/';
   const route = root+id+'/annotations';
