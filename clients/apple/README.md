@@ -87,9 +87,10 @@ the 2048 px preview, not the original, to save space, under the same storage lim
 (View opens it from the device). Kept photos are fetched in the foreground, one after another, reported with
 `kind: "photo"` and a `photo_item_id`, and removed when the Engine's list no longer shows them (the photo was deleted
 or this person can no longer see it, and the app then sends the Engine a delete so a hidden row stops counting); a refusal (409) because the device's list is full stops the keeping and says "This device has reached its offline limit."; the photo viewer and the timeline read the device's copy first, and the
-timeline falls back to the kept photos when the server cannot be reached. Videos are not kept. Books and comics are
-not downloaded by this app yet; `LocalBookFiles` in `Shared/OfflineModels.swift` is the unwired hook for a future
-reader. The pure rules are in `Shared/OfflineLogic.swift`.
+timeline falls back to the kept photos when the server cannot be reached. Videos are not kept. On iPhone use Download from book or comic details, then Read in Downloads. Supported copies include
+simple text EPUBs, consecutively numbered JPG or PNG comics in CBZ, and unlocked PDFs up to 256 MiB.
+Keep the app open until the copy is ready. Earlier EPUB mentions and private notes are available offline.
+Position conflicts need review in Library. Device qualification remains pending.
 
 Photos and videos are opt-in. The connect screen has a separate toggle, **Allow access to my photos
 and videos**, off by default. Only when it is on does the app add the three `view.*` scopes to the

@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Network
 import TuvimaCore
 
@@ -130,6 +131,8 @@ final class OfflineDownloadManager: NSObject, ObservableObject, URLSessionDownlo
     fileprivate var api: TuvimaAPIClient?
     fileprivate var activeProfile: UUID?
     func hasActiveProfile(_ id: UUID) -> Bool { activeProfile == id }
+    @Published private(set) var fetchingBook: UUID?
+    var readingCopy: String?
     fileprivate var states: [UUID: OfflineState] = [:]
     fileprivate var preparing: [UUID: Task<Void, Never>] = [:]
     fileprivate var photoQueue: Task<Void, Never>?
@@ -322,6 +325,8 @@ extension OfflineDownloadManager {
         guard let api else { return }
         let signedIn = await api.currentProfileID
         if signedIn != activeProfile {
+            fetchingBook = nil
+            readingCopy = nil
             // Another person (or nobody) is using the app: stop preparing the previous person's downloads.
             for task in preparing.values { task.cancel() }
             preparing = [:]
@@ -481,6 +486,8 @@ extension OfflineDownloadManager {
         records = []
         liveBytes = [:]
         activeProfile = nil
+        fetchingBook = nil
+        readingCopy = nil
         if let root = try? OfflineFiles.root() {
             // Best effort: anything left is purged again by the next sign-in's sync.
             try? FileManager.default.removeItem(at: root)
@@ -604,6 +611,7 @@ extension OfflineDownloadManager {
         liveBytes[assetID] = nil
         mutate(profile) { current in
             current.records.removeAll { $0.assetId == assetID }
+            if held.itemKind == .book, current.journals?[assetID]?.hasEdits != true { current.journals?[assetID] = nil }
             current.progress.removeAll { $0.assetId == assetID && !$0.pending }
         }
     }
@@ -887,6 +895,8 @@ extension OfflineDownloadManager {
             if !(await self.stillBound(api, syncGuard)) { return }
             _ = await self.replayProgress(api, profile, syncGuard)
             if !(await self.stillBound(api, syncGuard)) { return }
+            await self.syncBooks(api, profile, syncGuard)
+            if !(await self.stillBound(api, syncGuard)) { return }
             await self.refreshProgress(api, profile, syncGuard)
         }
     }
@@ -1059,7 +1069,7 @@ extension OfflineDownloadManager {
     /// Takes the Engine's progress for finished downloads that were not played offline since, so a title watched
     /// elsewhere resumes from the right place. Progress waiting to be replayed is never replaced.
     fileprivate func refreshProgress(_ api: TuvimaAPIClient, _ profile: UUID, _ syncGuard: SyncGuard) async {
-        for held in state(profile).records where held.isComplete && !held.isPhoto {
+        for held in state(profile).records where held.isComplete && held.itemKind == .variant {
             if !(await stillBound(api, syncGuard)) { return }
             let existing = state(profile).progress.first { $0.assetId == held.assetId }
             if existing?.pending == true { continue }
@@ -1305,6 +1315,162 @@ extension OfflineDownloadManager {
         case .http(let status, _): return OfflineLogic.isPermanentHttpFailure(status)
         case .photoAccessDenied: return true
         default: return false
+        }
+    }
+}
+
+// Reading uses the original bytes and a separate authorization path from transcoded playback.
+final class BookTransfer: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
+    static func download(_ request: URLRequest, manifest: ReadingManifest) async throws -> URL {
+        let session = URLSession(configuration: .ephemeral, delegate: BookTransfer(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (file, response) = try await session.download(for: request)
+        do {
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  try verified(file, manifest) else { throw TuvimaClientError.invalidServer }
+            return file
+        } catch {
+            try? FileManager.default.removeItem(at: file)
+            throw error
+        }
+    }
+
+    static func verified(_ file: URL, _ manifest: ReadingManifest) throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        guard try handle.seekToEnd() == UInt64(manifest.bytes) else { return false }
+        try handle.seek(toOffset: 0)
+        var digest = SHA256()
+        while let data = try handle.read(upToCount: 262144), !data.isEmpty {
+            try Task.checkCancellation()
+            digest.update(data: data)
+        }
+        return digest.finalize().map { String(format: "%02x", $0) }.joined() == manifest.sha256
+    }
+}
+
+@MainActor
+extension OfflineDownloadManager {
+    func keepBook(_ asset: UUID, entity: String) {
+        guard let api, let profile = activeProfile, record(for: asset) == nil else { return }
+        guard fetchingBook == nil else { notice = "A book is already downloading."; return }
+        let operation = UUID()
+        fetchingBook = operation
+        notice = "Downloading for offline reading…"
+        Task { @MainActor in
+            defer { if fetchingBook == operation { fetchingBook = nil } }
+            guard let scope = SyncGuard.start(expectedProfile: profile, current: await api.profileBinding),
+                  fetchingBook == operation else { return }
+            do {
+                try await ProfileScope.$bound.withValue(scope.binding) {
+                    let info = try await api.publication(asset)
+                    guard fetchingBook == operation, info.fits(available: Self.capBytes - usedBytes) else {
+                        throw TuvimaClientError.invalidServer
+                    }
+                    let prior = state(profile).journals?[asset]
+                    if let prior, prior.manifest.sha256 != info.sha256 || prior.manifest.hash != info.hash {
+                        notice = "A different edition still has edits waiting to sync."
+                        return
+                    }
+                    var journal = prior ?? BookJournal(info)
+                    if journal.pending == nil {
+                        let resume = try await api.bookProgress(asset, journal: journal)
+                        let sent = journal
+                        journal.apply(resume, sent: sent)
+                    }
+                    let request = try await api.bookRequest(asset, manifest: info)
+                    let file = try await BookTransfer.download(request, manifest: info)
+                    defer { try? FileManager.default.removeItem(at: file) }
+                    guard await stillBound(api, scope), fetchingBook == operation, activeProfile == profile,
+                          record(for: asset) == nil, state(profile).journals?[asset] == prior,
+                          info.fits(available: Self.capBytes - usedBytes) else { throw TuvimaClientError.profileChanged }
+                    let name = UUID().uuidString + "." + info.format
+                    let target = try OfflineFiles.file(profile: profile, name: name)
+                    try FileManager.default.moveItem(at: file, to: target)
+                    let now = Date()
+                    let held = DownloadRecord(assetId: asset, title: info.title, subtitle: info.author, entityType: entity,
+                        profileKey: "reading", state: .complete, bytesDone: info.bytes, totalBytes: info.bytes,
+                        storedAt: now, expiresAt: now.addingTimeInterval(86400 * Double(info.days)),
+                        fileName: name, kind: .book)
+                    mutate(profile) {
+                        $0.records.append(held)
+                        if $0.journals == nil { $0.journals = [:] }
+                        $0.journals?[asset] = journal
+                    }
+                    notice = "Ready to read in Downloads."
+                }
+            } catch {
+                if fetchingBook == operation { notice = "Unable to save the book. Check access, space and the 256 MB file limit." }
+            }
+        }
+    }
+
+    func journal(for held: DownloadRecord) -> BookJournal? {
+        guard let profile = activeProfile, held.itemKind == .book, let name = held.fileName,
+              record(for: held.assetId)?.fileName == name, let expiry = held.expiresAt, expiry > Date() else { return nil }
+        return state(profile).journals?[held.assetId]
+    }
+
+    func openBook(_ held: DownloadRecord) throws -> URL {
+        guard let profile = activeProfile, let name = held.fileName, journal(for: held) != nil else {
+            throw TuvimaClientError.profileChanged
+        }
+        readingCopy = name
+        return try OfflineFiles.file(profile: profile, name: name)
+    }
+
+    func editBook(_ held: DownloadRecord, change: (inout BookJournal) -> Void) {
+        guard let profile = activeProfile, var value = journal(for: held) else { return }
+        change(&value)
+        mutate(profile) { $0.journals?[held.assetId] = value }
+        scheduleSync()
+    }
+
+    fileprivate func syncBooks(_ api: TuvimaAPIClient, _ profile: UUID, _ scope: SyncGuard) async {
+        for (asset, sent) in state(profile).journals ?? [:] {
+            guard await stillBound(api, scope), activeProfile == profile else { return }
+            let current: ReadingManifest
+            do { current = try await api.publication(asset) }
+            catch TuvimaClientError.http(let status, _) where [403, 404, 410].contains(status) {
+                guard await stillBound(api, scope), activeProfile == profile else { return }
+                if let copy = record(for: asset), copy.itemKind == .book { removeLocalCopy(profile, copy) }
+                mutate(profile) { $0.journals?[asset] = nil }
+                continue
+            } catch { continue }
+            guard await stillBound(api, scope), activeProfile == profile else { return }
+            guard current.sha256 == sent.manifest.sha256, current.hash == sent.manifest.hash else {
+                if let copy = record(for: asset), copy.itemKind == .book { removeLocalCopy(profile, copy) }
+                notice = "A book changed. Its previous edits cannot be applied to the new edition."
+                continue
+            }
+            for note in sent.notes where note.pending {
+                do {
+                    try await api.sendBookNote(asset, hash: current.hash, note: note)
+                    guard await stillBound(api, scope), activeProfile == profile else { return }
+                    mutate(profile) { state in
+                        if let i = state.journals?[asset]?.notes.firstIndex(where: { $0.id == note.id }) {
+                            state.journals?[asset]?.notes[i].pending = false
+                        }
+                    }
+                } catch { break }
+            }
+            guard await stillBound(api, scope), activeProfile == profile else { return }
+            if sent.pending != nil || record(for: asset)?.fileName != readingCopy {
+                if let answer = try? await api.bookProgress(asset, journal: sent) {
+                    guard await stillBound(api, scope), activeProfile == profile else { return }
+                    if sent.pending != nil || record(for: asset)?.fileName != readingCopy {
+                        mutate(profile) { $0.journals?[asset]?.apply(answer, sent: sent) }
+                    }
+                }
+            }
+            if record(for: asset) == nil, let value = state(profile).journals?[asset], !value.hasEdits {
+                mutate(profile) { $0.journals?[asset] = nil }
+            }
         }
     }
 }

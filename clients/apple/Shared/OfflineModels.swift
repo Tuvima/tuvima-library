@@ -11,8 +11,7 @@ public enum DownloadState: String, Codable, Sendable {
 }
 
 /// What a stored item is, as the Engine's device download list names it (`kind`). A `variant` is a prepared video or
-/// audio copy, a `photo` is a 2048 px preview of a View photo. `book` is reserved: the Engine refuses it until books
-/// reach the native apps, and nothing in this app creates one yet.
+/// audio copy, a `photo` is a 2048 px preview of a View photo. Books use the separate offline reading manifest.
 public enum OfflineKind: String, Codable, Sendable {
     case variant, photo, book
 
@@ -364,6 +363,7 @@ public protocol LocalBookFiles {
 /// progress recorded offline.
 public struct OfflineState: Codable, Equatable, Sendable {
     public var records: [DownloadRecord]
+    public var journals: [UUID: BookJournal]?
     public var reports: [PendingReport]
     public var progress: [OfflineProgressEntry]
 
