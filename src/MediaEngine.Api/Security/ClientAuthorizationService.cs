@@ -242,14 +242,15 @@ public sealed class ClientAuthorizationService(
 
     public async Task<ReaderPairingResponse?> PairReaderAsync(
         string name, Guid account, Guid profile, CancellationToken ct, bool approvedWithTuvimaId = false,
-        bool koReaderProgress = false)
+        bool koReaderProgress = false, bool koboSync = false)
     {
+        koReaderProgress |= koboSync;
         const string client = "tuvima-mobile";
         var pending = await BeginAsync(new DeviceAuthorizationRequest
         {
             ClientId = client,
-            ClientName = koReaderProgress ? "KOReader" : "OPDS",
-            ClientVersion = "1.2",
+            ClientName = koboSync ? "Kobo" : koReaderProgress ? "KOReader" : "OPDS",
+            ClientVersion = koboSync ? "kobo-1" : "1.2",
             DeviceName = RequiredText(name, nameof(name), 100),
             DeviceClass = "mobile",
             Scope = koReaderProgress ? JoinScopes(ReaderSyncScopes) : ClientApiScopes.LibraryRead,

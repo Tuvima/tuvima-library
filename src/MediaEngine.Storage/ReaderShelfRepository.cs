@@ -17,7 +17,7 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
         SELECT d.scopes, d.enriched_epub, d.reader_next, d.reader_catalog_at, d.reader_progress_at
         FROM client_devices d
         WHERE d.id=@Device AND d.account_id=@Account AND d.profile_id=@Profile AND d.revoked_at IS NULL
-          AND d.client_id='tuvima-mobile' AND d.client_name IN ('OPDS','KOReader')
+          AND d.client_id='tuvima-mobile' AND d.client_name IN ('OPDS','KOReader','Kobo')
           AND EXISTS (SELECT 1 FROM client_tokens t WHERE t.device_id=d.id AND t.profile_id=d.profile_id
               AND t.application_id=d.application_id AND t.account_id=d.account_id AND t.token_kind='access'
               AND t.revoked_at IS NULL AND t.expires_at>@now)

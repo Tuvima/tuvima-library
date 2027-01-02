@@ -24,6 +24,10 @@ Under Devices, open the paired reader for the active account and profile. Add in
 - Automatic next starts off. A saved completion at 100% for the current file with no open conflict can select the next owned, readable, numbered title in the same series and media type. Use the existing series ordering. Skip inaccessible and supplementary titles and leave ambiguous positions out.
 - The catalog timestamp records a GET handled by Library. The progress timestamp records a KOReader exchange with a supported position. Neither confirms that a reader downloaded a file or accepted a position.
 
+## Native Kobo pairing
+
+An explicit `kobo_sync` pairing uses the reader password over HTTPS. Only the dedicated reader can get and put positions and annotations at `/reader-catalog/{assetId}/kobo/{digest}`. The digest is the full SHA-256 of the generated Kobo copy. Access requires that pairing's selected shelf, a recorded full acquisition, current permissions and a matching unchanged original. GET before acquisition returns 204. PUT accepts one exact chapter and span position, or up to 100 annotations within 256 KiB. Only annotations imported through that device and delivery are returned. See [Kobo wireless](../validation/kobo-wireless.md) for firmware limits.
+
 ## Selected shelf to an offline folder
 
 For a local reader import folder, set the reader password in the child process as described in the [Kobo bridge](../validation/kobo-bridge.md). Run `node tools/kobo-shelf.mjs <HTTPS-catalog-address> <existing-private-directory> --folder`. Use a read-only pairing. The folder receives EPUB, PDF and CBZ files under Tuvima and the opaque shelf ID. Refresh by running the command again after a collection or series changes. This can stage files for Readest or manual Kindle delivery. It does not send email, delete withdrawn books or import progress. Keep the destination private. Existing files that differ require review.

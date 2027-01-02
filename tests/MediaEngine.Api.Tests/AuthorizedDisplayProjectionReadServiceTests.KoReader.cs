@@ -20,6 +20,80 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
+    [Fact]
+    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant()
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true));
+        var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        using var book = HighlightEdition("Morning sun.", "Evening sky.");
+        var asset = await AddPublicationAsync(host, Guid.NewGuid(), "Test", ".epub", book.ToArray());
+        var path = Path.Combine(host.Files.FullName, asset.ToString("N") + ".epub");
+        var hash = (await new AssetHasher().ComputeAsync(path)).Hex;
+        using var connection = _database.CreateConnection();
+        connection.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { hash, asset });
+        var shelves = new ReaderShelfRepository(_database);
+        var owner = new ReaderShelfOwner(paired.DeviceId, account, profile);
+        var url = $"/read/{asset:D}/file.epub";
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
+        Assert.True(await shelves.SetAsync(owner, new(asset, null, true), hash, DateTimeOffset.UtcNow, default));
+        using var head = await client.SendAsync(new(HttpMethod.Head, url));
+        head.EnsureSuccessStatusCode();
+        var digest = head.Headers.ETag!.Tag.Trim('"');
+        var exchange = $"/read/{asset:D}/kobo/{digest}";
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(exchange)).StatusCode);
+        var copy = await client.GetByteArrayAsync(url);
+        Assert.Equal(digest, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(copy)));
+        Assert.Equal(book.ToArray(), await File.ReadAllBytesAsync(path));
+        using var archive = new ZipArchive(new MemoryStream(copy));
+        using var text = new StreamReader(archive.GetEntry("OEBPS/s1.xhtml")!.Open());
+        Assert.Contains("kobo.1.1", await text.ReadToEndAsync());
+        for (var i = 0; i < 100 && (await client.GetAsync(exchange)).StatusCode == HttpStatusCode.NoContent; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        async Task<HttpStatusCode> Put(object body) =>
+            (await client.PutAsync(exchange, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"))).StatusCode;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await Put(new { chapter = "s1.xhtml", span = "kobo.1.2", percent = 60 }));
+        Assert.Equal(HttpStatusCode.OK, await Put(new { chapter = "s1.xhtml", span = "kobo.1.1", percent = 60 }));
+        var marks = new[] { new { id = "abc", file = "OEBPS/s1.xhtml", start = "kobo.1.1", end = "kobo.1.1",
+            startChar = 0, endChar = 7, text = "Evening", note = "Private" } };
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks }));
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks }));
+        using var state = JsonDocument.Parse(await client.GetStringAsync(exchange));
+        Assert.Equal("s1.xhtml", state.RootElement.GetProperty("position").GetProperty("chapter").GetString());
+        Assert.Equal(1, state.RootElement.GetProperty("notes").GetArrayLength());
+        var item = Assert.Single(new NotebookRepository(_database).List(profile, default));
+        Assert.Equal("epubcfi(/6/4!/4/2,/1:0,/1:7)", item.Original.Position?.Cfi);
+        var orphan = marks[0] with { id = "unknown", text = "Other text" };
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks = new[] { orphan } }));
+        Assert.Contains(new NotebookRepository(_database).List(profile, default),
+            note => note.Original.Excerpt == "Other text" && note.Placement == null);
+        var states = new UserStateRepository(_database);
+        var saved = (await states.GetAsync(profile, asset))!;
+        Assert.Equal("epubcfi(/6/4!/4/2/1:0)", saved.ExtendedProperties["cfi"]);
+        saved.ExtendedProperties = new() { ["cfi"] = "epubcfi(/6/2[s0]!/4/2/1:3)" };
+        saved.ProgressPct = 15;
+        await states.SaveAsync(saved);
+        using var rewind = JsonDocument.Parse(await client.GetStringAsync(exchange));
+        Assert.Equal("s0.xhtml", rewind.RootElement.GetProperty("position").GetProperty("chapter").GetString());
+        Assert.Equal(HttpStatusCode.OK, await Put(new { chapter = "s1.xhtml", span = "kobo.1.1", percent = 60 }));
+        Assert.Equal(15, (await states.GetAsync(profile, asset))!.ProgressPct);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", other.Password);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(exchange)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        await File.AppendAllTextAsync(path, "changed");
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync(exchange)).StatusCode);
+    }
+
     private static MemoryStream HighlightEdition(params string[] paragraphs) => EditionIn("", paragraphs);
 
     private static MemoryStream EditionIn(string language, params string[] paragraphs)

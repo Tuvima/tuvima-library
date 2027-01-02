@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1302 actions
+# 1304 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -502,6 +502,7 @@ GET	/read/resolve/{workId:guid}	policy authenticated_user	-
 GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/file.{format}	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/format	policy authenticated_user	-
+GET	/read/{assetId:guid}/kobo/{digest}	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/metadata	policy authenticated_user	-
 GET	/read/{assetId:guid}/next	policy authenticated_user	-
 GET	/read/{assetId:guid}/pages	policy authenticated_user	reader_files
@@ -1245,6 +1246,7 @@ PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/read/kosync/syncs/progress	policy authenticated_user	reader_files
+PUT	/read/{assetId:guid}/kobo/{digest}	policy authenticated_user	reader_files
 PUT	/reader/highlights/{id:guid}	policy authenticated_user	-
 PUT	/reader/{assetId:guid}/statistics	policy authenticated_user	-
 PUT	/settings/hydration	policy administrator	-

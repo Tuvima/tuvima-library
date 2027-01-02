@@ -71,6 +71,12 @@ public static class ClientApiEdgeEndpoints
                 ProxyReaderAsync(context, clients, $"/read/{assetId:D}/file.{format}", ct, format))
             .AllowAnonymous();
 
+        app.MapMethods("/reader-catalog/{assetId:guid}/kobo/{digest}", [HttpMethods.Get, HttpMethods.Put],
+            (HttpContext context, IHttpClientFactory clients, Guid assetId, string digest, CancellationToken ct) =>
+                digest.Length == 64 && digest.All(Uri.IsHexDigit)
+                    ? ProxyReaderAsync(context, clients, $"/read/{assetId:D}/kobo/{digest}", ct)
+                    : Results.NotFound().ExecuteAsync(context)).AllowAnonymous();
+
         app.MapGet("/reader-catalog/kosync/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
             ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
 
@@ -443,6 +449,19 @@ public static class ClientApiEdgeEndpoints
         var trailing = context.Request.Path.Value!.EndsWith('/') ? "/" : string.Empty;
         using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), path + trailing + context.Request.QueryString);
         request.Headers.Authorization = credential;
+        if (HttpMethods.IsPut(context.Request.Method))
+        {
+            if (context.Request.ContentLength is not { } length || length is <= 0 or > 262144 ||
+                !context.Request.HasJsonContentType())
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            var body = new byte[(int)length];
+            await context.Request.Body.ReadExactlyAsync(body, ct);
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
         request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
         CopyRequestHeader(context.Request, request, "Range");
         CopyRequestHeader(context.Request, request, "If-Range");

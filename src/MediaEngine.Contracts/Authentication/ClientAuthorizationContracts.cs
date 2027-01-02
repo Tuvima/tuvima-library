@@ -48,6 +48,7 @@ public static class ClientApiScopes
 
 public sealed class ReaderPairingRequest
 {
+    [JsonPropertyName("kobo_sync")] public bool KoboSync { get; init; }
     [JsonPropertyName("koreader_progress")] public bool KoReaderProgress { get; init; }
     [JsonPropertyName("enriched_epub")] public bool EnrichedEpub { get; init; }
     [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;

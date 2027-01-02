@@ -131,3 +131,65 @@ test('HTTP boundary streams the generated EPUB and accepts only explicit progres
   m.revoked = true;
   assert.equal((await fetch(root+file)).status,503);
 });
+
+test('automatic pairing carries the exact delivered location and device annotations in both directions', async () => {
+  const tag = createHash('sha256').update(content).digest('hex');
+  const catalogPage = '<feed xmlns="http://www.w3.org/2005/Atom"><id>urn:uuid:' + feed +
+    '</id><title>Reader shelf</title><entry><id>urn:uuid:' + asset + '</id><title>Volume</title>' +
+    '<updated>2026-01-01T00:00:00Z</updated><link rel="http://opds-spec.org/acquisition" href="' + asset +
+    '/file.epub"/></entry></feed>';
+  const notes = [];
+  let position, acquired = false;
+  const adapter = wireless({catalog,origin,password,secret,native:true}, async (url, options) => {
+    if (url.href === catalog + '?shelf=selected') return new Response(catalogPage);
+    if (url.href.endsWith(asset + '/file.epub')) {
+      if (options.method === 'GET') acquired = true;
+      return new Response(options.method === 'GET' ? content : null,{headers:{
+        'x-tuvima-kobo':'1',etag:'"' + tag + '"','content-length':String(content.length)}});
+    }
+    assert.equal(url.href,catalog.replace('opds',asset + '/kobo/' + tag));
+    if (!acquired) return new Response(null,{status:204});
+    if (options.method === 'GET') return Response.json({position,notes});
+    const update = JSON.parse(options.body);
+    if (update.marks) {
+      notes.push({mark:update.marks[0],saved:'2026-01-01T00:00:00Z'});
+    } else position = {...update,updated:'2026-01-02T00:00:00Z'};
+    return Response.json({saved:true});
+  });
+  const first = await adapter('GET',path+'library/sync');
+  const token = first.headers.get('x-kobo-synctoken');
+  const [{NewEntitlement:{BookMetadata:book}}] = await first.json();
+  assert.equal(book.DownloadUrls[0].Format,'KEPUB');
+  const id = book.RevisionId;
+  const state = path+'library/'+id+'/state';
+  const location = {Type:'KoboSpan',Source:'s1.xhtml',Value:'kobo.1.1'};
+  const push = Location => adapter('PUT',state,{},async () => ({ReadingStates:[{
+    CurrentBookmark:{ProgressPercent:57,Location},StatusInfo:{Status:'Reading'}}]}));
+  assert.equal((await push(location)).status,404);
+  await (await adapter('GET',new URL(book.DownloadUrls[0].Url).pathname)).arrayBuffer();
+  assert.equal((await push(null)).status,422);
+  assert.equal((await push(location)).status,200);
+  const [saved] = await (await adapter('GET',state)).json();
+  assert.deepEqual(saved.CurrentBookmark.Location,location);
+  position.span = 'kobo.2.1';
+  const delta = await (await adapter('GET',path+'library/sync',{'x-kobo-synctoken':token})).json();
+  assert.equal(delta.length,1);
+  assert.equal(delta[0].ChangedReadingState.ReadingState.CurrentBookmark.Location.Value,'kobo.2.1');
+
+  const root = '/api/v3/content/';
+  const route = root+id+'/annotations';
+  const prefixed = '/'+secret+route;
+  assert.equal((await adapter('GET',route)).status,404);
+  const span = {chapterFilename:'OEBPS/s1.xhtml',startPath:'span#kobo\\.1\\.1',endPath:'span#kobo\\.1\\.1',startChar:0,endChar:7};
+  const highlight = {id:'abc',highlightedText:'Evening',noteText:'Private',location:{span}};
+  assert.equal((await adapter('PATCH',prefixed,{},async () => ({updatedAnnotations:[highlight]}))).status,204);
+  assert.equal((await adapter('PATCH',prefixed,{},async () => ({deletedAnnotationIds:['abc']}))).status,422);
+  const changes = await adapter('POST','/'+secret+root+'checkforchanges');
+  assert.deepEqual(await changes.json(),[id]);
+  const auth = await (await adapter('POST',path+'auth/device')).json();
+  const response = await adapter('GET',route,{authorization:'Bearer '+auth.AccessToken});
+  const [item] = (await response.json()).annotations;
+  assert.deepEqual(item.location.span,span);
+  assert.equal(item.noteText,'Private');
+  assert.equal((await adapter('GET',prefixed,{'if-none-match':response.headers.get('etag')})).status,304);
+});
