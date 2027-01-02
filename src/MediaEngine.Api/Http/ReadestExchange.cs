@@ -10,11 +10,11 @@ using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Http;
 
-// Readest's BookOrbit notes connector uses KOSync credentials but requires its own explicit grant.
+// Both annotation clients use KOSync credentials with separate, explicit device grants.
 internal static partial class ReadestExchange
 {
     private sealed record Request(Book[] Books);
-    private sealed record Book(string Hash, Key[]? Keys, Mark[]? Changes, Ack[]? Applied, Ack[]? Deleted, bool KeysComplete);
+    private sealed record Book(string Hash, Key[]? Keys, Mark[]? Changes, Ack[]? Applied, Ack[]? Deleted, bool KeysComplete, string[]? RemovedKeys);
     private sealed record Key(string K);
     private sealed record Ack(long ServerId, long Version, string Status);
     private sealed record Mark(string Datetime, string PosFormat, string Pos0, string? Pos1,
@@ -24,14 +24,21 @@ internal static partial class ReadestExchange
     {
         context.Response.Headers.CacheControl = "private, no-store";
         return context.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "kosync") &&
-            (context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-1") || Deletions(context));
+            (context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-1") || KoNotes(context) || Deletions(context));
     }
 
+    // The stock KOReader progress pairing never receives annotation capabilities.
+    private static bool KoNotes(HttpContext context) =>
+        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "koreader-1") ||
+        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "koreader-2");
+
     private static bool Deletions(HttpContext context) =>
-        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-2");
+        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-2") ||
+        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "koreader-2");
 
     internal static IResult Version(HttpContext context) => Granted(context)
-        ? Results.Ok(new ReadestVersionResponse("1", "1", []))
+        ? Results.Ok(new ReadestVersionResponse("1", "1", KoNotes(context)
+            ? (Deletions(context) ? ["tuvima-notes", "explicit-removals"] : ["tuvima-notes"]) : []))
         : Results.Forbid();
 
     internal static Task<IResult> MatchAsync(HttpContext context, CancellationToken ct) =>
@@ -106,7 +113,7 @@ internal static partial class ReadestExchange
                 }
                 return Results.Ok(new ReadestAcknowledgement(true));
             }
-            return await SyncAsync(services, delivery, receipts, book, file, Deletions(context), ct);
+            return await SyncAsync(services, delivery, receipts, book, file, Deletions(context), KoNotes(context), ct);
         }
         catch (JsonException) { return ApiErrors.BadRequest("Invalid annotation exchange."); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException or ArgumentException

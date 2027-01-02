@@ -53,7 +53,7 @@ internal static partial class ReadestExchange
             return new(saved.UtcDateTime.ToString(Stamp, CultureInfo.InvariantCulture), "xpointer",
                 pair.First, pair.Last, item.Original.Excerpt, item.Details.Note, color, "lighten");
         }
-        if (item.Original is { Source: "Readest", ExternalId: { } id, Reference: { } json } &&
+        if (item.Original is { Source: "Readest" or "KOReader", ExternalId: { } id, Reference: { } json } &&
             id.StartsWith(prefix, StringComparison.Ordinal) && JsonSerializer.Deserialize<Mark>(json) is { } mark &&
             Valid(mark) && id == prefix + Identity(mark))
         {
@@ -63,7 +63,7 @@ internal static partial class ReadestExchange
     }
 
     private static async Task<IResult> SyncAsync(IServiceProvider services, ReaderDelivery delivery,
-        AnnotationReceipts receipts, Book book, Stream file, bool deletions, CancellationToken ct)
+        AnnotationReceipts receipts, Book book, Stream file, bool deletions, bool koReader, CancellationToken ct)
     {
         if (book.Changes is not { Length: <= 50 } changes || book.Keys is not { Length: <= 10000 } keys ||
             keys.Any(k => k?.K is not { Length: 32 } || !k.K.All(Uri.IsHexDigit)) || changes.Any(m => !Valid(m)) ||
@@ -76,15 +76,22 @@ internal static partial class ReadestExchange
         {
             return ApiErrors.BadRequest("Incomplete annotation inventory.");
         }
+        var removed = (book.RemovedKeys ?? []).ToHashSet(StringComparer.Ordinal);
+        if (removed.Count > 0 && (!koReader || !deletions || !book.KeysComplete || removed.Count > 10000 ||
+            removed.Any(k => k is not { Length: 32 } || !k.All(Uri.IsHexDigit) || known.Contains(k))))
+        {
+            return ApiErrors.BadRequest("Invalid annotation removals.");
+        }
         var profile = delivery.ProfileId;
         var asset = delivery.AssetId;
-        var prefix = $"readest:{delivery.DeviceId:N}:{delivery.FullHash}:";
+        var reader = koReader ? "KOReader" : "Readest";
+        var prefix = $"{reader.ToLowerInvariant()}:{delivery.DeviceId:N}:{delivery.FullHash}:";
         NotebookSave Imported(Mark change, string key)
         {
             var range = KoReaderEpubPoint.ReadestRange(file, change.Pos0, change.Pos1, change.Text, ct);
             var reference = JsonSerializer.Serialize(change with { Note = null, Text = null });
             return new NotebookSave("text", range == null ? null : new(Cfi: range), Excerpt: change.Text,
-                Source: "Readest", ExternalId: prefix + key, Reference: reference, ContentHash: delivery.ContentHash,
+                Source: reader, ExternalId: prefix + key, Reference: reference, ContentHash: delivery.ContentHash,
                 Details: new(change.Note, Colors.GetValueOrDefault(change.Color ?? "yellow")));
         }
         async Task ReviewAsync(AnnotationReceipts.Receipt receipt, Mark change)
@@ -190,7 +197,10 @@ internal static partial class ReadestExchange
             foreach (var receipt in ledger)
             {
                 ct.ThrowIfCancellationRequested();
-                if (touched.Contains(receipt.Key) || receipt.Disposition is "restore" or "removed")
+                // KOReader may expose only a subset of annotations. Require evidence
+                // of a previously synced local entry before treating absence as deletion.
+                if (koReader && !known.Contains(receipt.Key) && !removed.Contains(receipt.Key) ||
+                    touched.Contains(receipt.Key) || receipt.Disposition is "restore" or "removed")
                 {
                     continue;
                 }
@@ -220,7 +230,7 @@ internal static partial class ReadestExchange
                     Digest(current.Details.Note, WireColor(current)) == receipt.Baseline)
                 {
                     await notebook.DecideAsync(profile, asset, current.Id,
-                        new("readest", current.Revision, receipt.Id, receipt.Version + 1), ct);
+                        new(reader.ToLowerInvariant(), current.Revision, receipt.Id, receipt.Version + 1), ct);
                 }
             }
         }

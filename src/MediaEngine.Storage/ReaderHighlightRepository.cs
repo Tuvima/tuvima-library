@@ -111,7 +111,7 @@ public sealed class ReaderHighlightRepository : IReaderHighlightRepository
         _db.ExecuteWriteAsync((conn, tx, _) => conn.Execute("""
             UPDATE readest_receipts SET disposition='remove', version=version+1
             WHERE item_id=@id AND disposition!='removed'
-                AND device_id IN (SELECT id FROM client_devices WHERE client_version='kobo-4')
+                AND device_id IN (SELECT id FROM client_devices WHERE client_version IN ('kobo-4','koreader-2'))
                 AND EXISTS (SELECT 1 FROM reader_highlights h WHERE h.id=@id AND h.asset_id=readest_receipts.asset_id);
             DELETE FROM reader_highlights WHERE id = @id;
             """, new { id }, tx), ct);

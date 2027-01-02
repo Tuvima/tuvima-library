@@ -243,7 +243,7 @@ public sealed class ClientAuthorizationService(
     public async Task<ReaderPairingResponse?> PairReaderAsync(
         string name, Guid account, Guid profile, CancellationToken ct, bool approvedWithTuvimaId = false,
         bool koReaderProgress = false, bool koboSync = false, bool readestNotes = false, bool readestDeletions = false,
-        bool koboDeletions = false, bool koboHighlights = false)
+        bool koboDeletions = false, bool koboHighlights = false, bool koReaderNotes = false, bool koReaderDeletions = false)
     {
         koReaderProgress |= koboSync || readestNotes;
         const string client = "tuvima-mobile";
@@ -251,7 +251,8 @@ public sealed class ClientAuthorizationService(
         {
             ClientId = client,
             ClientName = readestNotes ? "Readest" : koboSync ? "Kobo" : koReaderProgress ? "KOReader" : "OPDS",
-            ClientVersion = readestNotes ? (readestDeletions ? "readest-2" : "readest-1") :
+            ClientVersion = koReaderProgress && koReaderNotes ? (koReaderDeletions ? "koreader-2" : "koreader-1") :
+                readestNotes ? (readestDeletions ? "readest-2" : "readest-1") :
                 koboSync && koboHighlights ? (koboDeletions ? "kobo-4" : "kobo-3") :
                 koboSync ? (koboDeletions ? "kobo-2" : "kobo-1") : "1.2",
             DeviceName = RequiredText(name, nameof(name), 100),

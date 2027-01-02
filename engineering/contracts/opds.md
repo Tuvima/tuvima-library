@@ -30,6 +30,15 @@ Create a separate pairing with progress enabled. Add the OPDS address in Readest
 
 Use KOReader Sync in the book menu to push or pull. Automatic timing depends on client settings. Library maps exact block starts, simple inline elements and indexed text runs in supported EPUBs, and one-based pages in supported fixed-page documents. Ambiguous offsets stay unmapped. Review divergent positions in Devices. This channel exchanges progress only. For annotations, choose the separate pairing below.
 
+## KOReader notes and highlights
+
+1. Back up the reader’s book settings. In Devices, create a new pairing with progress and the Tuvima KOReader notes option enabled. Leave enriched copies off. Deletion sync has its own checkbox. Existing progress credentials stay progress-only.
+2. Copy the complete [tuvimanotes.koplugin directory](../../tools/tuvimanotes.koplugin) into KOReader’s plugins directory. Restart KOReader. Use the [custom Progress sync setup](#optional-koreader-progress) with binary matching and the HTTPS address shown by Library. The plugin uses that sign-in directly. Keep the stock Progress sync plugin enabled.
+3. Select EPUBs for this device and download the full original via its paired OPDS account. Open the book and choose **Sync Tuvima notes** online. Run it again after edits or when prompted for another batch. This is an on-demand exchange for one book. It does not run on page turns or in the background.
+4. Review competing edits and removals in Notebook, then sync again. With deletion enabled, remove a previously synced highlight in either app to remove its counterpart. Keep the reader’s per-book settings intact. A reset of sync history can prevent removal confirmations.
+
+The plugin uses the same annotation protocol as Readest with a separate KOReader grant and source label. It keeps per-book fingerprints of synced highlights. A complete inventory and explicit previously synced keys are required to report reader removals. Skipped entries or outstanding uploads suppress removal sync. Page bookmarks, edited quotations and fixed-layout documents are outside this exchange. Library keeps uncertain imported ranges unplaced. KOReader checks incoming text against the open book before applying it. A skipped or oversized selection may need review. Physical verification is pending.
+
 ## Readest notes and highlights
 
 1. On the HTTPS Dashboard, create a new Readest pairing with private notes and highlights enabled. Existing progress-only credentials have no annotation access. Select EPUBs in the device shelf and download the complete original through this pairing. Progress can still work for other supported downloads.

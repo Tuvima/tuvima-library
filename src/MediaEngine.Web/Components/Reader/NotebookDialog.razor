@@ -50,8 +50,8 @@
                                     <div class="notebook-controls">
                                         <AppButton Label="@L[review.LibraryDeleted ? "Notebook_KeepDeletion" : "Notebook_KeepLibrary"].Value"
                                                    OnClick="@(() => DecideAsync(review, "library"))" Disabled="_busy" data-use-library />
-                                        <AppButton Label="@L[review.ReaderDeleted ? "Notebook_KeepDeletion" : review.Reader == "Kobo" ? "Notebook_KeepKobo" : "Notebook_KeepReader"].Value"
-                                                   OnClick="@(() => DecideAsync(review, review.Reader == "Kobo" ? "kobo" : "readest"))" Disabled="_busy" data-use-reader />
+                                        <AppButton Label="@L[review.ReaderDeleted ? "Notebook_KeepDeletion" : review.Reader == "Kobo" ? "Notebook_KeepKobo" : review.Reader == "KOReader" ? "Notebook_KeepKoReader" : "Notebook_KeepReader"].Value"
+                                                   OnClick="@(() => DecideAsync(review, review.Reader.ToLowerInvariant()))" Disabled="_busy" data-use-reader />
                                     </div>
                                 </article>
                             }
@@ -116,7 +116,7 @@
                                         {
                                             <strong>@L["Notebook_Unplaced"]</strong>
                                         }
-                                        @if (item.Origin == "highlight" || item.Original.Source is "Readest" or "Kobo")
+                                        @if (item.Origin == "highlight" || item.Original.Source is "Readest" or "Kobo" or "KOReader")
                                         {
                                             <details>
                                                 <summary>@L["Notebook_DeleteMark"]</summary>

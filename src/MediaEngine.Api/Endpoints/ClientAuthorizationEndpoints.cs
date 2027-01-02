@@ -157,6 +157,8 @@ public static class ClientAuthorizationEndpoints
             try
             {
                 if (request.KoboSync && (request.EnrichedEpub || request.KoReaderProgress || request.ReadestNotes) ||
+                    request.KoReaderNotes && (!request.KoReaderProgress || request.ReadestNotes || request.EnrichedEpub) ||
+                    request.KoReaderDeletions && !request.KoReaderNotes ||
                     request.ReadestNotes && request.EnrichedEpub || request.ReadestDeletions && !request.ReadestNotes ||
                     (request.KoboDeletions || request.KoboHighlights) && !request.KoboSync)
                 {
@@ -166,7 +168,8 @@ public static class ClientAuthorizationEndpoints
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.AccountId),
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId),
                     ct, http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"), request.KoReaderProgress, request.KoboSync,
-                    request.ReadestNotes, request.ReadestDeletions, request.KoboDeletions, request.KoboHighlights);
+                    request.ReadestNotes, request.ReadestDeletions, request.KoboDeletions, request.KoboHighlights,
+                    request.KoReaderNotes, request.KoReaderDeletions);
                 if (result is null)
                 {
                     return ApiErrors.BadRequest("Cannot pair this reader.");
