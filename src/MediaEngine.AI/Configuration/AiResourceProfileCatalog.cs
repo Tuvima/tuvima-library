@@ -18,23 +18,31 @@ public static class AiResourceProfileCatalog
     public const string EssentialCatalogKey = "qwen3_0_6b_q8";
     public const string StandardCatalogKey = "qwen3_1_7b_q5";
     public const string AdvancedCatalogKey = "qwen3_4b_q4";
-    public const string EnglishAudioKey = "whisper_base_en";
+    public const string SpeechActivityKey = "silero_vad";
+    public const string AudioCatalogKey = "parakeet_tdt_v3_int8";
 
-    public static AiModelDefinition EnglishAudio() => new()
+    public static AiModelDefinition SpeechActivity() => new()
     {
-        CatalogKey = EnglishAudioKey,
-        Description = "English audiobook alignment",
-        File = "ggml-base.en.bin",
-        DownloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
-        Sha256 = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
-        SizeMB = 142,
-        ContextLength = 2048,
-        MaxTokens = 256,
-        Threads = 2,
-        Language = "en",
+        CatalogKey = SpeechActivityKey,
+        Description = "Silero VAD for subtitle timing",
+        File = "silero_vad.onnx",
+        DownloadUrl = "https://raw.githubusercontent.com/snakers4/silero-vad/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/src/silero_vad/data/silero_vad.onnx",
+        Sha256 = "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+        SizeMB = 3,
+        Threads = 1,
     };
 
-    public const string AudioCatalogKey = "whisper_medium";
+    public static AiModelDefinition Parakeet() => new()
+    {
+        CatalogKey = AudioCatalogKey,
+        Description = "Parakeet TDT 0.6B v3 for audiobooks",
+        File = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        DownloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        Sha256 = "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d",
+        SizeMB = 466,
+        Threads = 2,
+        Language = "auto",
+    };
 
     public static AiModelDefinitions CreateDefinitions(string? profile)
     {
@@ -45,20 +53,7 @@ public static class AiResourceProfileCatalog
             TextQuality = text.Clone(contextLength: Math.Min(text.ContextLength, 8192), maxTokens: 512),
             TextScholar = text.Clone(contextLength: text.ContextLength, maxTokens: 1024),
             TextCjk = text.Clone(contextLength: Math.Min(text.ContextLength, 8192), maxTokens: 512),
-            Audio = new AiModelDefinition
-            {
-                CatalogKey = AudioCatalogKey,
-                Description = "Optional Whisper transcription and alignment feature pack",
-                File = "ggml-medium.bin",
-                DownloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin",
-                Sha256 = "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
-                SizeMB = 1500,
-                ContextLength = 2048,
-                MaxTokens = 256,
-                Temperature = 0,
-                Threads = 4,
-                Language = "auto",
-            },
+            Audio = Parakeet(),
         };
     }
 

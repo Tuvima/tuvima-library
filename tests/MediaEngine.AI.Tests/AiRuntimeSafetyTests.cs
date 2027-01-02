@@ -19,6 +19,19 @@ namespace MediaEngine.AI.Tests;
 public sealed class AiRuntimeSafetyTests
 {
     [Fact]
+    public void SpeechPack_ReadinessRequiresBothModelsWhenEnabled()
+    {
+        var settings = CreateSettings();
+        settings.AudioPackEnabled = true;
+        var inventory = CreateInventory(settings);
+        inventory.SetState(AiModelRole.TextQuality, AiModelState.Ready);
+        inventory.SetState(AiModelRole.Audio, AiModelState.Ready);
+        Assert.False(inventory.AreAllReady());
+        inventory.SetState(AiModelRole.SpeechActivity, AiModelState.Ready);
+        Assert.True(inventory.AreAllReady());
+    }
+
+    [Fact]
     public void Validator_RejectsTraversalInsecureDownloadsAndInvalidChecksums()
     {
         var settings = CreateSettings();
@@ -359,7 +372,7 @@ public sealed class AiRuntimeSafetyTests
     }
 
     [Fact]
-    public async Task EnglishAudiobooksPreferBaseWhenInstalledAndReleaseItBeforeMedium()
+    public async Task AudiobooksShareOneModelRegardlessOfLanguage()
     {
         using var directory = new TemporaryDirectory();
         var settings = CreateSettings(directory.Path);
@@ -374,13 +387,11 @@ public sealed class AiRuntimeSafetyTests
 
         await whisper.AlignAudiobookAsync(path, true);
         Assert.Equal(AiModelRole.Audio, lifecycle.CurrentlyLoadedRole);
-        inventory.SetState(AiModelRole.AudioEnglish, AiModelState.Ready);
+        inventory.SetState(AiModelRole.SpeechActivity, AiModelState.Ready);
         await whisper.AlignAudiobookAsync(path, true);
-        Assert.Equal(AiModelRole.AudioEnglish, lifecycle.CurrentlyLoadedRole);
-        Assert.EndsWith(Path.Combine("whisper", "ggml-base.en.bin"), inventory.GetModelPath(AiModelRole.AudioEnglish));
         await whisper.AlignAudiobookAsync(path, false);
         Assert.Equal(AiModelRole.Audio, lifecycle.CurrentlyLoadedRole);
-        Assert.Equal([AiModelRole.Audio, AiModelRole.AudioEnglish], backend.DisposedModelRoles);
+        Assert.Empty(backend.DisposedModelRoles);
     }
 
     [Fact]

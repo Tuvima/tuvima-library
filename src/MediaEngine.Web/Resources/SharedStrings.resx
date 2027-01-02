@@ -5573,11 +5573,11 @@
   <data name="ModelsTab_UseAdvanced" xml:space="preserve">
     <value>Use Advanced</value>
   </data>
-  <data name="ModelsTab_OptionalWhisperFeaturePack" xml:space="preserve">
-    <value>Optional Whisper feature pack</value>
+  <data name="ModelsTab_OptionalSpeechPack" xml:space="preserve">
+    <value>Local audiobook and subtitle tools</value>
   </data>
-  <data name="ModelsTab_WhisperIsNotDownloadedDuring" xml:space="preserve">
-    <value>Enable local speech to download Whisper Base English for English audiobooks and Whisper Medium for other languages and language detection.</value>
+  <data name="ModelsTab_SpeechPackHelp" xml:space="preserve">
+    <value>Download Parakeet v3 for audiobook sync, chapters and Lens, and Silero VAD for subtitle timing. Allow 1.2 GB of disk space. Enable audiobook processing separately below. Video dialogue stays untranscribed.</value>
   </data>
   <data name="ModelsTab_CurrentMachineBenchmark" xml:space="preserve">
     <value>Current-machine benchmark</value>
@@ -19309,9 +19309,9 @@
   <data name="SyncAdmin_Manage" xml:space="preserve"><value>Manage sync</value></data>
   <data name="SyncAdmin_Predict" xml:space="preserve"><value>Prepare matches as you read or listen</value></data>
   <data name="SyncAdmin_PredictHelp" xml:space="preserve"><value>Use spare server capacity to check nearby passages before switching. Manual searches and scheduled alignment still work when this is off.</value></data>
-  <data name="SyncAdmin_Speech" xml:space="preserve"><value>Check audiobook samples with local Whisper</value></data>
-  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Library matches passages to paired EPUBs and checks for character names while the server is idle, even without an ebook. The maintenance-only setting also applies to these checks. Only locations and character matches are saved on this server. Audio clips and transcripts are discarded.</value></data>
-  <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional Whisper pack above to check new passages. Existing matches stay available.</value></data>
+  <data name="SyncAdmin_Speech" xml:space="preserve"><value>Check audiobook samples with Parakeet v3</value></data>
+  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Library matches passages to paired EPUBs and checks for character names while the server is idle, even without an ebook. The maintenance-only setting also applies to these checks. Only locations, generated chapter titles and character matches are saved on this server. Audio clips and transcripts are discarded.</value></data>
+  <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional speech pack above to check new passages. Existing matches stay available.</value></data>
   <data name="SyncAdmin_Schedule" xml:space="preserve"><value>Only check speech during maintenance · {0}</value></data>
   <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Books take turns. Requested passages go first when resources allow. Maintenance fills remaining gaps in rounds, so the sample count can grow. Video conversion takes priority.</value></data>
   <data name="SyncAdmin_Samples" xml:space="preserve"><value>Samples checked · {0:N0} of {1:N0}</value></data>
@@ -19322,7 +19322,7 @@
   <data name="SyncAdmin_Resume" xml:space="preserve"><value>Resume sync</value></data>
   <data name="SyncAdmin_Clear" xml:space="preserve"><value>Clear sync cache</value></data>
   <data name="SyncAdmin_PauseHelp" xml:space="preserve"><value>Pause to clear cached checks. Pausing keeps existing matches available and stops new work.</value></data>
-  <data name="SyncAdmin_Warning" xml:space="preserve"><value>Clear all checked passages, sampled character matches and pending samples on this server? Everyone loses these switches until the samples are checked again. Books, audio files, bookmarks and progress stay unchanged. Sync stays paused.</value></data>
+  <data name="SyncAdmin_Warning" xml:space="preserve"><value>Clear all checked passages, generated chapter titles, sampled character matches and pending samples on this server? Everyone loses these switches until the samples are checked again. Books, audio files, bookmarks and progress stay unchanged. Sync stays paused.</value></data>
   <data name="SyncAdmin_Error" xml:space="preserve"><value>Couldn’t apply that change. Check the current settings and try again.</value></data>
   <data name="SyncAdmin_Unavailable" xml:space="preserve"><value>Reading &amp; Listening Sync status is unavailable.</value></data>
   <data name="SyncAdmin_State_stopping" xml:space="preserve"><value>Finishing the current check before pausing</value></data>
@@ -19334,8 +19334,8 @@
   <data name="SyncAdmin_State_busy" xml:space="preserve"><value>Waiting for video conversion or more free resources</value></data>
   <data name="SyncAdmin_State_complete" xml:space="preserve"><value>All planned samples checked</value></data>
   <data name="SyncAdmin_State_off" xml:space="preserve"><value>Local speech checks are off</value></data>
-  <data name="SyncAdmin_State_pack" xml:space="preserve"><value>Waiting for the Whisper pack</value></data>
-  <data name="SyncAdmin_State_model" xml:space="preserve"><value>Waiting for the Whisper model to be ready</value></data>
+  <data name="SyncAdmin_State_pack" xml:space="preserve"><value>Waiting for the speech pack</value></data>
+  <data name="SyncAdmin_State_model" xml:space="preserve"><value>Waiting for the Parakeet model to be ready</value></data>
   <data name="SyncAdmin_State_scheduled" xml:space="preserve"><value>Waiting for the maintenance window · {0} server time</value></data>
   <data name="SyncAdmin_State_retry" xml:space="preserve"><value>Some files will be retried automatically</value></data>
   <data name="SyncAdmin_State_queued" xml:space="preserve"><value>Waiting for the next check</value></data>
@@ -19579,7 +19579,7 @@
   <data name="Adaptation_Speech" xml:space="preserve"><value>Use local speech recognition</value></data>
   <data name="Adaptation_SpeechHint" xml:space="preserve"><value>Optional. Requires the audio pack and Reading Sync speech. Processing can take several minutes.</value></data>
   <data name="Adaptation_NoBooks" xml:space="preserve"><value>No matching EPUBs. Try another title or author.</value></data>
-  <data name="Adaptation_NoData" xml:space="preserve"><value>No comparison available. Check the EPUB and indexed English subtitles, or enable local speech.</value></data>
+  <data name="Adaptation_NoData" xml:space="preserve"><value>No comparison available. Check the EPUB and indexed subtitles.</value></data>
   <data name="Adaptation_NoSpeech" xml:space="preserve"><value>Speech comparison unavailable. Check the audio pack, speech settings and maintenance window.</value></data>
   <data name="Adaptation_NoMatches" xml:space="preserve"><value>No scenes matched closely enough for review.</value></data>
   <data name="Adaptation_Change" xml:space="preserve"><value>Change book</value></data>

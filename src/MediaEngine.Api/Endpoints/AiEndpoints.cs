@@ -407,7 +407,7 @@ internal static class AiEndpoints
     private static bool TryParseModelRole(string value, out AiModelRole role)
     {
         var normalized = value.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
-        return Enum.TryParse(normalized, ignoreCase: true, out role);
+        return Enum.TryParse(normalized, ignoreCase: true, out role) && Enum.IsDefined(role);
     }
 
     private static string UnknownRoleMessage(string role) =>

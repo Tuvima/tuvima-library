@@ -8,7 +8,7 @@ public interface IAiRuntimeStatus
     /// <summary>True when the native text runtime (LLamaSharp) loads.</summary>
     bool TextRuntimeLoads { get; }
 
-    /// <summary>True when the native speech runtime (Whisper) loads.</summary>
+    /// <summary>True when the native speech runtime (sherpa-onnx) loads.</summary>
     bool AudioRuntimeLoads { get; }
 
     /// <summary>Probes the text runtime again right now, stores the answer and returns it.</summary>
@@ -43,7 +43,7 @@ public sealed class AiRuntimeStatus : IAiRuntimeStatus
 
     public bool TextRuntimeLoads => Read(ref _text, () => _runtime.EnsureLlama(), "text");
 
-    public bool AudioRuntimeLoads => Read(ref _audio, () => _runtime.EnsureWhisper(), "speech");
+    public bool AudioRuntimeLoads => Read(ref _audio, () => _runtime.EnsureSpeech(), "speech");
 
     public bool RefreshTextRuntime()
     {

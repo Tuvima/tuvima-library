@@ -31,7 +31,7 @@ AI tasks use Settings → Connections for shared local and cloud model servers, 
 - SQLite for persistence
 - Dapper for database access
 - JSON file based configuration under `config/`
-- Local AI via `LLamaSharp` and `Whisper.net`
+- Local AI via `LLamaSharp` and `sherpa-onnx`
 - Media/file tooling via `TagLibSharp`, `VersOne.Epub`, and `SkiaSharp`
 - Serilog for structured logging
 - Polly / `Microsoft.Extensions.Http.Resilience` for outbound HTTP resilience
@@ -258,7 +258,7 @@ Keep the Remote access password check separate from authorization. Household Tuv
 - `src/MediaEngine.AI`
   - Local model configuration, model downloads, model lifecycle management, hardware benchmarking, and AI-powered features.
   - Model roles are selected through `config/ai.json` `model_catalog` and `role_requirements`; prefer the smallest model that passes validation gates instead of promoting larger models because hardware is available.
-  - Features include smart filename cleaning, media type advice, vibe tags, TLDR generation, taste profiling, description intelligence, cover-art checks, and Whisper-based audio work.
+  - Features include smart filename cleaning, media type advice, vibe tags, TLDR generation, taste profiling, description intelligence, cover-art checks, and Parakeet v3 for audiobook checks and Silero VAD for subtitle timing without video transcription.
 
 - `src/MediaEngine.Identity`
   - Profile management and multi-user rules.

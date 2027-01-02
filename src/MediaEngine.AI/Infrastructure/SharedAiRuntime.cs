@@ -5,7 +5,7 @@ using System.Text.Json;
 using LLama.Native;
 using MediaEngine.AI.Configuration;
 using Microsoft.Extensions.Logging;
-using Whisper.net.LibraryLoader;
+using SherpaOnnx;
 
 namespace MediaEngine.AI.Infrastructure;
 
@@ -14,10 +14,10 @@ public sealed class SharedAiRuntime(AiSettings settings, ILogger<SharedAiRuntime
 {
     // Guarded against Directory.Packages.props by SharedAiRuntimeTests.
     public const string LlamaVersion = "0.27.0";
-    public const string WhisperVersion = "1.9.1";
+    public const string SpeechVersion = "2.0.4";
     private static readonly object LoadLock = new();
     private static string? _llamaPath;
-    private static string? _whisperPath;
+    private static string? _speechPath;
     private static string? _backend;
 
     public string Root => ResolveRoot(settings.NativeRuntimeDirectory);
@@ -97,29 +97,35 @@ public sealed class SharedAiRuntime(AiSettings settings, ILogger<SharedAiRuntime
         }
     }
 
-    public string EnsureWhisper()
+    public string EnsureSpeech()
     {
         lock (LoadLock)
         {
-            var root = ComponentRoot("whisper", WhisperVersion);
-            if (_whisperPath is not null)
+            var root = ComponentRoot("sherpa", SpeechVersion);
+            if (_speechPath is not null)
             {
-                RequireInside(root, _whisperPath);
-                return _whisperPath;
+                RequireInside(root, _speechPath);
+                return _speechPath;
             }
 
-            ValidateInstallation(root, WhisperVersion);
-            var library = OperatingSystem.IsWindows() ? "whisper.dll" : OperatingSystem.IsMacOS() ? "libwhisper.dylib" : "libwhisper.so";
-            var path = Path.Combine(root, "runtimes", RuntimeInformation.RuntimeIdentifier, library);
+            ValidateInstallation(root, SpeechVersion);
+            var library = OperatingSystem.IsWindows() ? "sherpa-onnx-c-api.dll"
+                : OperatingSystem.IsMacOS() ? "libsherpa-onnx-c-api.dylib" : "libsherpa-onnx-c-api.so";
+            var path = Path.Combine(root, "runtimes", RuntimeInformation.RuntimeIdentifier, "native", library);
+            if (settings.NativeRuntimeDirectory == "bundled" && !File.Exists(path))
+            {
+                path = Path.Combine(root, library);
+            }
+
             if (!File.Exists(path))
             {
-                throw new AiRuntimeNotInstalledException("Install the optional Whisper runtime with tools/Install-AiRuntime.ps1 -Whisper.", path);
+                throw new AiRuntimeNotInstalledException("Install the local speech runtime with tools/Install-AiRuntime.ps1 -Speech.", path);
             }
-            // Whisper 1.9.1 takes the parent of this hint, then appends runtimes/<rid>.
-            // Supply a file-shaped hint at the component root, not the native DLL itself.
-            RuntimeOptions.LibraryPath = Path.Combine(root, "Whisper.net.dll");
-            RuntimeOptions.RuntimeLibraryOrder = [RuntimeLibrary.Cpu];
-            _whisperPath = path;
+
+            var handle = NativeLibrary.Load(path, typeof(OfflineRecognizer).Assembly, DllImportSearchPath.UseDllDirectoryForDependencies);
+            NativeLibrary.SetDllImportResolver(typeof(OfflineRecognizer).Assembly,
+                (name, _, _) => name.Contains("sherpa-onnx-c-api", StringComparison.Ordinal) ? handle : IntPtr.Zero);
+            _speechPath = path;
             return path;
         }
     }

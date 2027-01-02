@@ -86,7 +86,7 @@ public sealed class ModelInventory
     public string GetModelPath(AiModelRole role)
     {
         var definition = _settings.GetModel(role);
-        var subdirectory = role is AiModelRole.Audio or AiModelRole.AudioEnglish ? "whisper" : "llama";
+        var subdirectory = role is AiModelRole.Audio or AiModelRole.SpeechActivity ? "speech" : "llama";
         var roleDirectory = Path.GetFullPath(Path.Combine(_settings.ModelsDirectory, subdirectory));
         var candidate = Path.GetFullPath(Path.Combine(roleDirectory, definition.File));
         var requiredPrefix = roleDirectory.EndsWith(Path.DirectorySeparatorChar)
@@ -123,7 +123,9 @@ public sealed class ModelInventory
                 is AiModelState.Ready or AiModelState.Loaded;
             var audioReady = !_liveSettings.AudioPackEnabled || _states.GetValueOrDefault(AiModelRole.Audio)
                 is AiModelState.Ready or AiModelState.Loaded;
-            return textReady && audioReady;
+            var activityReady = !_liveSettings.AudioPackEnabled || _states.GetValueOrDefault(AiModelRole.SpeechActivity)
+                is AiModelState.Ready or AiModelState.Loaded;
+            return textReady && audioReady && activityReady;
         }
     }
 
@@ -145,7 +147,7 @@ public sealed class ModelInventory
         lock (_lock)
         {
             var roles = _liveSettings.AudioPackEnabled
-                ? new[] { AiModelRole.TextQuality, AiModelRole.Audio, AiModelRole.AudioEnglish }
+                ? new[] { AiModelRole.TextQuality, AiModelRole.Audio, AiModelRole.SpeechActivity }
                 : new[] { AiModelRole.TextQuality };
             return roles.Select(role =>
             {
@@ -153,7 +155,7 @@ public sealed class ModelInventory
                 return new AiModelStatus
                 {
                     Role = role,
-                    ModelType = role is AiModelRole.Audio or AiModelRole.AudioEnglish ? AiModelType.Audio : AiModelType.Text,
+                    ModelType = role is AiModelRole.Audio or AiModelRole.SpeechActivity ? AiModelType.Audio : AiModelType.Text,
                     State = _states.GetValueOrDefault(role, AiModelState.NotDownloaded),
                     ModelFile = definition.File,
                     SizeMB = definition.SizeMB,

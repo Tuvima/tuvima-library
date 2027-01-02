@@ -26,11 +26,6 @@
                     </div>
                     <AppButton Disabled="@(_busy || _query.Trim().Length < 2)" OnClick="Find">@T("Adaptation_Find")</AppButton>
                 </div>
-                <AppCheckbox Label="@T("Adaptation_Speech")" @bind-Value="_speech" Disabled="_busy" />
-                @if (_speech)
-                {
-                    <small>@T("Adaptation_SpeechHint")</small>
-                }
                 <AppCheckbox Label="@T("Adaptation_LocalAi")" @bind-Value="_localAi" Disabled="_busy" />
                 @if (_localAi)
                 {

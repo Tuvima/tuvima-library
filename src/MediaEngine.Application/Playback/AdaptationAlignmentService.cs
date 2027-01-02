@@ -10,11 +10,8 @@ using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
-/// <summary>Only called on an explicit administrator speech request. No download or remote fallback.</summary>
-public sealed class LocalAdaptationSpeech(
-    AiSettings settings, ReadingSyncService sync, ResourceMonitorService monitor, AdaptiveHlsService hls,
-    EncodeQueueService encodes, IConfigurationLoader configuration, IFFmpegService ffmpeg,
-    IAudioTranscriptionService speech) : IAdaptationSpeech
+/// <summary>Legacy speech requests fail closed. Movie matching uses existing subtitles.</summary>
+public sealed class LocalAdaptationSpeech : IAdaptationSpeech
 {
     internal static MediaProbeAudioStream? SelectAudio(IReadOnlyList<MediaProbeAudioStream> streams) =>
         streams.Where(s => !s.IsCommentary && !s.IsDescriptive)
@@ -45,66 +42,10 @@ public sealed class LocalAdaptationSpeech(
         }
     }
 
-    public bool CanStart => sync.MayCheck(ReadingSyncSchedule.InWindow(
-        configuration.LoadTranscoding().MaintenanceWindow, TimeOnly.FromDateTime(DateTime.Now)));
+    public bool CanStart => false;
 
-    public async Task<(IReadOnlyList<SubtitleLine> Words, string? Language)> ReadAsync(string path, CancellationToken ct)
-    {
-        var probe = await ffmpeg.ProbeAsync(path, ct).ConfigureAwait(false);
-        if (probe == null || probe.Duration <= TimeSpan.Zero || probe.Duration.TotalHours > 8)
-        {
-            throw new InvalidDataException("Missing or unsupported video duration.");
-        }
-        var selected = SelectAudio(probe.AudioStreams);
-        if (selected == null && probe.AudioStreams.Count != 0)
-        {
-            throw new InvalidDataException("Missing programme audio.");
-        }
-        var stream = (selected?.Index ?? 0).ToString(CultureInfo.InvariantCulture);
-        var language = selected == null ? probe.AudioLanguage : selected.Language;
-        var english = ReadingSyncRepository.LanguageKey(language) == "en";
-        var lines = new List<SubtitleLine>();
-        for (var offset = 0; offset < probe.Duration.TotalSeconds; offset += 30)
-        {
-            while (true)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (!settings.AudioPackEnabled || !CanStart)
-                {
-                    throw new InvalidOperationException("Local speech no longer available.");
-                }
-                var resource = monitor.GetSnapshot();
-                var gc = GC.GetGCMemoryInfo();
-                var free = ReadingSyncSchedule.AvailableMb(resource.FreeRamMb, gc.TotalAvailableMemoryBytes, gc.MemoryLoadBytes);
-                if (!sync.HintPending && ReadingSyncSchedule.CanRun(encodes.IsEncoding, hls.PictureEncodes, resource.CpuPressure, free))
-                {
-                    break;
-                }
-                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
-            }
-
-            var clip = Path.Combine(Path.GetTempPath(), $"tuvima-scene-{Guid.NewGuid():N}.wav");
-            try
-            {
-                var decoded = await ffmpeg.RunBackgroundAsync(new[]
-                {
-                    "-nostdin", "-v", "error", "-ss", offset.ToString(CultureInfo.InvariantCulture), "-i", path,
-                    "-t", "30", "-map", "0:a:" + stream, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", clip
-                }, ct).ConfigureAwait(false);
-                if (decoded.ExitCode != 0 || !CanStart)
-                {
-                    throw new InvalidDataException("Speech excerpt unavailable.");
-                }
-                var words = await speech.AlignAudiobookAsync(clip, english, ct).ConfigureAwait(false);
-                AppendTimedWords(lines, words, offset * 1000L);
-            }
-            finally
-            {
-                File.Delete(clip);
-            }
-        }
-        return (lines, language);
-    }
+    public Task<(IReadOnlyList<SubtitleLine> Words, string? Language)> ReadAsync(string path, CancellationToken ct) =>
+        throw new NotSupportedException("Use indexed subtitles for video alignment.");
 }
 
 /// <summary>Caller verifies both assets before every operation. Only position results are persisted.</summary>

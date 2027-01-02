@@ -8,6 +8,6 @@ public enum AiModelType
     /// <summary>Text inference via LLamaSharp (Llama, Mistral, Phi, etc.).</summary>
     Text = 1,
 
-    /// <summary>Audio inference via Whisper.net (speech-to-text, language detection).</summary>
+    /// <summary>Audio inference via sherpa-onnx (timed words or speech activity).</summary>
     Audio = 2,
 }

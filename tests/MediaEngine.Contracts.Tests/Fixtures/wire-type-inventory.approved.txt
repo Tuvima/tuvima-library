@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1897; api=0; web-client=56
+# scopes: contracts=1898; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -11951,6 +11951,13 @@
   ScheduledFor: System.DateTimeOffset? | json=scheduledFor | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"profileKey":"sample","scheduledFor":"2025-01-02T03:04:05+00:00"}
 
+[contracts] MediaEngine.Contracts.Playback.ReadingChapterLabelDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  AudioId: System.Guid | json=audioId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Marker: System.Int32 | json=marker | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  StartMs: System.Int64 | json=startMs | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Playback.ReadingSettingsDto
   kind=class | converter=default | number-handling=default | unmapped=default
   ReadingMode: System.String | json=readingMode | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -12004,6 +12011,7 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   BookId: System.Guid? | json=bookId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Pending: System.Boolean | json=pending | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ChapterLabels: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.ReadingChapterLabelDto> | json=chapterLabels | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.RefreshTextTracksResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -12222,7 +12230,9 @@
   ends_at_seconds: System.Double? | json=ends_at_seconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   length_check: System.String | json=length_check | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   length_difference_seconds: System.Double? | json=length_difference_seconds | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"provider":"sample","provider_name":"sample","source_id":"sample","language":"sample","is_timed":true,"confidence":7,"duration_match_score":7,"is_hearing_impaired":true,"release_name":"sample","preview":"sample","is_current":true,"title":"sample","artist":"sample","album":"sample","length_seconds":7,"item_length_seconds":7,"preview_lines":[],"ends_at_seconds":7,"length_check":"sample","length_difference_seconds":7}
+  speech_overlap_percent: System.Int32? | json=speech_overlap_percent | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  speech_offset_ms: System.Int32? | json=speech_offset_ms | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"provider":"sample","provider_name":"sample","source_id":"sample","language":"sample","is_timed":true,"confidence":7,"duration_match_score":7,"is_hearing_impaired":true,"release_name":"sample","preview":"sample","is_current":true,"title":"sample","artist":"sample","album":"sample","length_seconds":7,"item_length_seconds":7,"preview_lines":[],"ends_at_seconds":7,"length_check":"sample","length_difference_seconds":7,"speech_overlap_percent":7,"speech_offset_ms":7}
 
 [contracts] MediaEngine.Contracts.Playback.TextTrackAlternativePreviewResponse
   kind=class | converter=default | number-handling=default | unmapped=default

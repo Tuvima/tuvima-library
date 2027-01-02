@@ -60,7 +60,7 @@ public sealed class Phase7AiConfigurationTests
                 AiResourceProfileCatalog.EssentialCatalogKey,
                 AiResourceProfileCatalog.StandardCatalogKey,
                 AiResourceProfileCatalog.AudioCatalogKey,
-                AiResourceProfileCatalog.EnglishAudioKey,
+                AiResourceProfileCatalog.SpeechActivityKey,
             }.Order(),
             catalog.Keys.Order());
         Assert.All(catalog.Values, entry =>

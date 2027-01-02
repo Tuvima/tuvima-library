@@ -3,7 +3,7 @@ param(
     [string]$RuntimeDirectory = $env:TUVIMA_AI_RUNTIME_DIR,
     [string]$RuntimeIdentifier = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier,
     [switch]$Cuda,
-    [switch]$Whisper,
+    [Alias('Whisper')][switch]$Speech,
     [switch]$SkipRestore
 )
 $ErrorActionPreference = 'Stop'
@@ -15,7 +15,7 @@ $RuntimeDirectory = [IO.Path]::GetFullPath($RuntimeDirectory)
 $repoPath = Split-Path $PSScriptRoot -Parent
 $packageProject = Join-Path $PSScriptRoot 'AiRuntimePackages/AiRuntimePackages.csproj'
 if (-not $SkipRestore) {
-    & dotnet restore $packageProject "-p:InstallCuda=$($Cuda.IsPresent.ToString().ToLowerInvariant())" "-p:InstallWhisper=$($Whisper.IsPresent.ToString().ToLowerInvariant())"
+    & dotnet restore $packageProject "-p:InstallCuda=$($Cuda.IsPresent.ToString().ToLowerInvariant())" "-p:InstallSpeech=$($Speech.IsPresent.ToString().ToLowerInvariant())"
     if ($LASTEXITCODE -ne 0) { throw 'AI runtime package restore failed.' }
 }
 $assets = Get-Content (Join-Path $PSScriptRoot 'AiRuntimePackages/obj/project.assets.json') -Raw | ConvertFrom-Json
@@ -84,9 +84,9 @@ try {
     if ($Cuda -and $RuntimeIdentifier -eq 'win-x64') {
         & (Join-Path $PSScriptRoot 'Install-NvidiaRuntime.ps1') -RuntimeDirectory $RuntimeDirectory
     }
-    if ($Whisper) {
-        $whisperVersion = Get-Version 'Whisper.net'
-        $whisperPath = Get-Package 'Whisper.net.Runtime' $whisperVersion
-        Install-Component 'whisper' $whisperVersion @(@{ Path=(Join-Path $whisperPath "build/$RuntimeIdentifier"); Target="runtimes/$RuntimeIdentifier" })
+    if ($Speech) {
+        $version = Get-Version 'org.k2fsa.sherpa.onnx'
+        $package = Get-Package "org.k2fsa.sherpa.onnx.runtime.$RuntimeIdentifier" $version
+        Install-Component 'sherpa' $version @(@{ Path=(Join-Path $package "runtimes/$RuntimeIdentifier/native"); Target="runtimes/$RuntimeIdentifier/native" })
     }
 } finally { $installLock.Dispose() }

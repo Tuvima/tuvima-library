@@ -216,7 +216,7 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
         Assert.Single(cut.FindAll("a"), link => (link.GetAttribute("href") ?? "").StartsWith("/settings/plugins", StringComparison.Ordinal));
         Assert.DoesNotContain("Save features", text, StringComparison.Ordinal);
         // The only switch is the Whisper pack of the models section, never an AI feature.
-        Assert.All(cut.FindAll("input[role=switch]"), toggle => Assert.Equal("Optional Whisper feature pack", toggle.GetAttribute("aria-label")));
+        Assert.All(cut.FindAll("input[role=switch]"), toggle => Assert.Equal("Local audiobook and subtitle tools", toggle.GetAttribute("aria-label")));
         Assert.Empty(cut.FindAll(".local-ai-settings__summary-card"));
     }
 

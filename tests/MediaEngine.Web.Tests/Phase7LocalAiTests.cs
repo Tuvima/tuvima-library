@@ -48,7 +48,7 @@ public sealed class Phase7LocalAiTests
         Assert.DoesNotContain("InvalidateBenchmarkAsync", source, StringComparison.Ordinal);
         Assert.Contains("InvalidateBenchmarkAsync", ReadRepoFile(@"src/MediaEngine.Web/Components/Settings/LocalAiRuntimePanel.razor"), StringComparison.Ordinal);
         Assert.Contains("Qwen3 1.7B Q5", source, StringComparison.Ordinal);
-        Assert.Contains("Optional Whisper feature pack", source, StringComparison.Ordinal);
+        Assert.Contains("Local audiobook and subtitle tools", source, StringComparison.Ordinal);
         Assert.Contains("result.Problem?.ToUserMessage()", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Task.Delay", source, StringComparison.Ordinal);
 

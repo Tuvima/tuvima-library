@@ -10270,6 +10270,12 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.QueueEncodeRequest
   ProfileKey: System.String | nullability=not-null | accessors=get,init
   ScheduledFor: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingChapterLabelDto
+  AudioId: System.Guid | nullability=not-null | accessors=get,init
+  Marker: System.Int32 | nullability=not-null | accessors=get,init
+  StartMs: System.Int64 | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingPreferenceValues
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSettingsDto
@@ -10319,6 +10325,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDt
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncTargetDto
   BookId: System.Guid? | nullability=nullable | accessors=get,init
   Pending: System.Boolean | nullability=not-null | accessors=get,init
+  ChapterLabels: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.ReadingChapterLabelDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksResponse
   operation_id: System.Guid? | nullability=nullable | accessors=get,init
@@ -10493,6 +10500,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackAlternati
   ends_at_seconds: System.Double? | nullability=nullable | accessors=get,init
   length_check: System.String | nullability=nullable | accessors=get,init
   length_difference_seconds: System.Double? | nullability=nullable | accessors=get,init
+  speech_overlap_percent: System.Int32? | nullability=nullable | accessors=get,init
+  speech_offset_ms: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackAlternativePreviewResponse
   asset_id: System.Guid | nullability=not-null | accessors=get,init

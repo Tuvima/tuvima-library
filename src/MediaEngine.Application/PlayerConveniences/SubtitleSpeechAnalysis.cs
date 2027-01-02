@@ -109,6 +109,13 @@ public sealed class SubtitleSpeechAnalysis(
     private async Task<IReadOnlyList<SpeechWindow>> ReadAsync(Stamp key, ISpeechActivityDetector speech, CancellationToken ct)
     {
         const int seconds = 45;
+        var probe = await ffmpeg.ProbeAsync(key.Path, ct).ConfigureAwait(false);
+        var stream = probe?.AudioStreams.Where(s => !s.IsCommentary && !s.IsDescriptive)
+            .OrderByDescending(s => s.IsDefault).FirstOrDefault();
+        if (stream is null)
+        {
+            return [];
+        }
         var windows = new List<SpeechWindow>();
         foreach (var percent in new[] { 12, 31, 50, 69, 88 })
         {
@@ -119,7 +126,7 @@ public sealed class SubtitleSpeechAnalysis(
                 var result = await ffmpeg.RunBackgroundAsync(new[]
                 {
                     "-nostdin", "-v", "error", "-threads", "1", "-ss", (start / 1000d).ToString("F3", CultureInfo.InvariantCulture),
-                    "-protocol_whitelist", "file", "-i", key.Path, "-t", seconds.ToString(CultureInfo.InvariantCulture), "-map", "0:a:0", "-vn",
+                    "-protocol_whitelist", "file", "-i", key.Path, "-t", seconds.ToString(CultureInfo.InvariantCulture), "-map", $"0:a:{stream.Index}", "-vn",
                     "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", wav,
                 }, ct).ConfigureAwait(false);
                 if (result.ExitCode != 0 || !File.Exists(wav))

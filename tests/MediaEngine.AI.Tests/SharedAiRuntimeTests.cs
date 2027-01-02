@@ -20,7 +20,7 @@ public sealed class SharedAiRuntimeTests
         var versions = XDocument.Load(Path.Combine(directory.FullName, "Directory.Packages.props"));
         string? Version(string id) => versions.Descendants("PackageVersion").Single(x => (string?)x.Attribute("Include") == id).Attribute("Version")?.Value;
         Assert.Equal(SharedAiRuntime.LlamaVersion, Version("LLamaSharp"));
-        Assert.Equal(SharedAiRuntime.WhisperVersion, Version("Whisper.net"));
+        Assert.Equal(SharedAiRuntime.SpeechVersion, Version("org.k2fsa.sherpa.onnx"));
     }
 
     [Fact]

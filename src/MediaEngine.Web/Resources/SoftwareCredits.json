@@ -888,11 +888,35 @@
     "Description": "A .NET embedding of Wasmtime. Wasmtime is a standalone runtime for WebAssembly, using the Cranelift JIT compiler. The .NET embedding of Wasmtime enables .NET code to instantiate WebAssembly modules and to interact with them in-process."
   },
   {
-    "Name": "Whisper.net",
-    "Version": "1.9.1",
-    "Authors": "Sandro Hanea",
+    "Name": "SharpZipLib",
+    "Version": "1.4.2",
+    "Authors": "SharpZipLib contributors",
     "Copyright": "",
-    "License": "License file",
-    "Description": "Cross-platform dotnet bindings for Whisper."
+    "License": "MIT",
+    "Description": "Speech model extraction. https://github.com/icsharpcode/SharpZipLib"
+  },
+  {
+    "Name": "sherpa-onnx",
+    "Version": "2.0.4",
+    "Authors": "k2-fsa contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Local speech processing. https://github.com/k2-fsa/sherpa-onnx"
+  },
+  {
+    "Name": "Parakeet TDT 0.6B",
+    "Version": "v3",
+    "Authors": "NVIDIA",
+    "Copyright": "NVIDIA",
+    "License": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+    "Description": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 converted to INT8 ONNX by k2-fsa."
+  },
+  {
+    "Name": "Silero VAD",
+    "Version": "446da2ad",
+    "Authors": "Silero Team",
+    "Copyright": "Silero Team",
+    "License": "MIT",
+    "Description": "Speech activity detection. https://github.com/snakers4/silero-vad"
   }
 ]
