@@ -93,6 +93,80 @@ public sealed class CharacterMediaTests
     }
 
     [Fact]
+    public void FullSingleNameCanSpeakWithoutTakingCreditForItsLongerNamesake()
+    {
+        var shortName = Guid.NewGuid();
+        var full = Guid.NewGuid();
+        var index = new CharacterTextIndex([(shortName, "Jasper"), (full, "Jasper Vale")]);
+        index.Add("A portrait of Jasper.", 1);
+        Assert.Empty(index.Results());
+        index.Add("Jasper Vale nodded. Jasper smiled.", 2);
+        Assert.Equal(full, Assert.Single(index.Results()).Person);
+        index.Add("Jasper whispered.", 4);
+        index.Add("Yes, replied Jasper.", 8);
+        var hit = Assert.Single(index.Results(), h => h.Person == shortName);
+        Assert.Equal(4, hit.Mention);
+        Assert.Equal(8, hit.Appearance);
+        Assert.Null(Assert.Single(index.Results(), h => h.Person == full).Appearance);
+    }
+
+    [Fact]
+    public void SharedFragmentsNeedAPrecedingUncontestedFullNameInTheSamePassage()
+    {
+        var one = Guid.NewGuid();
+        var two = Guid.NewGuid();
+        var index = new CharacterTextIndex([(one, "Andrea Reed"), (two, "Robin Reed")]);
+        index.Add("Reed spoke. Andrea Reed paused.", 1);
+        index.Add("Reed spoke.", 2);
+        index.Add("Andrea Reed paused. Robin Reed arrived. Reed spoke.", 3);
+        Assert.All(index.Results(), h => Assert.Null(h.Speech));
+        index.Add("Robin Reed paused. Reed asked why.", 4);
+        Assert.Equal(4, Assert.Single(index.Results(), h => h.Person == two).Speech);
+        Assert.Null(Assert.Single(index.Results(), h => h.Person == one).Speech);
+    }
+
+    [Fact]
+    public void SpokenVowelVariantNeedsAnImmediateMatchingResponseAndUniqueRoster()
+    {
+        var id = Guid.NewGuid();
+        var index = new CharacterTextIndex([(id, "Lúcia")], narration: true);
+        index.Add("Stand, Lecia!", 1000);
+        Assert.Empty(index.Results());
+        index.Add("She stood up.", 3500);
+        var hit = Assert.Single(index.Results());
+        Assert.Equal(3500, hit.Mention);
+        Assert.Equal(3500, hit.Appearance);
+        Assert.Null(hit.Speech);
+        var ambiguous = new CharacterTextIndex([(id, "Lúcia"), (Guid.NewGuid(), "Lacia")], narration: true);
+        ambiguous.Add("Stand, Lecia!", 1000);
+        ambiguous.Add("She stood up.", 2000);
+        Assert.Empty(ambiguous.Results());
+    }
+
+    [Theory]
+    [InlineData("She waited.", 2000)]
+    [InlineData("She stood up.", 15000)]
+    [InlineData("A stranger stood up.", 2000)]
+    public void UnconfirmedCommandsDontAssignSimilarNames(string response, int end)
+    {
+        var index = new CharacterTextIndex([(Guid.NewGuid(), "Lúcia")], narration: true);
+        index.Add("Stand, Lecia!", 1000);
+        index.Add(response, end);
+        Assert.Empty(index.Results());
+    }
+
+    [Fact]
+    public void AMeetingNeedsAPersonAndIndependentEvidence()
+    {
+        var index = new CharacterTextIndex([(Guid.NewGuid(), "Clara")]);
+        index.Add("Clara met the deadline.", 1);
+        Assert.Null(Assert.Single(index.Results()).Speech);
+        index.Add("Clara wondered why.", 2);
+        index.Add("Clara met Elena at the door.", 3);
+        Assert.Equal(3, Assert.Single(index.Results()).Appearance);
+    }
+
+    [Fact]
     public void PublisherTeasersDoNotCountAsBookEvidence()
     {
         Assert.Matches(CharacterMediaReader.Supplement(), "s006-Teaser-01");
