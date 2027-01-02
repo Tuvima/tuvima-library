@@ -52,6 +52,7 @@
         <AppCheckbox Label="@L["ReaderPair_Kobo"].Value" @bind-Value="_kobo" Disabled="@(_busy || _sync || _enriched || _readest)" data-reader-kobo />
         @if (_kobo)
         {
+            <AppCheckbox Label="@L["ReaderPair_KoboHighlights"].Value" @bind-Value="_koboHighlights" Disabled="_busy" data-kobo-highlights />
             <AppCheckbox Label="@L["ReaderPair_Delete"].Value" @bind-Value="_koboDeletions" Disabled="_busy" data-kobo-delete />
         }
         <div>
@@ -73,7 +74,7 @@
     private bool _busy;
     private bool _failed;
     private bool _readest, _deletions;
-    private bool _kobo, _koboDeletions;
+    private bool _kobo, _koboHighlights, _koboDeletions;
     private bool _sync;
     private bool _enriched;
 
@@ -109,7 +110,7 @@
         _grant = null;
         _name = null;
         _readest = _deletions = false;
-        _kobo = _koboDeletions = false;
+        _kobo = _koboHighlights = _koboDeletions = false;
         _sync = false;
         _enriched = false;
         _issuer = null;
@@ -131,7 +132,7 @@
         try
         {
             var result = await Confirmed.RunAsync(() => IsCurrent(issuer)
-                ? Identity.PairReaderAsync(name, koReaderProgress: _sync, enrichedEpub: _enriched, koboSync: _kobo, readestNotes: _readest, readestDeletions: _readest && _deletions, koboDeletions: _kobo && _koboDeletions)
+                ? Identity.PairReaderAsync(name, koReaderProgress: _sync, enrichedEpub: _enriched, koboSync: _kobo, readestNotes: _readest, readestDeletions: _readest && _deletions, koboDeletions: _kobo && _koboDeletions, koboHighlights: _kobo && _koboHighlights)
                 : Task.FromResult(DashboardAccessMutationResult<ReaderPairingResponse>.FailureResult(
                     DashboardAccessMutationFailure.Unauthorized)));
             if (IsCurrent(issuer))

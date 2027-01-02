@@ -51,6 +51,7 @@ public sealed class ReaderPairingRequest
     [JsonPropertyName("readest_deletions")] public bool ReadestDeletions { get; init; }
     [JsonPropertyName("readest_notes")] public bool ReadestNotes { get; init; }
     [JsonPropertyName("kobo_deletions")] public bool KoboDeletions { get; init; }
+    [JsonPropertyName("kobo_highlights")] public bool KoboHighlights { get; init; }
     [JsonPropertyName("kobo_sync")] public bool KoboSync { get; init; }
     [JsonPropertyName("koreader_progress")] public bool KoReaderProgress { get; init; }
     [JsonPropertyName("enriched_epub")] public bool EnrichedEpub { get; init; }

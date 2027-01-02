@@ -21,16 +21,18 @@ namespace MediaEngine.Api.Tests;
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant(bool deletions)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant(bool deletions, bool highlights)
     {
         var devices = new ClientAuthorizationService(
             new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
         var account = Guid.NewGuid();
         await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
         var profile = ProfileOf(account);
-        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true, koboDeletions: deletions));
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true, koboDeletions: deletions, koboHighlights: highlights));
         var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
         await using var host = await StartOpdsAsync(null, devices);
         using var client = host.Client;
@@ -149,6 +151,51 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal(HttpStatusCode.OK, await Put(new { marks = new[] { orphan } }));
         Assert.Contains(new NotebookRepository(_database).List(profile, default),
             note => note.Original.Excerpt == "Other text" && note.Placement == null);
+        var reader = new ReaderHighlightRepository(_database);
+        async Task<Guid> AddNative(string quote, string spine)
+        {
+            var id = Guid.NewGuid();
+            await reader.InsertAsync(new MediaEngine.Domain.Entities.ReaderHighlight
+            {
+                Id = id,
+                UserId = profile.ToString("D"),
+                AssetId = asset,
+                CfiRange = $"epubcfi(/6/2[{spine}]!/4/2,/1:0,/1:7)",
+                SelectedText = quote,
+                NoteText = "Attached",
+                EndOffset = 7,
+                CreatedAt = DateTime.UtcNow,
+            });
+            return id;
+        }
+
+        var native = await AddNative("Morning", "s0");
+        await AddNative("Morning", "s1");
+        await AddNative("Changed", "s0");
+        var sent = await GetAsync();
+        var projected = sent.GetProperty("notes").EnumerateArray().Select(n => n.GetProperty("mark"))
+            .Where(m => m.GetProperty("note").GetString() == "Attached").ToArray();
+        Assert.Equal(highlights ? 1 : 0, projected.Length);
+        if (highlights)
+        {
+            var mark = Assert.Single(projected);
+            var key = mark.GetProperty("id").GetString()!;
+            Assert.NotEqual(native.ToString("D"), key);
+            Assert.Equal("OEBPS/s0.xhtml", mark.GetProperty("file").GetString());
+            Assert.Equal("kobo.1.1", mark.GetProperty("start").GetString());
+            Assert.Equal(7, mark.GetProperty("endChar").GetInt32());
+            Assert.Equal(HttpStatusCode.OK, await Put(new { acknowledged = sent.GetProperty("annotationRevision").GetString() }));
+            var echo = marks[0] with { id = key, file = "OEBPS/s0.xhtml", text = "Morning", note = "Updated on Kobo" };
+            Assert.Equal(HttpStatusCode.OK, await Put(new { marks = new[] { echo } }));
+            var changed = Assert.Single((await ViewAsync()).Items, i => i.Details.Note == "Updated on Kobo");
+            Assert.Equal(native, changed.Id);
+            Assert.Equal("highlight", changed.Origin);
+            await reader.DeleteAsync(native);
+            var after = await GetAsync();
+            Assert.Equal(deletions, after.GetProperty("hasRemovals").GetBoolean());
+            Assert.Equal(!deletions, after.GetProperty("annotationsHeld").GetBoolean());
+        }
+
         var states = new UserStateRepository(_database);
         var saved = (await states.GetAsync(profile, asset))!;
         Assert.Equal("epubcfi(/6/4!/4/2/1:0)", saved.ExtendedProperties["cfi"]);

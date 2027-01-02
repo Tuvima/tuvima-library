@@ -73,11 +73,10 @@ public sealed partial class NotebookRepository
                 {
                     return false;
                 }
-                // Kobo annotations are private Notebook imports, never native reader rows.
                 connection.Execute("""
                     UPDATE readest_receipts SET disposition='remove', version=version+1
                     WHERE item_id=@id AND asset_id=@assetId AND profile_id=@profile AND disposition!='removed'
-                        AND device_id IN (SELECT id FROM client_devices WHERE client_version='kobo-2')
+                        AND device_id IN (SELECT id FROM client_devices WHERE client_version IN ('kobo-2','kobo-4'))
                     """, args, tx);
                 return true;
             }

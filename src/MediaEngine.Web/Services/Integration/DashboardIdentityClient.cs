@@ -399,9 +399,9 @@ public sealed partial class DashboardIdentityClient(
 
     public Task<DashboardAccessMutationResult<ReaderPairingResponse>> PairReaderAsync(string deviceName,
         CancellationToken ct = default, bool koReaderProgress = false, bool enrichedEpub = false, bool koboSync = false, bool readestNotes = false, bool readestDeletions = false,
-        bool koboDeletions = false) =>
+        bool koboDeletions = false, bool koboHighlights = false) =>
         SendMutationAsync<ReaderPairingRequest, ReaderPairingResponse>(HttpMethod.Post, "/api/v1/pairing/reader",
-            new ReaderPairingRequest { DeviceName = deviceName, KoReaderProgress = koReaderProgress, EnrichedEpub = enrichedEpub, KoboSync = koboSync, ReadestNotes = readestNotes, ReadestDeletions = readestDeletions, KoboDeletions = koboDeletions }, ct);
+            new ReaderPairingRequest { DeviceName = deviceName, KoReaderProgress = koReaderProgress, EnrichedEpub = enrichedEpub, KoboSync = koboSync, ReadestNotes = readestNotes, ReadestDeletions = readestDeletions, KoboDeletions = koboDeletions, KoboHighlights = koboHighlights }, ct);
 
     public Task<ReaderShelf?> ReaderShelfAsync(Guid device, string query, int page, CancellationToken ct = default) =>
         GetAsync<ReaderShelf>(FormattableString.Invariant(
