@@ -76,7 +76,7 @@ public sealed partial class NotebookRepository
                 connection.Execute("""
                     UPDATE readest_receipts SET disposition='remove', version=version+1
                     WHERE item_id=@id AND asset_id=@assetId AND profile_id=@profile AND disposition!='removed'
-                        AND device_id IN (SELECT id FROM client_devices WHERE client_version IN ('kobo-2','kobo-4'))
+                        AND device_id IN (SELECT id FROM client_devices WHERE client_version IN ('kobo-2','kobo-4','koreader-2'))
                     """, args, tx);
                 return true;
             }
@@ -84,12 +84,12 @@ public sealed partial class NotebookRepository
             if (decision.Choice == "delete")
             {
                 return current != null && (current.Origin == "highlight" ||
-                    JsonSerializer.Deserialize<NotebookSave>(current.Original!)?.Source is "Readest" or "Kobo") && Delete();
+                    JsonSerializer.Deserialize<NotebookSave>(current.Original!)?.Source is "Readest" or "Kobo" or "KOReader") && Delete();
             }
             var row = connection.QuerySingleOrDefault<Pending>(Reviews +
                 " AND r.id=@Receipt AND r.version=@Version AND r.asset_id=@assetId AND r.item_id=@id",
                 new { profile, decision.Receipt, decision.Version, assetId, id }, tx);
-            if (row == null || decision.Choice != "library" && decision.Choice != (row.Reader == "Kobo" ? "kobo" : "readest"))
+            if (row == null || decision.Choice != "library" && decision.Choice != row.Reader.ToLowerInvariant())
             {
                 return false;
             }

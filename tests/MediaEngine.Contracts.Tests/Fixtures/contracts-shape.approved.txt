@@ -1402,6 +1402,8 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
+  KoReaderNotes: System.Boolean | nullability=not-null | accessors=get,init
+  KoReaderDeletions: System.Boolean | nullability=not-null | accessors=get,init
   ReadestDeletions: System.Boolean | nullability=not-null | accessors=get,init
   ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
   KoboDeletions: System.Boolean | nullability=not-null | accessors=get,init

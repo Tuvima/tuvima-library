@@ -56,6 +56,30 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         Assert.Contains("https://library.test/reader-catalog/kosync", cut.Markup);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KoReaderNotesRequiresConsent(bool deletions)
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("KOReader");
+        Assert.Empty(cut.FindAll("input[data-ko-notes]"));
+        cut.Find("input[data-reader-sync]").Change(true);
+        Assert.Empty(cut.FindAll("input[data-ko-delete]"));
+        cut.Find("input[data-ko-notes]").Change(true);
+        if (deletions)
+        {
+            cut.Find("input[data-ko-delete]").Change(true);
+        }
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.True(_reader.Request!.KoReaderProgress);
+        Assert.True(_reader.Request.KoReaderNotes);
+        Assert.False(_reader.Request.ReadestNotes);
+        Assert.Equal(deletions, _reader.Request.KoReaderDeletions);
+        Assert.Contains("tuvimanotes.koplugin", cut.Markup);
+    }
+
     [Fact]
     public async Task ReadestUsesOnlyTheOptionalProgressGrant()
     {

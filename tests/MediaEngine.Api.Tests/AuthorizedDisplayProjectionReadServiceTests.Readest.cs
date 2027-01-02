@@ -17,16 +17,20 @@ namespace MediaEngine.Api.Tests;
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ReadestNotes_RequiresGrantAndSelectedDeliveryAndKeepsEditsPrivate(bool deletions)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReadestNotes_RequiresGrantAndSelectedDeliveryAndKeepsEditsPrivate(bool deletions, bool koReader)
     {
         var devices = new ClientAuthorizationService(
             new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
         var account = Guid.NewGuid();
         await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
         var profile = ProfileOf(account);
-        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Notes", account, profile, default, readestNotes: true, readestDeletions: deletions));
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Notes", account, profile, default,
+            koReaderProgress: koReader, readestNotes: !koReader, readestDeletions: !koReader && deletions,
+            koReaderNotes: koReader, koReaderDeletions: koReader && deletions));
         var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
         await using var host = await StartOpdsAsync(null, devices);
         using var client = host.Client;
@@ -47,7 +51,11 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(root + "version")).StatusCode);
         client.DefaultRequestHeaders.Remove("x-auth-key");
         client.DefaultRequestHeaders.Add("x-auth-key", ClientAuthorizationService.ReaderSyncKey(paired.Password));
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(root + "version")).StatusCode);
+        var readerName = koReader ? "KOReader" : "Readest";
+        using var version = JsonDocument.Parse(await client.GetStringAsync(root + "version"));
+        var capabilities = version.RootElement.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToArray();
+        Assert.Equal(koReader, capabilities.Contains("tuvima-notes"));
+        Assert.Equal(koReader && deletions, capabilities.Contains("explicit-removals"));
         Task<HttpResponseMessage> Post(string route, object book) => client.PostAsync(root + route,
             new StringContent(JsonSerializer.Serialize(new { books = new[] { book } }), Encoding.UTF8, "application/json"));
         var match = new { hash = document };
@@ -128,6 +136,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Empty((await Apply("Reader edit")).GetProperty("add").EnumerateArray());
         var repo = new NotebookRepository(_database);
         var entry = Assert.Single(repo.List(profile, default), i => i.Origin == "annotation");
+        Assert.Equal(readerName, entry.Original.Source);
         Assert.Equal("Reader edit", entry.Details.Note);
         Assert.Equal("epubcfi(/6/2!/4/2,/1:0,/1:7)", entry.Placement?.Position.Cfi);
         var notebook = new NotebookService(repo);
@@ -137,6 +146,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             (await notebook.ReadAsync(profile, [new(asset, Guid.NewGuid(), "Test", "Book", [])], default)).Reviews!;
         Assert.Empty((await Apply("Offline edit")).GetProperty("edit").EnumerateArray());
         var conflict = Assert.Single(await ReviewsAsync());
+        Assert.Equal(readerName, conflict.Reader);
         Assert.Equal("Library edit", conflict.LibraryNote);
         Assert.Equal("Offline edit", conflict.ReaderNote);
         Assert.False(await notebook.DecideAsync(Guid.NewGuid(), asset, entry.Id,
@@ -146,7 +156,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.True(await notebook.DecideAsync(profile, asset, entry.Id,
             new("library", conflict.Revision, conflict.Receipt, conflict.Version), default));
         Assert.False(await notebook.DecideAsync(profile, asset, entry.Id,
-            new("readest", conflict.Revision, conflict.Receipt, conflict.Version), default));
+            new(readerName.ToLowerInvariant(), conflict.Revision, conflict.Receipt, conflict.Version), default));
         var edit = Assert.Single((await Apply(null)).GetProperty("edit").EnumerateArray());
         Assert.Equal("Library edit", edit.GetProperty("note").GetString());
         await Ack(edit);
@@ -157,12 +167,24 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             {
                 hash = document,
                 keysComplete,
+                removedKeys = koReader && deletions && keysComplete ? new[] { originalKey } : null,
                 keys = live.Select(k => new { k }),
                 changes = Array.Empty<object>(),
             });
             response.EnsureSuccessStatusCode();
             using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             return payload.RootElement.GetProperty("results")[0].GetProperty("toApply").Clone();
+        }
+        if (koReader)
+        {
+            using var partial = await Post("annotations/exchange", new
+            {
+                hash = document,
+                keysComplete = true,
+                keys = new[] { new { k = key } },
+                changes = Array.Empty<object>(),
+            });
+            partial.EnsureSuccessStatusCode();
         }
         await Inventory(false);
         Assert.Empty(await ReviewsAsync());
@@ -195,7 +217,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Assert.True(deleted.LibraryDeleted);
             Assert.Equal("Last offline edit", deleted.ReaderNote);
             Assert.True(await notebook.DecideAsync(profile, asset, entry.Id,
-                new("readest", deleted.Revision, deleted.Receipt, deleted.Version), default));
+                new(readerName.ToLowerInvariant(), deleted.Revision, deleted.Receipt, deleted.Version), default));
             var recovered = Assert.Single(repo.List(profile, default));
             Assert.Equal("Last offline edit", recovered.Details.Note);
             Assert.True(await notebook.DecideAsync(profile, asset, entry.Id, new("delete", recovered.Revision), default));
