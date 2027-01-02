@@ -20,7 +20,7 @@
         {
             <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_KoboHelp"]</AppAlert>
         }
-        else
+        else if (!_sync)
         {
             <p>@L["ReaderTransfer_Readest"]</p>
         }
@@ -38,7 +38,7 @@
     {
         <AppTextField Label="@L["ReaderPair_Name"].Value" @bind-Value="_name" MaxLength="100" Disabled="_busy" data-reader-name />
         <AppCheckbox Label="@L["ReaderPair_Enriched"].Value" @bind-Value="_enriched" Disabled="@(_busy || _kobo)" data-reader-enrich />
-        <AppCheckbox Label="@L["ReaderPair_Sync"].Value" @bind-Value="_sync" Disabled="@(_busy || _kobo)" />
+        <AppCheckbox Label="@L["ReaderPair_Sync"].Value" @bind-Value="_sync" Disabled="@(_busy || _kobo)" data-reader-sync />
         <AppCheckbox Label="@L["ReaderPair_Kobo"].Value" @bind-Value="_kobo" Disabled="@(_busy || _sync || _enriched)" data-reader-kobo />
         <div>
             <AppButton Label="@L["ReaderPair_Grant"].Value" OnClick="PairAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" data-reader-pair />
