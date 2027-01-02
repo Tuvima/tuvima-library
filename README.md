@@ -146,7 +146,7 @@ Tuvima Library stands on the work of many open-source projects. Thank you to eve
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the two face models |
 | [ExifTool](https://exiftool.org/) by Phil Harvey | Writes the profile name into photos, phone videos and PDFs in View |
 | [hls.js](https://github.com/video-dev/hls.js) | Adaptive video playback in the browser |
-| [LLamaSharp](https://github.com/SciSharp/LLamaSharp) with [llama.cpp](https://github.com/ggml-org/llama.cpp), and [Whisper.net](https://github.com/sandrohanea/whisper.net) with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Optional local AI and speech-to-text, all on your own computer |
+| [LLamaSharp](https://github.com/SciSharp/LLamaSharp) with [llama.cpp](https://github.com/ggml-org/llama.cpp), and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Optional local AI, Parakeet v3 for audiobook sync, chapters and Lens, and Silero VAD for subtitle timing |
 | [Wasmtime](https://wasmtime.dev/) | Runs plugins safely in a sandbox |
 | [Serilog](https://serilog.net/), [Polly](https://github.com/App-vNext/Polly), [Cronos](https://github.com/HangfireIO/Cronos) and [QRCoder](https://github.com/codebude/QRCoder) | Logging, reliable connections, schedules and invitation QR codes |
 | [Astro](https://astro.build/) and [Starlight](https://starlight.astro.build/) | The documentation site |

@@ -51,7 +51,7 @@ public sealed class TextTrackSubtitleAlternativesTests : IDisposable
     private void SetBridge(Guid entity, string idType, string value) =>
         _bridges.UpsertAsync(new BridgeIdEntry { EntityId = entity, IdType = idType, IdValue = value }).GetAwaiter().GetResult();
 
-    private TextTrackEnrichmentWorker Worker(bool gated = false, bool withLibraryLimits = false)
+    private TextTrackEnrichmentWorker Worker(bool gated = false, bool withLibraryLimits = false, ISubtitleSpeechAnalysis? speech = null)
     {
         var files = _world.Files!;
         return new TextTrackEnrichmentWorker(
@@ -62,7 +62,7 @@ public sealed class TextTrackSubtitleAlternativesTests : IDisposable
             _tracks,
             [_source],
             new AssetPathService(_central),
-            NullLogger<TextTrackEnrichmentWorker>.Instance,
+            NullLogger<TextTrackEnrichmentWorker>.Instance, speech ?? new MediaEngine.TestSupport.NoSpeechAnalysis(),
             configurationLoader: withLibraryLimits ? files.Configuration : null,
             accessGate: gated ? _gate : null);
     }
@@ -71,6 +71,38 @@ public sealed class TextTrackSubtitleAlternativesTests : IDisposable
         new("spy", TextTrackKind.Subtitles, id, null, "en", "srt", confidence, false, null, ReleaseName: $"Film.{id}");
 
     // ── The list ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task SpeechTimingChecksOnlyRequestedDownloadsAndTheChosenCopyUsesPreviewedTimes()
+    {
+        _source.Results = [Result("a"), Result("b")];
+        var analysis = new MeasuredTiming();
+        var worker = Worker(speech: analysis);
+        var list = await worker.FindAlternativesAsync(_movieAsset, TextTrackKind.Subtitles, null, deferSubtitlePreview: true);
+        Assert.All(list.Items, item => Assert.Null(item.SpeechOverlapPercent));
+        Assert.Equal(0, analysis.Checks);
+        var preview = await worker.PreviewAlternativeAsync(_movieAsset, TextTrackKind.Subtitles, _source.Name, "a", null);
+        Assert.Equal(85, preview.Item!.SpeechOverlapPercent);
+        Assert.Equal(1000, preview.Item.SpeechOffsetMs);
+        Assert.Equal(2d, preview.Item.PreviewLines![0].AtSeconds);
+        Assert.Empty(await _tracks.GetByAssetAsync(_movieAsset, TextTrackKind.Subtitles));
+        var chosen = await worker.ChooseAlternativeAsync(_movieAsset, TextTrackKind.Subtitles, _source.Name, "a", null);
+        var track = await _tracks.FindByIdAsync(chosen.TrackId!.Value);
+        Assert.Contains("00:00:02.000 --> 00:00:03.000", await File.ReadAllTextAsync(track!.LocalPath!));
+        Assert.Equal(2, analysis.Checks);
+    }
+
+    private sealed class MeasuredTiming : ISubtitleSpeechAnalysis
+    {
+        public int Checks { get; private set; }
+
+        public Task<SubtitleFit?> AnalyzeAsync(string path, double? durationSeconds, string normalizedWebVtt, CancellationToken ct)
+        {
+            Checks++;
+            Assert.Contains("00:00:01.000 --> 00:00:02.000", normalizedWebVtt);
+            return Task.FromResult<SubtitleFit?>(new SubtitleFit(85, 1000, "WEBVTT\n\n00:00:02.000 --> 00:00:03.000\nHello\n"));
+        }
+    }
 
     [Fact]
     public async Task TheSubtitleList_ReadsOnlyTheBestMatch_AndSavesNothing()

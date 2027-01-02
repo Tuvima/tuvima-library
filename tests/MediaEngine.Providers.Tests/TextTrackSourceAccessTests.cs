@@ -128,7 +128,7 @@ public sealed class TextTrackSourceAccessTests
         {
             var worker = new TextTrackEnrichmentWorker(
                 assetRepo, workRepo, canonicalRepo, bridgeRepo, trackRepo, sources, new AssetPathService(temp),
-                NullLogger<TextTrackEnrichmentWorker>.Instance, accessGate: gate);
+                NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis(), accessGate: gate);
             return await worker.EnrichAsync(assetId, TextTrackKind.Subtitles, requester: requester);
         }
         finally

@@ -13,6 +13,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.TestSupport;
 
+internal sealed class NoSpeechAnalysis : ISubtitleSpeechAnalysis
+{
+    public Task<SubtitleFit?> AnalyzeAsync(string path, double? durationSeconds, string normalizedWebVtt, CancellationToken ct) =>
+        Task.FromResult<SubtitleFit?>(null);
+}
+
 /// <summary>A data store nothing has been written to: repositories built over it answer "nothing there" like an empty library.</summary>
 internal static class EmptyDataStore
 {

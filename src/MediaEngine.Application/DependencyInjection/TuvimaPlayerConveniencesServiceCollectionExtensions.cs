@@ -1,4 +1,5 @@
 using MediaEngine.Application.PlayerConveniences;
+using MediaEngine.Domain.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -10,6 +11,7 @@ public static class TuvimaPlayerConveniencesServiceCollectionExtensions
     public static IServiceCollection AddTuvimaPlayerConveniencesServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<ISubtitleSpeechAnalysis, SubtitleSpeechAnalysis>();
         services.AddScoped<IPlaybackShowResolver, PlaybackShowResolver>();
         services.AddScoped<PlayerConvenienceService>();
         return services;

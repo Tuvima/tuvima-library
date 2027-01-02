@@ -714,6 +714,8 @@ public sealed class DatabaseStartupSafetyTests
             ("audiobook_bookmarks", "story_audio_id"),
             ("audiobook_chapter_title_overrides", "work_id"),
             ("audiobook_chapter_title_overrides", "asset_id"),
+            ("audiobook_headings", "audio_id"),
+            ("audiobook_headings", "book_id"),
             ("playback_segments", "id"),
             ("playback_segments", "asset_id"),
             ("media_asset_coverage", "asset_id"),

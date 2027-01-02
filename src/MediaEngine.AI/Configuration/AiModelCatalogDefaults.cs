@@ -24,37 +24,37 @@ public static class AiModelCatalogDefaults
                 "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
                 "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
                 2500, 4096, "Q4_K_M", 16384),
-            [AiResourceProfileCatalog.EnglishAudioKey] = Whisper(AiResourceProfileCatalog.EnglishAudio(), true),
-            [AiResourceProfileCatalog.AudioCatalogKey] = Whisper(new AiModelDefinitions().Audio, false),
+            [AiResourceProfileCatalog.SpeechActivityKey] = Speech(AiResourceProfileCatalog.SpeechActivity(), true),
+            [AiResourceProfileCatalog.AudioCatalogKey] = Speech(new AiModelDefinitions().Audio, false),
         };
 
-    private static AiModelCatalogEntry Whisper(AiModelDefinition model, bool english) =>
+    private static AiModelCatalogEntry Speech(AiModelDefinition model, bool activity) =>
         new AiModelCatalogEntry
         {
-            DisplayName = english ? "Whisper Base English" : "Whisper Medium",
-            Family = "Whisper",
-            Provider = "OpenAI / whisper.cpp",
-            License = "MIT",
-            Runtime = "Whisper.net/whisper.cpp",
+            DisplayName = activity ? "Silero VAD" : "Parakeet TDT 0.6B v3",
+            Family = activity ? "Silero" : "Parakeet",
+            Provider = activity ? "Silero" : "NVIDIA",
+            License = activity ? "MIT" : "CC BY 4.0",
+            Runtime = "sherpa-onnx",
             Status = "supported",
             SelectionTier = "optional-audio-pack",
-            IntendedRoles = [english ? "audio_english" : "audio"],
+            IntendedRoles = [activity ? "speech_activity" : "audio"],
             File = model.File,
             DownloadUrl = model.DownloadUrl,
-            SourceUrl = "https://huggingface.co/ggerganov/whisper.cpp",
+            SourceUrl = activity ? "https://github.com/snakers4/silero-vad" : "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
             Sha256 = model.Sha256,
-            SizeMB = english ? model.SizeMB : 1500,
-            MemoryEnvelopeMB = english ? 1024 : 2048,
-            Quantization = "F16",
+            SizeMB = model.SizeMB,
+            MemoryEnvelopeMB = activity ? 128 : 2048,
+            Quantization = activity ? "FP32" : "INT8",
             Capabilities = new AiModelCapabilities
             {
                 AudioInput = true,
-                TextOutput = true,
+                TextOutput = !activity,
                 TimestampSegments = true,
-                SyncGrade = true,
-                Multilingual = !english,
+                SyncGrade = !activity,
+                Multilingual = !activity,
             },
-            Compatibility = ReadyCompatibility("Whisper.net"),
+            Compatibility = ReadyCompatibility("sherpa-onnx"),
             Readiness = DefinitionReadiness(model.File, model.DownloadUrl),
             Validation = new AiModelValidationProfile
             {
@@ -63,7 +63,7 @@ public static class AiModelCatalogDefaults
                 MaxWer = 0.12,
                 MaxTimestampDriftMs = 250,
             },
-            SelectionRationale = english ? "English audiobook alignment." : "Multilingual speech and language detection.",
+            SelectionRationale = activity ? "Subtitle speech timing." : "Multilingual audiobook alignment.",
         };
 
     public static Dictionary<string, AiRoleRequirement> CreateRoleRequirements() =>
@@ -73,11 +73,11 @@ public static class AiModelCatalogDefaults
             ["text_quality"] = Requirement("Ingestion and scheduled text", "text_ingestion"),
             ["text_scholar"] = Requirement("Description intelligence", "text_enrichment"),
             ["text_cjk"] = Requirement("Multilingual text", "text_multilingual"),
-            ["audio_english"] = new AiRoleRequirement
+            ["speech_activity"] = new AiRoleRequirement
             {
-                Description = "English audiobook alignment",
-                RequiredCapabilities = ["audio_input", "text_output", "timestamp_segments"],
-                PreferredCatalogKeys = [AiResourceProfileCatalog.EnglishAudioKey],
+                Description = "Subtitle speech timing",
+                RequiredCapabilities = ["audio_input", "timestamp_segments"],
+                PreferredCatalogKeys = [AiResourceProfileCatalog.SpeechActivityKey],
                 BenchmarkSuite = "audio_sync",
                 MaxDefaultSizeMB = 160,
                 MemoryEnvelopeMB = 1024,

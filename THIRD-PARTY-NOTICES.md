@@ -1,5 +1,11 @@
 # Third-party artwork and build tools
 
+## Optional speech tools
+
+- [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The optional download uses the [sherpa-onnx INT8 conversion](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
+- [Silero VAD](https://github.com/snakers4/silero-vad) by Silero Team (MIT).
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) and [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) (MIT).
+
 ## Dashboard fonts
 
 All four font families use the SIL Open Font License 1.1. The license text is bundled with the Dashboard under `fonts/Inter-OFL.txt`.

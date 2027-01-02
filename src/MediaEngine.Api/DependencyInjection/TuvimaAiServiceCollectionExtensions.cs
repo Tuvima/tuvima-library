@@ -2,6 +2,7 @@ using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Connections;
 using MediaEngine.AI.Features;
 using MediaEngine.AI.Infrastructure;
+using MediaEngine.AI.Speech;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Api.Services;
 using MediaEngine.Application.DependencyInjection;
@@ -69,6 +70,7 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<IAiRuntimeStatus, AiRuntimeStatus>();
         services.AddSingleton<IModelLifecycleManager, ModelLifecycleManager>();
         services.AddTuvimaLocalAiEngineRoom();
+        services.AddSingleton<ISpeechActivityDetector, SileroActivityDetector>();
         services.AddSingleton<WhisperInferenceService>();
         services.AddSingleton<IAudioTranscriptionService>(sp =>
             sp.GetRequiredService<WhisperInferenceService>());

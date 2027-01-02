@@ -32,8 +32,8 @@
             <div class="tl-sp-mt-3">
                 <AppSwitchRow Value="@_config.AudioPackEnabled"
                               ValueChanged="SetAudioPackAsync"
-                              Label="@L["ModelsTab_OptionalWhisperFeaturePack"].Value"
-                              Description="@L["ModelsTab_WhisperIsNotDownloadedDuring"].Value" />
+                              Label="@L["ModelsTab_OptionalSpeechPack"].Value"
+                              Description="@L["ModelsTab_SpeechPackHelp"].Value" />
             </div>
         </AppSettingsGroup>
 
@@ -111,11 +111,11 @@
         var saved = await Orchestrator.SaveAiConfigAsync(_config);
         if (saved && enabled)
         {
+            await Orchestrator.StartAiModelDownloadAsync("speech_activity");
             await Orchestrator.StartAiModelDownloadAsync("audio");
-            await Orchestrator.StartAiModelDownloadAsync("audio_english");
         }
         _messageSeverity = saved ? AppSeverity.Success : AppSeverity.Error;
-        _message = saved ? (enabled ? "Whisper feature pack enabled." : "Whisper feature pack disabled.") : "Audio feature-pack setting could not be saved.";
+        _message = saved ? (enabled ? "Local speech tools enabled. Check download progress under Model files." : "Local speech tools disabled.") : "Audio feature-pack setting could not be saved.";
         await RefreshAsync();
     }
 

@@ -178,6 +178,19 @@ public sealed class SubtitleFindViewTests : AsyncBunitContext
         };
 
     [Fact]
+    public async Task SpeechTimingOverridesReleaseGuessAndHighlightsTheStrongerMeasuredMatch()
+    {
+        var a = WithLines(Item("a")) with { speech_overlap_percent = 53 };
+        var b = WithLines(Item("b")) with { speech_overlap_percent = 87, speech_offset_ms = -1600 };
+        var cut = await OpenFindAsync(Presenter(Api(() => Found(a, b))));
+        cut.WaitForElement("[data-pick-results]");
+        Assert.Contains("53% speech overlap", cut.Find(Row("a") + " [data-pick-check='warn']").TextContent);
+        Assert.Contains("87% speech overlap after auto-sync", cut.Find(Row("b") + " [data-pick-check='ok']").TextContent);
+        Assert.Single(cut.FindAll(Row("b") + " [data-pick-best]"));
+        Assert.Equal("true", cut.Find(Row("a")).GetAttribute("aria-checked"));
+    }
+
+    [Fact]
     public async Task TheBestMatchShowsItsFirstLinesWithTimes_AndOtherRowsOfferAPreviewLink()
     {
         var best = WithLines(Item("a"), film: 7200, endsAt: 7000, check: "Fits", difference: -200);

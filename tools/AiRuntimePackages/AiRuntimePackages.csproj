@@ -6,6 +6,6 @@
   <ItemGroup>
     <PackageReference Include="LLamaSharp.Backend.Cpu" ExcludeAssets="all" PrivateAssets="all" />
     <PackageReference Include="LLamaSharp.Backend.Cuda12" ExcludeAssets="all" PrivateAssets="all" Condition="'$(InstallCuda)' == 'true'" />
-    <PackageReference Include="Whisper.net.Runtime" ExcludeAssets="all" PrivateAssets="all" Condition="'$(InstallWhisper)' == 'true'" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" ExcludeAssets="all" PrivateAssets="all" Condition="'$(InstallSpeech)' == 'true'" />
   </ItemGroup>
 </Project>

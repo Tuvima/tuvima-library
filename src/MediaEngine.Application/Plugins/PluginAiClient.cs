@@ -57,7 +57,7 @@ internal sealed class PluginAiClient
 
         return role.Trim().ToLowerInvariant() switch
         {
-            "audio" => throw new NotSupportedException("Plugin audio AI access is reserved for a future Whisper bridge and is not exposed through the text LLM client."),
+            "audio" => throw new NotSupportedException("Plugin audio AI access is not exposed through the text LLM client."),
             "vision" => throw new NotSupportedException("Plugin vision access is reserved for a future multimodal runtime and is not exposed through the text LLM client."),
             _ => throw new ArgumentOutOfRangeException(nameof(role), $"Unknown AI role '{role}'."),
         };

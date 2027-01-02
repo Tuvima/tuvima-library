@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.AI.Whisper;
 
-/// <summary>Runs Whisper inference under the shared model-runtime lease.</summary>
+/// <summary>Runs Parakeet inference under the shared model-runtime lease.</summary>
 public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsyncDisposable
 {
     private readonly AiModelRuntimeDefinition _audioDefinition;
@@ -22,7 +22,7 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
         IModelLifecycleManager lifecycle,
         ModelInventory inventory,
         ILogger<WhisperInferenceService> logger)
-        : this(settings, lifecycle, inventory, logger, new WhisperExecutionBackend(settings))
+        : this(settings, lifecycle, inventory, logger, new Speech.ParakeetBackend(settings))
     {
     }
 
@@ -68,10 +68,8 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
             return [];
         }
 
-        // Existing Medium-only installations continue to work during pack upgrades.
-        var role = english && _inventory.GetState(AiModelRole.AudioEnglish) is AiModelState.Ready or AiModelState.Loaded
-            ? AiModelRole.AudioEnglish : AiModelRole.Audio;
-        var definition = role == AiModelRole.Audio ? _audioDefinition : _inventory.GetDefinition(role);
+        const AiModelRole role = AiModelRole.Audio;
+        var definition = _audioDefinition;
         var language = string.IsNullOrWhiteSpace(definition.Language) ? "auto" : definition.Language;
         await using var lease = await _runtimeCoordinator.AcquireInferenceLeaseAsync(role, ct).ConfigureAwait(false);
         var segments = await _backend.TranscribeAsync(
@@ -116,7 +114,7 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning(ex, "Whisper model is unavailable for language detection");
+            _logger.LogWarning(ex, "Audio model is unavailable for language detection");
             return ("en", 0.0);
         }
     }

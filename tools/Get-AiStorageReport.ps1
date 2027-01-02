@@ -7,7 +7,7 @@ $repoPath = Split-Path $PSScriptRoot -Parent
 $locations = [ordered]@{}
 if ($ModelsDirectory) {
     $locations['Text model folder'] = Join-Path $ModelsDirectory 'llama'
-    $locations['Audio model folder'] = Join-Path $ModelsDirectory 'whisper'
+    $locations['Audio model folder'] = Join-Path $ModelsDirectory 'speech'
     $locations['Model staging'] = Join-Path $ModelsDirectory '.tuvima/staging'
 }
 if ($RuntimeDirectory -and $RuntimeDirectory -ne 'bundled') { $locations['Shared AI runtimes'] = $RuntimeDirectory }

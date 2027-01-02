@@ -82,6 +82,19 @@ public static class FindAnotherResultMapper
                 ? new(l["PickResult_MadeForYourFile"].Value, AppPickTone.Ok)
                 : new(l["PickResult_DifferentReleaseMayBeOutOfStep"].Value, AppPickTone.Warn),
         };
+        if (offer.speech_overlap_percent is int overlap)
+        {
+            // Measured timing replaces the release-name guess. Overlap is not subtitle accuracy.
+            checks.Clear();
+            var label = offer.speech_offset_ms switch
+            {
+                null => new AppPickCheck(l["PickResult_SpeechUncertain", overlap].Value, AppPickTone.Warn),
+                0 => new AppPickCheck(l["PickResult_SpeechAligned", overlap].Value, AppPickTone.Ok),
+                int offset => new AppPickCheck(l["PickResult_SpeechAdjusted", overlap,
+                    (offset / 1000d).ToString("+0.0;-0.0", CultureInfo.CurrentCulture)].Value, AppPickTone.Ok),
+            };
+            checks.Add(label);
+        }
         // The timing check appears only once the file has been read (it needs the file's last line).
         if (offer.length_check is { } check && offer.length_difference_seconds is { } difference)
         {

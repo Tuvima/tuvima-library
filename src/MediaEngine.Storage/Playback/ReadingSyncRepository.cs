@@ -143,6 +143,7 @@ public sealed partial class ReadingSyncRepository(IDatabaseConnection database)
         database.ExecuteWriteAsync((db, tx, _) =>
         {
             db.Execute("DELETE FROM narration_evidence", transaction: tx);
+            db.Execute("DELETE FROM audiobook_headings", transaction: tx);
             db.Execute("DELETE FROM reading_sync_windows", transaction: tx);
             db.Execute("UPDATE reading_sync_pairs SET duration_ms=0, retry_at=0", transaction: tx);
         }, ct);

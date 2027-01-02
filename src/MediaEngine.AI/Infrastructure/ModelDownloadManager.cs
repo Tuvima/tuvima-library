@@ -152,7 +152,7 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
             return new AiModelStatus
             {
                 Role = role,
-                ModelType = role is AiModelRole.Audio or AiModelRole.AudioEnglish ? AiModelType.Audio : AiModelType.Text,
+                ModelType = role is AiModelRole.Audio or AiModelRole.SpeechActivity ? AiModelType.Audio : AiModelType.Text,
                 State = _inventory.GetState(role),
                 ModelFile = definition.File,
                 SizeMB = definition.SizeMB,
@@ -167,7 +167,7 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
 
     public IReadOnlyList<AiModelStatus> GetAllStatuses() =>
         (_liveSettings.AudioPackEnabled
-            ? new[] { AiModelRole.TextQuality, AiModelRole.Audio, AiModelRole.AudioEnglish }
+            ? new[] { AiModelRole.TextQuality, AiModelRole.Audio, AiModelRole.SpeechActivity }
             : new[] { AiModelRole.TextQuality })
         .Select(GetStatus)
         .ToList();
@@ -189,6 +189,10 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
         {
             using var lease = SharedModelArtifact.AcquireWrite(artifact);
             SharedModelArtifact.RequireManaged(artifact);
+            if (role == AiModelRole.Audio)
+            {
+                Speech.SpeechFiles.RemoveCache(artifact);
+            }
             File.Delete(artifact);
             TryDelete(SharedModelArtifact.OwnershipPath(artifact));
         }
@@ -286,7 +290,8 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
             ?? throw new InvalidOperationException("Model path has no parent directory.");
         Directory.CreateDirectory(directory);
         var estimatedBytes = checked(definition.SizeMB * 1024L * 1024L);
-        EnsureDiskCapacity(directory, estimatedBytes);
+        var unpackBytes = operation.RequestedRole == AiModelRole.Audio ? 700L * 1024 * 1024 : 0L;
+        EnsureDiskCapacity(directory, checked(estimatedBytes + unpackBytes));
 
         var client = _httpClientFactory.CreateClient("ModelDownload");
         using var response = await client.GetAsync(
@@ -302,7 +307,7 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
                 $"Download for {operation.RequestedRole} did not provide a valid size.");
         }
 
-        EnsureDiskCapacity(directory, totalBytes);
+        EnsureDiskCapacity(directory, checked(totalBytes + unpackBytes));
         lock (_lock)
         {
             _progress[artifact] = (0, totalBytes);

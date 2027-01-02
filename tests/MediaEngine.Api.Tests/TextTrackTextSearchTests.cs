@@ -58,7 +58,7 @@ public sealed class TextTrackTextSearchTests : IDisposable
             _tracks,
             [source],
             new AssetPathService(Path.Combine(files.Managed, ".library")),
-            NullLogger<TextTrackEnrichmentWorker>.Instance);
+            NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
     }
 
     [Fact]

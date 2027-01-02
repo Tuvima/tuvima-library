@@ -68,12 +68,12 @@ public sealed class AiModelSelectionAdvisor
         var definition = _settings.Models.GetByRole(role);
         var catalog = _settings.GetCatalogEntryForRole(role);
         var plan = GetExecutionPlan();
-        var isAudio = role is AiModelRole.Audio or AiModelRole.AudioEnglish;
+        var isAudio = role is AiModelRole.Audio or AiModelRole.SpeechActivity;
         var enabled = !isAudio || plan.AudioPackEnabled;
         var warnings = new List<string>();
         if (isAudio && !plan.AudioPackEnabled)
         {
-            warnings.Add("The optional Whisper feature pack is disabled.");
+            warnings.Add("The optional local speech pack is disabled.");
         }
 
         warnings.AddRange(plan.BlockingReasons);

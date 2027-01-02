@@ -13,7 +13,7 @@ public enum AiModelRole
     /// <summary>Quality text model for batch/scheduled tasks (ingestion manifest, vibe tags, disambiguation).</summary>
     TextQuality = 2,
 
-    /// <summary>Audio model for Whisper tasks (transcription, language detection, sync maps).</summary>
+    /// <summary>Audio model for timed audiobook recognition.</summary>
     Audio = 3,
 
     /// <summary>Scholar text model for deep enrichment (description intelligence, complex analysis). Scheduled/overnight.</summary>
@@ -22,6 +22,6 @@ public enum AiModelRole
     /// <summary>Multilingual CJK model (Qwen 2.5) for Chinese, Japanese, and Korean content analysis. Optional — only auto-downloads when CJK languages are configured.</summary>
     TextCjk = 5,
 
-    /// <summary>English-only Whisper alignment for paired audiobooks.</summary>
-    AudioEnglish = 6,
+    /// <summary>Speech intervals for video subtitles. Retired English-only role 6 is reserved.</summary>
+    SpeechActivity = 7,
 }

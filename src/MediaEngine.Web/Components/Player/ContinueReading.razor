@@ -40,6 +40,7 @@
 @code {
     [Parameter] public Guid Audio { get; set; }
     [Parameter] public Guid Profile { get; set; }
+    [Parameter] public EventCallback<ReadingChapterDisplay> LabelsLoaded { get; set; }
     [Parameter, EditorRequired] public ListenPlaybackSnapshot Snapshot { get; set; } = null!;
     [Parameter, EditorRequired] public IPlaybackCommandSink Commands { get; set; } = null!;
     [Parameter, EditorRequired] public ReadingSyncTransfer Transfer { get; set; } = null!;
@@ -60,7 +61,13 @@
         _matches = await Api.GetReadingSyncMatchesAsync(Audio);
         try
         {
-            if (!_disposed) _book = (await Api.GetReadingSyncTargetAsync(Audio, null, _lifetime.Token))?.BookId;
+            if (!_disposed)
+            {
+                var target = await Api.GetReadingSyncTargetAsync(Audio, null, _lifetime.Token);
+                _book = target?.BookId;
+                if (!_disposed && LabelsLoaded.HasDelegate)
+                    await LabelsLoaded.InvokeAsync(new ReadingChapterDisplay(Profile, Audio, target?.ChapterLabels ?? []));
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
         if (!_disposed && (_book is not null || _matches.Length > 0) && Services.GetService(typeof(PlaybackSessionController)) is PlaybackSessionController player)

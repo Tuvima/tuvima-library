@@ -103,9 +103,9 @@ public sealed class LlamaInferenceService : ILlamaInferenceService, IAsyncDispos
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
-        if (role is AiModelRole.Audio or AiModelRole.AudioEnglish)
+        if (role is AiModelRole.Audio or AiModelRole.SpeechActivity)
         {
-            throw new ArgumentException("Use WhisperInferenceService for audio models.", nameof(role));
+            throw new ArgumentException("Use the speech services for audio models.", nameof(role));
         }
 
         var requestOptions = options ?? CreateDefaultOptions(role);

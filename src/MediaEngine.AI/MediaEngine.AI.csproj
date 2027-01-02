@@ -19,11 +19,11 @@
          Vulkan backend intentionally excluded — it causes a fatal segfault (0xC0000005)
          on NVIDIA RTX hardware during llama_decode. CUDA is the correct backend for NVIDIA. -->
     <PackageReference Include="LLamaSharp.Backend.Cuda12" Condition="'$(TuvimaBundledAiRuntime)' == 'true' And '$(TuvimaContainerBuild)' != 'true'" />
-    <!-- Whisper.net: .NET native whisper.cpp binding for audio transcription.
-         MIT license — approved for AGPLv3 compatibility (see CLAUDE.md §5.1). -->
-    <PackageReference Include="Whisper.net" />
-    <!-- Bundled Whisper CPU runtime; provision separately for local development. -->
-    <PackageReference Include="Whisper.net.Runtime" Condition="'$(TuvimaContainerBuild)' == 'true' Or '$(TuvimaBundledAiRuntime)' == 'true'" />
+    <PackageReference Include="SharpZipLib" />
+    <!-- Ordinary builds take only the managed wrapper, without the package's all-platform native graph. -->
+    <PackageDownload Include="org.k2fsa.sherpa.onnx" Condition="'$(TuvimaContainerBuild)' != 'true' And '$(TuvimaBundledAiRuntime)' != 'true'" Version="[2.0.4]" />
+    <Reference Include="sherpa-onnx" Condition="'$(TuvimaContainerBuild)' != 'true' And '$(TuvimaBundledAiRuntime)' != 'true'" HintPath="$(NuGetPackageRoot)org.k2fsa.sherpa.onnx/2.0.4/lib/net10.0/sherpa-onnx.dll" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Condition="'$(TuvimaContainerBuild)' == 'true' Or '$(TuvimaBundledAiRuntime)' == 'true'" />
     <!-- Logging abstractions for ILogger<T> injection. -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <!-- HTTP client factory for model downloads. -->

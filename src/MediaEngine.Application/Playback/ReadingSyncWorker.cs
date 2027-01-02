@@ -137,8 +137,9 @@ public sealed class ReadingSyncWorker(
                 }
                 bool CanSample() => quiet.IsQuiet && sync.MayCheck(InWindow()) && !sync.HintPending &&
                     hls.PictureEncodes.Length == 0;
-                var sample = job == null && CanSample() ? store.NextNarration(stoppingToken) : null;
-                if (job == null && sample == null)
+                var heading = job == null && CanSample() ? store.NextHeading(stoppingToken) : null;
+                var sample = job == null && heading == null && CanSample() ? store.NextNarration(stoppingToken) : null;
+                if (job == null && sample == null && heading == null)
                 {
                     sync.End();
                     reserved = false;
@@ -154,7 +155,7 @@ public sealed class ReadingSyncWorker(
                     (idle && (sync.HintPending || !InWindow() || !sync.MayPredict(true) ||
                         hls.PictureEncodes.Length > 0)) ||
                     (prediction != null && (prediction.Token.IsCancellationRequested || !sync.MayPredict(InWindow()) || hls.PictureEncodes.Length > 0)) ||
-                    (sample != null && !CanSample()) ||
+                    ((sample != null || heading != null) && !CanSample()) ||
                     (job is { DurationMs: > 0 } &&
                     (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
                 if (Suspended())
@@ -162,9 +163,11 @@ public sealed class ReadingSyncWorker(
                     continue;
                 }
 
-                sync.MarkChecking(sample != null || job is { DurationMs: > 0 });
+                sync.MarkChecking(heading != null || sample != null || job is { DurationMs: > 0 });
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                var work = sample != null
+                var work = heading != null
+                    ? processor.HeadingsAsync(heading, stop.Token)
+                    : sample != null
                     ? processor.SampleAsync(sample, stop.Token)
                     : processor.ProcessAsync(job!, idle || prediction != null, stop.Token);
                 // A new request or import interrupts speculative maintenance.
@@ -184,7 +187,7 @@ public sealed class ReadingSyncWorker(
                 }
                 await work.ConfigureAwait(false);
                 predicted = prediction != null;
-                if (sample == null)
+                if (sample == null && heading == null)
                 {
                     nextGapScan = DateTimeOffset.MinValue;
                 }

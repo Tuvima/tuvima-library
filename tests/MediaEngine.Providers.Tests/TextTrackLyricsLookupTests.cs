@@ -147,7 +147,7 @@ public sealed class TextTrackLyricsLookupTests
         {
             var worker = new TextTrackEnrichmentWorker(
                 assetRepo, workRepo, canonicalRepo, bridgeRepo, trackRepo, [source], new AssetPathService(temp),
-                NullLogger<TextTrackEnrichmentWorker>.Instance);
+                NullLogger<TextTrackEnrichmentWorker>.Instance, new MediaEngine.TestSupport.NoSpeechAnalysis());
             await worker.EnrichAsync(assetId, TextTrackKind.Lyrics);
         }
         finally

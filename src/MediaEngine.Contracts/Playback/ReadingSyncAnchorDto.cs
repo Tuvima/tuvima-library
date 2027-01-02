@@ -13,7 +13,13 @@ public sealed record ReadingSyncAnchorDto(
 }
 
 /// <summary>Availability of a position check. No transcript or profile progress.</summary>
-public sealed record ReadingSyncTargetDto(Guid? BookId, bool Pending);
+public sealed record ReadingSyncTargetDto(Guid? BookId, bool Pending)
+{
+    public IReadOnlyList<ReadingChapterLabelDto> ChapterLabels { get; init; } = [];
+}
+
+/// <summary>A playback-only label for an existing opening in an accessible recording.</summary>
+public sealed record ReadingChapterLabelDto(Guid AudioId, int Marker, long StartMs, string Title);
 
 /// <summary>A file time or a word in a single EPUB section. Never carries book text.</summary>
 public sealed record ReadingSyncHint(Guid ProfileId, long? PositionMs, int? SpineIndex, int? Word)
