@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Caching.Memory;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Faces;
@@ -9,6 +8,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using static MediaEngine.Api.Http.ViewOutcomeResults;
 
 namespace MediaEngine.Api.Endpoints;
