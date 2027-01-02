@@ -1,4 +1,4 @@
-.gallery-home { padding:clamp(1rem,2.2vw,2.5rem);min-width:0 }
+.gallery-home { min-width:0 }
 .gallery-top { display:flex;align-items:center;gap:.75rem;flex-wrap:wrap }
 .gallery-top h1 { margin:0 auto 0 0;font-size:var(--tl-type-page-title-size);letter-spacing:-.035em }
 .gallery-search { width:min(24vw,20rem) }

@@ -6255,7 +6255,6 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
 .media-viewer[data-photo][data-clean] .media-viewer__canvas .media-viewer__stage { inset:0; }
 
 /* Gallery controls span the section shell, shared buttons, thumbnail component and timeline. */
-.view-content-page.gallery-frame:has(.gallery-home) { padding:0; }
 .gallery-home .gallery-search-toggle { display:none; }
 .gallery-home .gallery-top .app-overflow-menu .gallery-new { background:var(--tl-accent-primary);color:var(--tl-text-on-accent);border-radius:var(--tl-radius-round);padding:.6rem 1.1rem; }
 .gallery-home .gallery-top .app-overflow-menu .gallery-new:hover { background:var(--tl-accent-primary-hover); }
@@ -6265,7 +6264,7 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
 .view-gallery-card a:hover .gallery-cover { outline:2px solid var(--tl-accent-primary); }
 .view-gallery-card>.app-overflow-menu { position:absolute;right:0;bottom:0; }
 .view-gallery-card .app-overflow-menu__trigger { border:none;background:none; }
-.gallery-badges svg,.gallery-facts svg { width:1.1rem;height:1.1rem; }
+.gallery-badges svg,.gallery-facts svg { width:var(--tl-icon-size-xs);height:var(--tl-icon-size-xs); }
 .gallery-hero .gallery-cover { position:absolute;inset:0;z-index:-1; }
 .gallery-hero .gallery-cover::after { content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--tl-scrim-dark-6),transparent 80%),linear-gradient(90deg,var(--tl-scrim-dark-4),transparent); }
 .gallery-hero .app-button,.gallery-hero .app-overflow-menu__trigger { border-radius:var(--tl-radius-round);color:var(--tl-text-on-accent);background:var(--tl-scrim-dark-5);border:1px solid var(--tl-wash-light-5); }
@@ -6287,21 +6286,13 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
     .gallery-home .gallery-tabs>.app-row-button { min-height:3rem; }
     .gallery-tabs { gap:.85rem;min-height:3.6rem;margin:.6rem 0 1rem;font-size:var(--tl-type-secondary-size); }
     .gallery-tabs .app-overflow-menu__trigger span { display:none; }
-    .gallery-page .gallery-tabs { padding-inline:.75rem;gap:.7rem; }
+    .gallery-page .gallery-tabs { padding-inline:clamp(.45rem,4vw - .5rem,.75rem);gap:clamp(.35rem,7vw - 1.25rem,.7rem); }
     .gallery-tabs>.app-row-button { gap:.25rem; }
     .gallery-page .gallery-zoom .playback-range-slider { width:clamp(2.8rem,13vw,5rem); }
     .gallery-zoom .app-icon-button { width:2.4rem;min-width:2.4rem; }
-    .gallery-buttons .app-button { padding-inline:.65rem;gap:.3rem; }
-    .gallery-picker-bar h2 { flex-basis:100%; }
-}
-
-@media (max-width:370px) {
-    .gallery-home .gallery-tabs { gap:.45rem; }
-    .gallery-home .gallery-top .gallery-new span,
-    .gallery-home .gallery-tabs small { display:none; }
-    .gallery-hero .gallery-buttons .app-button { padding-inline:.5rem; }
+    .gallery-hero .gallery-buttons .app-button { padding-inline:clamp(.5rem,8vw - 1.25rem,1rem); }
     .gallery-buttons .app-button svg { display:none; }
-    .gallery-page .gallery-tabs { gap:.35rem;padding-inline:.45rem; }
+    .gallery-picker-bar h2 { flex-basis:100%; }
 }
 
 /* Photos smart search bar (view-people-search WP4): the chip remove button and the text box are drawn by shared components, so their rules live here. */

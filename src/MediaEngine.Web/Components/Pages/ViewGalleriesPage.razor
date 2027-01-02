@@ -14,7 +14,7 @@
 
 <PageTitle>@L["ViewGalleriesPage_GalleriesLibrary"]</PageTitle>
 <ViewSectionShell CollapseRail="@(!_railOpen)">
-    <ViewContentPage Title="@L["Common_Galleries"].Value" ShowHeader="false" Class="gallery-frame">
+    <ViewContentPage Title="@L["Common_Galleries"].Value" ShowHeader="false">
     <main class="gallery-home">
         <header class="gallery-top">
             <AppIconButton Icon="@AppMaterialIcons.Outlined.Menu" AriaLabel="@L["Nav_View"].Value" aria-expanded="@_railOpen" OnClick="@(() => _railOpen = !_railOpen)" />
