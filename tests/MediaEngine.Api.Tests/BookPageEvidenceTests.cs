@@ -16,6 +16,25 @@ public sealed class BookPageEvidenceTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
+    [Theory]
+    [InlineData("Titre original", "Traduction", "Édition", "Autres titres")]
+    [InlineData("Título original", "Traducción", "Edición", "Otros títulos")]
+    [InlineData("Originaltitel", "Übersetzung", "Auflage", "Weitere Titel")]
+    [InlineData("Titolo originale", "Traduzione", "Edizione", "Altri titoli")]
+    [InlineData("Título original", "Tradução", "Edição", "Outros títulos")]
+    public async Task Epub_UsesTranslatedPublicationLabelsAndStopsAtAdvertisements(
+        string original, string translator, string edition, string advert)
+    {
+        var result = await ReadBook($"""
+            <p>© 2026</p><p>{original}: Mist Roads</p><p>{translator}: Zoë Bell</p>
+            <p>{edition}: 12</p><p>{advert}</p><p>ISBN 9780000000019</p>
+            """);
+        Assert.Equal("Mist Roads", Assert.Single(result.Claims, c => c.Key == "original_title").Value);
+        Assert.Equal("Zoë Bell", Assert.Single(result.Claims, c => c.Key == "translator").Value);
+        Assert.Equal("12", Assert.Single(result.Claims, c => c.Key == "edition").Value);
+        Assert.DoesNotContain(result.Claims, c => c.Key == "isbn");
+    }
+
     [Fact]
     public async Task Epub_UsesDigitalEditionAndShortLabelledFieldsOnly()
     {
@@ -23,7 +42,7 @@ public sealed class BookPageEvidenceTests : IDisposable
             <p>Copyright 2024</p><p>Print ISBN 978-0-00-000001-9</p>
             <p><b>eBook ISBN:</b> 978-0-00-000002-6</p>
             <p>First digital edition</p><p>Original title: Lanterns</p>
-            <p>Translated by Sam North</p><p>Imprint: Maple Lamp</p>
+            <p>Traduit par Sam North</p><p>Imprint: Maple Lamp</p>
             <p>Illustrated by Rae Lake</p><p>Published by Other Press</p>
             <p>This private line should never become a claim.</p>
             """);

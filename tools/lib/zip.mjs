@@ -1,5 +1,5 @@
 // A small zip writer and reader (Node standard library only) so the Roku channel package can be built on any machine
-// without a zip program. Entries are deflated, named with forward slashes, and stamped with a fixed date so the same
+// without a zip program. Entries default to deflate, are named with forward slashes, and stamped with a fixed date so the same
 // files always give the same bytes.
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
@@ -22,15 +22,15 @@ export const createZip = (entries) => {
     const parts = [];
     const central = [];
     let offset = 0;
-    for (const { name, data } of entries) {
+    for (const { name, data, store = false } of entries) {
         const nameBytes = Buffer.from(name, 'utf8');
-        const packed = deflateRawSync(data, { level: 9 });
+        const packed = store ? data : deflateRawSync(data, { level: 9 });
         const crc = crc32(data);
         const local = Buffer.alloc(30);
         local.writeUInt32LE(0x04034b50, 0);
         local.writeUInt16LE(20, 4); // version needed
         local.writeUInt16LE(0x0800, 6); // names are UTF-8
-        local.writeUInt16LE(8, 8); // deflate
+        local.writeUInt16LE(store ? 0 : 8, 8);
         local.writeUInt16LE(DOS_TIME, 10);
         local.writeUInt16LE(DOS_DATE, 12);
         local.writeUInt32LE(crc, 14);
@@ -44,7 +44,7 @@ export const createZip = (entries) => {
         entry.writeUInt16LE(20, 4); // version made by
         entry.writeUInt16LE(20, 6); // version needed
         entry.writeUInt16LE(0x0800, 8);
-        entry.writeUInt16LE(8, 10);
+        entry.writeUInt16LE(store ? 0 : 8, 10);
         entry.writeUInt16LE(DOS_TIME, 12);
         entry.writeUInt16LE(DOS_DATE, 14);
         entry.writeUInt32LE(crc, 16);

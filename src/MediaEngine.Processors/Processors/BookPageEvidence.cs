@@ -116,7 +116,7 @@ internal static partial class BookPageEvidence
                     continue;
                 }
 
-                var line = raw.Trim().Replace('\u00a0', ' ').Replace('\u2011', '-');
+                var line = raw.Trim().Normalize().Replace('\u00a0', ' ').Replace('\u2011', '-');
                 if (OtherTitles().IsMatch(line))
                 {
                     break;
@@ -144,11 +144,11 @@ internal static partial class BookPageEvidence
                 {
                     var key = detail.Groups["label"].Value.ToLowerInvariant() switch
                     {
-                        "original title" => MetadataFieldConstants.OriginalTitle,
-                        "translator" or "translated by" => MetadataFieldConstants.Translator,
-                        "illustrator" or "illustrated by" => MetadataFieldConstants.Illustrator,
-                        "publisher" or "published by" => MetadataFieldConstants.PublisherField,
-                        "edition" => "edition",
+                        "original title" or "titre original" or "título original" or "titolo originale" or "originaltitel" => MetadataFieldConstants.OriginalTitle,
+                        "translator" or "translated by" or "traduit par" or "traduction" or "traducción" or "übersetzung" or "traduzione" or "tradução" => MetadataFieldConstants.Translator,
+                        "illustrator" or "illustrated by" or "illustrations" or "ilustraciones" or "illustrationen" or "illustrazioni" or "ilustrações" => MetadataFieldConstants.Illustrator,
+                        "publisher" or "published by" or "éditeur" or "editorial" or "verlag" or "editore" or "editora" => MetadataFieldConstants.PublisherField,
+                        "edition" or "édition" or "edición" or "auflage" or "edizione" or "edição" => "edition",
                         "imprint" => "imprint",
                         _ => null,
                     };
@@ -173,13 +173,13 @@ internal static partial class BookPageEvidence
         }
     }
 
-    [GeneratedRegex(@"^(?:also (?:available|by)|other (?:titles|books)|bibliography|references|volume \d+|related (?:books|titles))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:also (?:available|by)|other (?:titles|books)|bibliography|references|autres titres|du même auteur|bibliographie|otros títulos|bibliografía|weitere titel|literaturverzeichnis|altri titoli|bibliografia|outros títulos|volume \d+|related (?:books|titles))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherTitles();
 
     [GeneratedRegex(@"^(?:(?<prefix>[\w-]+) +)?ISBN(?:[- ](?:10|13))? *:? *(?<number>[0-9][0-9 -]{8,24}[0-9X])(?: *\((?<suffix>[\w-]+)\))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex IsbnLine();
 
-    [GeneratedRegex(@"^(?<label>original title|translated by|translator|illustrated by|illustrator|publisher|published by|imprint|edition)(?: *: *|(?<= by) +)(?<value>[\p{L}\d][\p{L}\p{M}\d &.,'’()-]{1,100})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<label>[\p{L} ]{4,32}?)(?: *: *|(?<= by) +|(?<=traduit par) +)(?<value>[\p{L}\d][\p{L}\p{M}\d &.,'’()-]{1,100})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabelledDetail();
 
     [GeneratedRegex(@"^(?:first|second|third|revised|expanded|[0-9]{1,2}(?:st|nd|rd|th)) (?:digital |e-?book |epub |pdf )?edition$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
