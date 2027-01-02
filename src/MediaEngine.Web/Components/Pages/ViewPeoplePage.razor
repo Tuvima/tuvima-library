@@ -105,7 +105,9 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
 }
 @if (_active is not null)
 {
-    <ViewImmersiveViewer Item="@_active" ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@Resource(_active, ViewMediaResourceKind.Content)"
+    <ViewImmersiveViewer Neighbors="@_media?.Items" ActiveIndex="@ActiveIndex"
+                         ThumbnailFor="@(item => Thumbnail(item.LibraryId, item.Id))" OnPick="@(item => _active = item)"
+                         Item="@_active" ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@Resource(_active, ViewMediaResourceKind.Content)"
         ThumbnailUrl="@Thumbnail(_active.LibraryId, _active.Id)" OnClose="@(() => _active = null)" MotionUrl="@MotionUrl(_active)"
         HasPrevious="@(ActiveIndex > 0)" HasNext="@(ActiveIndex >= 0 && (ActiveIndex < (_media?.Items.Count ?? 0) - 1 || _media?.HasMore == true))"
         OnPrevious="PreviousItem" OnNext="NextItemAsync" PositionLabel="@($"{ActiveIndex + 1} of {_media?.Items.Count ?? 0}{(_media?.HasMore == true ? "+" : "")}")"

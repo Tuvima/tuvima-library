@@ -103,7 +103,9 @@
 
 @if (_active is not null)
 {
-    <ViewImmersiveViewer Item="@_active"
+    <ViewImmersiveViewer Neighbors="@_page?.Items" ActiveIndex="@ActiveIndex"
+                         ThumbnailFor="@(Thumbnail)" OnPick="@(item => _active = item)"
+                         Item="@_active"
                          HasPrevious="@(ActiveIndex > 0)"
                          HasNext="@(ActiveIndex >= 0 && (ActiveIndex < (_page?.Items.Count ?? 0) - 1 || _page?.HasMore == true))"
                          ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)"

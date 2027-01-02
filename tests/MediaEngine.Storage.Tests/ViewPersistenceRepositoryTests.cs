@@ -200,6 +200,8 @@ public sealed class ViewPersistenceRepositoryTests : IDisposable
         Assert.Equal(soundtrack.Id, manual.SoundtrackPlaylistId);
         var firstAdd = await _galleries.AddItemsAsync(manual.Id, [first.ItemId, second.ItemId, first.ItemId]);
         Assert.Equal(2, firstAdd.Added);
+        Assert.Contains(manual.Id, _galleries.GetContainingGalleryIds(first.ItemId, owner.ProfileId, default));
+        Assert.Empty(_galleries.GetContainingGalleryIds(first.ItemId, other.ProfileId, default));
         Assert.Equal(0, firstAdd.AlreadyPresent);
         var duplicateAdd = await _galleries.AddItemsAsync(manual.Id, [first.ItemId]);
         Assert.Equal(0, duplicateAdd.Added);
@@ -241,7 +243,9 @@ public sealed class ViewPersistenceRepositoryTests : IDisposable
         await _galleries.ReplaceSharesAsync(smart.Id,
             [(smartRecipient, ViewGallerySharePermission.View)]);
         Assert.False(await _galleries.IsItemSharedWithProfileAsync(first.ItemId, smartRecipient));
+        Assert.DoesNotContain(smart.Id, _galleries.GetContainingGalleryIds(first.ItemId, owner.ProfileId, default));
         await _assets.SetFlagsAsync(first.ItemId, favorite: true, hidden: null);
+        Assert.Contains(smart.Id, _galleries.GetContainingGalleryIds(first.ItemId, owner.ProfileId, default));
         Assert.True(await _galleries.IsItemSharedWithProfileAsync(first.ItemId, smartRecipient));
         Assert.False(await _galleries.IsItemSharedWithProfileAsync(foreign.ItemId, smartRecipient));
         await AssertBulkSharingMatchesSingle(smartRecipient, first.ItemId, second.ItemId, foreign.ItemId, Guid.NewGuid());

@@ -157,7 +157,9 @@ else
 </ViewContentPage>
 </ChildContent>
 </ViewSectionShell>
-@if (_activeItem is not null) { <ViewImmersiveViewer Item="@_activeItem" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition" ContentUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_activeItem.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_activeItem, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Content)" MotionUrl="@MotionUrl(_activeItem)" ThumbnailUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Thumbnail)" OnClose="CloseItem" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnHide="HideActiveAsync" OnRestore="RestoreActiveAsync" OnTrash="TrashActiveAsync" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnAddToGallery="AddActiveToGalleryAsync" OnCreateGallery="@CreateActiveGalleryCallback" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)" CanManage="@(ItemScope(_activeItem).Kind == ViewScopeKind.Mine)" Actions="@ActionsFor(_activeItem)" OnItemUpdated="Replace" /> }
+@if (_activeItem is not null) { <ViewImmersiveViewer Neighbors="@VisibleItems" ActiveIndex="@ActiveIndex"
+                         ThumbnailFor="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnPick="@(item => _activeItem = item)"
+                         Item="@_activeItem" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition" ContentUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_activeItem.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_activeItem, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Content)" MotionUrl="@MotionUrl(_activeItem)" ThumbnailUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Thumbnail)" OnClose="CloseItem" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnHide="HideActiveAsync" OnRestore="RestoreActiveAsync" OnTrash="TrashActiveAsync" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnAddToGallery="AddActiveToGalleryAsync" OnCreateGallery="@CreateActiveGalleryCallback" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)" CanManage="@(ItemScope(_activeItem).Kind == ViewScopeKind.Mine)" Actions="@ActionsFor(_activeItem)" OnItemUpdated="Replace" /> }
 
 @code {
     // Videos is offered only while personal videos are allowed for this profile.
@@ -534,11 +536,21 @@ else
     private void CloseItem() => _activeItem = null;
     private IReadOnlyList<LocalAssetDto> VisibleItems => _page?.Items ?? [];
     private int ActiveIndex => _activeItem is null ? -1 : VisibleItems.ToList().FindIndex(i => i.Id == _activeItem.Id);
-    private bool HasPrevious => ActiveIndex > 0;
-    private bool HasNext => ActiveIndex >= 0 && ActiveIndex < VisibleItems.Count - 1;
-    private void PreviousItem() { if (HasPrevious) _activeItem = VisibleItems[ActiveIndex - 1]; }
-    private void NextItem() { if (HasNext) _activeItem = VisibleItems[ActiveIndex + 1]; }
-    private string? ViewerPosition => ActiveIndex >= 0 ? $"{ActiveIndex + 1} of {VisibleItems.Count}" : null;
+    private bool HasPrevious => ActiveIndex > 0 || (ActiveIndex == 0 && _page?.PreviousCursor is not null);
+    private bool HasNext => ActiveIndex >= 0 && (ActiveIndex < VisibleItems.Count - 1 || _page?.NextCursor is not null);
+    private Task PreviousItem() => MoveViewerAsync(-1);
+    private Task NextItem() => MoveViewerAsync(1);
+    private async Task MoveViewerAsync(int step)
+    {
+        if (_activeItem is not { } current || ActiveIndex < 0) return;
+        if (ActiveIndex + step < 0 || ActiveIndex + step >= VisibleItems.Count)
+            await ExtendAsync(newer: step < 0);
+        // Extending either end may evict the opposite page. Recalculate the index after loading.
+        if (_activeItem?.Id != current.Id || ActiveIndex < 0) return;
+        var target = ActiveIndex + step;
+        if (target >= 0 && target < VisibleItems.Count) _activeItem = VisibleItems[target];
+    }
+    private string? ViewerPosition => ActiveIndex >= 0 ? $"{ActiveIndex + 1} of {VisibleItems.Count}{(_page?.NextCursor is null && _page?.PreviousCursor is null ? "" : "+")}" : null;
     private void ToggleSelection(Guid id)
     {
         if (!_selectedItems.Remove(id) && VisibleItems.FirstOrDefault(item => item.Id == id) is { } item)

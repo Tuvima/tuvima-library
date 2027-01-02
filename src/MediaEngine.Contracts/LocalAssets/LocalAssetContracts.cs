@@ -68,7 +68,8 @@ public sealed record LocalAssetDto(
     [property: JsonPropertyName("photo_range")] PhotoRangeFacts? PhotoRange = null,
     [property: JsonPropertyName("rating")] int Rating = 0,
     [property: JsonPropertyName("stack_id")] Guid? StackId = null,
-    [property: JsonPropertyName("stack_size")] int StackSize = 0);
+    [property: JsonPropertyName("stack_size")] int StackSize = 0,
+    [property: JsonPropertyName("gallery_ids")] IReadOnlyList<Guid>? GalleryIds = null);
 
 public sealed record PhotoRangeFacts(
     [property: JsonPropertyName("dynamic_range")] string? DynamicRange = null,
