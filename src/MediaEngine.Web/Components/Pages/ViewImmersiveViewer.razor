@@ -15,7 +15,7 @@
                   IsViewPlayback="true" StartSlideshow="@StartSlideshow"
                   PhotoDate="@CapturedLocal.ToString("D")"
                   PhotoPlace="@string.Join(" · ", new[] { LocationLabel, CapturedLocal.ToString("t") }.Where(value => !string.IsNullOrWhiteSpace(value)))"
-                  PhotoLayout="@(ThumbnailFor is not null)"
+                  PhotoLayout="@(FacePreview || ThumbnailFor is not null)"
                   HdrImageUrl="@(Workspace.SdrPhotosOnly ? null : AutoPreviewUrl)"
                   HasPrevious="@HasPrevious"
                   HasNext="@HasNext"
@@ -31,7 +31,7 @@
                   OnTrash="@OnTrash"
                   OnAddToGallery="AddAndRefreshAsync"
                   OnCreateGallery="@OnCreateGallery"
-                  InfoInitiallyOpen="@(Workspace.ViewerInfoOpen || Item.FileMissing)"
+                  InfoInitiallyOpen="@(!FacePreview && (Workspace.ViewerInfoOpen || Item.FileMissing))"
                   InfoOpenChanged="InfoOpenChangedAsync">
     <PhotoStrip>
         @if (Neighbors is { Count: > 1 } items && ActiveIndex >= 0 && ThumbnailFor is not null)
@@ -208,6 +208,7 @@
     [Parameter] public EventCallback<LocalAssetDto> OnPick { get; set; }
     private bool Photo => ThumbnailFor is not null && ViewerItem.Kind == MediaViewerKind.Image;
     private bool CanEditHere => CanEdit && DeviceContext.CanEditItems && !Item.FileMissing;
+    [Parameter] public bool FacePreview { get; set; }
     [Parameter] public bool StartSlideshow { get; set; }
     [Parameter] public bool CanManage { get; set; }
 
@@ -344,7 +345,7 @@
 
     private async Task InfoOpenChangedAsync(bool open)
     {
-        if (!await Workspace.SetViewerInfoOpenAsync(open))
+        if (!FacePreview && !await Workspace.SetViewerInfoOpenAsync(open))
             Ribbon.Show(L["ViewImmersiveViewer_TheViewerPreferenceCouldNot"].Value, isError: true);
     }
     private void ToggleMotion() => _showMotion = !_showMotion;

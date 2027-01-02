@@ -78,6 +78,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>("test", _ => { });
         builder.Services.AddAuthorization(options =>
             options.AddPolicy(AuthPolicies.Authenticated, policy => policy.RequireAuthenticatedUser()));
+        builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<IAuthorizationHandler, AllowHandler>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<IDatabaseConnection>(_database);
@@ -1293,6 +1294,35 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         Assert.Equal(1, single!.ItemCount);
         Assert.Null(single.CoverItemId);
         Assert.Equal(1, (await _client.GetFromJsonAsync<ViewGalleryDto>($"/view/galleries/{smart.Id:D}"))!.ItemCount);
+    }
+
+    [Fact]
+    public async Task ReviewUndoRequiresTheMatchingEditAndTheOwningProfile()
+    {
+        var owner = await CreatePerson("StandardUser");
+        var other = await CreatePerson("StandardUser");
+        _actor.Current = owner.Authority;
+        var photo = await AddItem(owner, '1', LocalAssetMediaKinds.Image, "Beach");
+        var faces = new ViewFaceRepository(_database);
+        var source = Guid.NewGuid();
+        var face = Guid.NewGuid();
+        await faces.SaveScanAsync(owner.ProfileId, photo, "test",
+            [new ViewFaceInsert(face, source, new ViewDetectedFace(.2, .2, .3, .3, .9, [1f, 0f]))], [source]);
+        var route = $"/view/faces/groups/{source:D}/reassign?changeId={Guid.NewGuid():D}";
+        var request = new ViewReassignFacesRequest([face], null, "June", false);
+        using var moved = await _client.PostAsJsonAsync(route, request);
+        Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
+        Assert.Null(await faces.GetGroupAsync(owner.ProfileId, source));
+
+        _actor.Current = other.Authority;
+        using var denied = await _client.PostAsJsonAsync(route + "&undo=true", request);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        _actor.Current = owner.Authority;
+        using var mismatch = await _client.PostAsJsonAsync(route + "&undo=true", request with { FaceIds = [Guid.NewGuid()] });
+        Assert.Equal(HttpStatusCode.NotFound, mismatch.StatusCode);
+        using var restored = await _client.PostAsJsonAsync(route + "&undo=true", request);
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        Assert.Equal(source, (await faces.GetFaceAsync(owner.ProfileId, face))!.PersonId);
     }
 
     [Fact]

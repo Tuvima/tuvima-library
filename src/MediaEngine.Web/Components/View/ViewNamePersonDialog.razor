@@ -6,6 +6,75 @@
 @* Naming a group of faces (spec view-people-search D3). Step one asks for a name. Then, one at a time, any other group that may be the same
    person is offered as "Is this Sam?": untick faces that are someone else, then Yes, Not Sam or Skip. Nothing is named without a Yes.
    On a phone the dialog is the full-screen step. *@
+@inject IStringLocalizer<SharedStrings> L
+@inject DeviceContextService Device
+
+@if (Inline)
+{
+    <section class="people-naming" tabindex="-1" @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation="true">
+        @if (_suggestion is null)
+        {
+            <div class="people-samples" data-count="@Math.Min(4, _samples.Count)">
+                @foreach (var face in _samples.Take(4))
+                {
+                    <AppRowButton AriaLabel="@L["People_Preview"].Value" OnClick="@(() => OnPreview.InvokeAsync(face.ItemId))">
+                        <ViewFaceImage FaceId="@face.FaceId" ProfileId="@ProfileId" />
+                    </AppRowButton>
+                }
+            </div>
+            <div class="people-task">
+                <h2>@ViewPeopleText.WhosThis</h2>
+                <div class="people-meta">
+                    <span>@ViewPeopleText.Photos(PhotoCount)</span>
+                    <AppButton ButtonStyle="AppButtonStyle.Text" Label="@L["ViewPeople_Review"].Value" OnClick="OnReview" Disabled="_busy" />
+                </div>
+                <AppTextField Label="@ViewPeopleText.NameLabel" Value="@_name" ValueChanged="ChangeName" AutoFocus="@(!Device.IsPhone)" MaxLength="120" OnKeyDown="OnKeyDownAsync" Disabled="_busy" />
+                @foreach (var person in Suggestions)
+                {
+                    <AppRowButton Class="people-suggestion" OnClick="@(() => ChangeName(person.Name))">
+                        <ViewFaceImage FaceId="@person.CoverFaceId" ProfileId="@ProfileId" />
+                        @person.Name
+                    </AppRowButton>
+                }
+                @if (_failed) { <AppAlert Tone="AppUiTone.Error">@ViewPeopleText.CouldNotSave</AppAlert> }
+                @if (_sampleError) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Retry="LoadSamplesAsync" /> }
+                <div class="people-actions">
+                    <AppButton Label="@ViewPeopleText.Skip" OnClick="OnSkip" Disabled="_busy" />
+                    <AppButton Label="@(Existing ? L["People_Join", _name.Trim()].Value : ViewPeopleText.NameButton)" StartIcon="@AppMaterialIcons.Outlined.Check"
+                               ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="SaveNameAsync" Disabled="@(!CanSave)" />
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="people-confirm">
+                <h2>@Heading</h2>
+                <p>@ViewPeopleText.IsThisHint(_name)</p>
+                <div class="people-faces">
+                    @foreach (var face in _suggestion.Faces)
+                    {
+                        var ticked = !_unticked.Contains(face.FaceId);
+                        <div class="people-crop">
+                            <AppRowButton Class="people-check" AriaLabel="@_name" aria-pressed="@(ticked ? "true" : "false")" OnClick="@(() => Toggle(face.FaceId))">
+                                <ViewFaceImage FaceId="@face.FaceId" ProfileId="@ProfileId" />
+                                <span>@if (ticked) { <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Check" /> }</span>
+                            </AppRowButton>
+                            <AppIconButton Class="people-preview" AriaLabel="@L["People_Preview"].Value" Icon="@AppMaterialIcons.Outlined.Photo" OnClick="@(() => OnPreview.InvokeAsync(face.ItemId))" />
+                        </div>
+                    }
+                </div>
+                @if (_failed) { <AppAlert Tone="AppUiTone.Error">@ViewPeopleText.CouldNotSave</AppAlert> }
+                <div class="people-actions">
+                    <AppButton Label="@ViewPeopleText.Skip" Disabled="_busy" OnClick="NextAsync" />
+                    <AppButton Label="@ViewPeopleText.NotThem(_name)" Disabled="_busy" OnClick="NotThemAsync" />
+                    <AppButton Label="@ViewPeopleText.Yes" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_busy || _unticked.Count >= _suggestion.Faces.Count)" OnClick="YesAsync" />
+                </div>
+            </div>
+        }
+    </section>
+}
+else
+{
 <AppDialogShell Title="@Heading" Size="Medium" OnClose="@(() => Dialog.CancelAsync())">
     <ChildContent>
         @if (_failed)
@@ -52,7 +121,30 @@
         }
     </FooterContent>
 </AppDialogShell>
+}
 @code {
+    [Parameter] public bool Inline { get; set; }
+    [Parameter] public int PhotoCount { get; set; }
+    [Parameter] public IReadOnlyList<ViewFaceGroupDto> People { get; set; } = [];
+    [Parameter] public EventCallback<bool> OnConfirming { get; set; }
+    [Parameter] public EventCallback OnSkip { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnReview { get; set; }
+    [Parameter] public EventCallback<Guid> OnPreview { get; set; }
+    private bool _sampleError;
+    private IReadOnlyList<ViewFaceBoxDto> _samples = [];
+    private bool CanSave => !_busy && !string.IsNullOrWhiteSpace(_name) && (!Inline || _samples.Count > 0);
+    private bool Existing => People.Any(p => !p.Hidden && string.Equals(p.Name, _name.Trim(), StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<ViewFaceGroupDto> Suggestions => string.IsNullOrWhiteSpace(_name) || Existing ? []
+        : People.Where(p => !p.Hidden && p.Name?.Contains(_name.Trim(), StringComparison.OrdinalIgnoreCase) == true).Take(4);
+    private void ChangeName(string? value) { _name = value ?? ""; _failed = false; }
+    private async Task HandleKeyAsync(KeyboardEventArgs args)
+    {
+        if (_busy || args.Key != "Escape") return;
+        if (_suggestion is not null) await NextAsync();
+        else await OnSkip.InvokeAsync();
+    }
+
     [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
 
     /// <summary>The group being named, or the person being renamed.</summary>
@@ -77,13 +169,20 @@
     {
         _name = CurrentName ?? string.Empty;
         _namedId = PersonId;
+        await LoadSamplesAsync();
+    }
+
+    private async Task LoadSamplesAsync()
+    {
         var faces = await ApiClient.GetViewFaceGroupFacesAsync(PersonId, 8);
+        _sampleError = faces is null || faces.Items.Count == 0;
+        _samples = faces?.Items ?? [];
         _previewFaces = faces?.Items.Select(face => face.FaceId).ToList() ?? [];
     }
 
     private async Task OnKeyDownAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
-        if (args.Key == "Enter" && !string.IsNullOrWhiteSpace(_name))
+        if (args.Key == "Enter" && CanSave)
         {
             await SaveNameAsync();
         }
@@ -91,6 +190,7 @@
 
     private async Task SaveNameAsync()
     {
+        if (!CanSave) return;
         _busy = true;
         _failed = false;
         var result = await ApiClient.NameViewFacePersonAsync(PersonId, _name.Trim());
@@ -119,20 +219,23 @@
 
     private async Task NextAsync()
     {
+        _failed = false;
         _unticked.Clear();
         if (_queue.Count == 0)
         {
             _suggestion = null;
+            if (Inline) { await OnSaved.InvokeAsync(); return; }
             await Dialog.CloseAsync(AppDialogResult.Ok(_changed));
             return;
         }
 
         _suggestion = _queue.Dequeue();
+        if (Inline) await OnConfirming.InvokeAsync(true);
     }
 
     private void Toggle(Guid faceId)
     {
-        if (!_unticked.Add(faceId))
+        if (!_busy && !_unticked.Add(faceId))
         {
             _unticked.Remove(faceId);
         }

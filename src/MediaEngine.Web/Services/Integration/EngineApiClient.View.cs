@@ -586,6 +586,7 @@ public sealed partial class EngineApiClient
             ? options.ScopeProfileId?.ToString("D") : null);
         AddQuery(query, "q", options.Search?.Trim());
         AddQuery(query, "cursor", options.Cursor);
+        AddQuery(query, "sort", options.PeopleSort);
         AddQuery(query, "limit", Math.Clamp(options.Limit, 1, 100).ToString(System.Globalization.CultureInfo.InvariantCulture));
         return GetAsync<T>($"GET /view/{resource}", $"/view/{resource}?{string.Join('&', query)}", ct: ct);
     }

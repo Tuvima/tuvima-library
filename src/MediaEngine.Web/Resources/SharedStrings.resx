@@ -3059,14 +3059,8 @@
   <data name="ViewPeoplePage_PeopleLibrary" xml:space="preserve">
     <value>People - Library</value>
   </data>
-  <data name="ViewPeoplePage_MediaItems" xml:space="preserve">
-    <value>{0} media items</value>
-  </data>
   <data name="ViewPeoplePage_ReviewedIdentity" xml:space="preserve">
     <value>Reviewed identity</value>
-  </data>
-  <data name="ViewPeoplePage_BrowseNamedAndReviewedPeople" xml:space="preserve">
-    <value>Browse named and reviewed people evidence stored with your personal media.</value>
   </data>
   <data name="ViewPeoplePage_SearchPeople" xml:space="preserve">
     <value>Search people</value>
@@ -20208,4 +20202,21 @@
   <data name="Galleries_GalleryMenu" xml:space="preserve"><value>Actions for {0}</value></data>
   <data name="Galleries_Select" xml:space="preserve"><value>Select</value></data>
   <data name="Galleries_Open" xml:space="preserve"><value>Open gallery</value></data>
+  <data name="People_Named" xml:space="preserve"><value>Named</value></data>
+  <data name="People_Moved" xml:space="preserve"><value>Updated {0} face labels.</value></data>
+  <data name="People_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="People_UndoFailed" xml:space="preserve"><value>Couldn’t undo this move. It may have expired or changed since your review.</value></data>
+  <data name="People_Most" xml:space="preserve"><value>Most photos</value></data>
+  <data name="People_Recent" xml:space="preserve"><value>Recently photographed</value></data>
+  <data name="People_UpNext" xml:space="preserve"><value>Up next</value></data>
+  <data name="People_Done" xml:space="preserve"><value>No more faces to name</value></data>
+  <data name="People_Preview" xml:space="preserve"><value>Preview full photo</value></data>
+  <data name="People_Wrong" xml:space="preserve"><value>Select the faces that aren’t {0}.</value></data>
+  <data name="People_Remove" xml:space="preserve"><value>Remove the label from {0} faces?</value></data>
+  <data name="People_Move" xml:space="preserve"><value>Move {0} faces</value></data>
+  <data name="People_Labels" xml:space="preserve"><value>Only the labels change. Your photos stay in place.</value></data>
+  <data name="People_Join" xml:space="preserve"><value>Add to {0}</value></data>
+  <data name="People_OneMove" xml:space="preserve"><value>Move 1 face</value></data>
+  <data name="People_OneMoved" xml:space="preserve"><value>Updated 1 face label.</value></data>
+  <data name="People_OneRemove" xml:space="preserve"><value>Remove the label from this face?</value></data>
 </root>

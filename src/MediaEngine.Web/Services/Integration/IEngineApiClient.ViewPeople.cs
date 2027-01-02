@@ -23,7 +23,7 @@ public partial interface IEngineApiClient
 
     Task<bool> ConfirmViewFacesAsync(Guid personId, IReadOnlyList<Guid> accepted, IReadOnlyList<Guid> rejected, CancellationToken ct = default);
 
-    Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, CancellationToken ct = default);
+    Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, Guid changeId, bool undo = false, CancellationToken ct = default);
 
     Task<bool> RejectViewFacesAsync(Guid personId, IReadOnlyList<Guid> faceIds, CancellationToken ct = default);
 

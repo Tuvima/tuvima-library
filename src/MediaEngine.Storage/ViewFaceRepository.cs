@@ -339,16 +339,16 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
             return true;
         }, ct);
 
-    public Task<bool> ReassignFacesAsync(
+    public Task<ViewFaceMove?> ReassignFacesAsync(
         Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, Guid? intoPersonId, string? newName, CancellationToken ct = default) =>
-        database.ExecuteWriteAsync((connection, transaction, token) =>
+        database.ExecuteWriteAsync<ViewFaceMove?>((connection, transaction, token) =>
         {
             token.ThrowIfCancellationRequested();
             var name = newName?.Trim();
             if (faceIds.Count is 0 or > 500 || name?.Length is 0 or > 120 || personId == intoPersonId
                 || (name is not null && intoPersonId.HasValue) || !Owns(connection, transaction, ownerProfileId, personId))
             {
-                return false;
+                return null;
             }
 
             // Revalidate the complete selection before creating a group. Another review or a scan might have changed it.
@@ -361,7 +361,7 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                 """, new { ownerProfileId, personId, faceIds = ids }, transaction).ToList();
             if (selected.Count != faceIds.Count)
             {
-                return false;
+                return null;
             }
 
             var target = intoPersonId ?? Guid.NewGuid();
@@ -373,7 +373,7 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                      WHERE id = @target AND owner_profile_id = @ownerProfileId AND hidden = 0 AND name IS NOT NULL;
                     """, new { target, ownerProfileId }, transaction) != 1)
                 {
-                    return false;
+                    return null;
                 }
             }
             else
@@ -382,7 +382,7 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                     SELECT COUNT(1) FROM view_people WHERE owner_profile_id = @ownerProfileId AND lower(name) = lower(@name);
                     """, new { ownerProfileId, name }, transaction) != 0)
                 {
-                    return false;
+                    return null;
                 }
 
                 connection.Execute("""
@@ -390,6 +390,21 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                     VALUES (@target, @ownerProfileId, @name, @now, @now);
                     """, new { target, ownerProfileId, name, now }, transaction);
             }
+
+            // The original group can disappear when the last face is moved. Keep only the
+            // metadata needed to reverse this edit, never the photos or face embeddings.
+            var source = connection.QuerySingle<(string? Name, Guid? Cover, string Created)>("""
+                SELECT name, cover_face_id, created_at FROM view_people WHERE id = @personId;
+                """, new { personId }, transaction);
+            var previousCover = connection.ExecuteScalar<Guid?>(
+                "SELECT cover_face_id FROM view_people WHERE id = @target;", new { target }, transaction);
+            var confirmed = connection.Query<Guid>("""
+                SELECT id FROM view_faces WHERE id IN @ids AND confirmed = 1;
+                """, new { ids }, transaction).ToArray();
+            var rejections = connection.Query<(Guid Face, Guid Person)>("""
+                SELECT face_id, person_id FROM view_face_rejections WHERE owner_profile_id = @ownerProfileId
+                    AND (person_id = @personId OR (person_id = @target AND face_id IN @ids));
+                """, new { ownerProfileId, personId, target, ids }, transaction).ToArray();
 
             // Keep the correction out of future suggestions for the old group, including an explicit reversal of a prior rejection.
             connection.Execute("""
@@ -407,6 +422,73 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                 """, new { ownerProfileId, personId, target, faceIds = ids, now, confirmed = intoPersonId.HasValue || name is not null ? 1 : 0 }, transaction);
             RemoveEmptyPeople(connection, transaction, ownerProfileId);
             SyncAnnotations(connection, transaction, ownerProfileId, selected);
+            return new ViewFaceMove(ownerProfileId, personId, target, now, source.Name, source.Created,
+                source.Cover, previousCover, !Owns(connection, transaction, ownerProfileId, personId),
+                faceIds.ToArray(), confirmed, rejections);
+        }, ct);
+
+    public Task<bool> UndoFaceMoveAsync(Guid ownerProfileId, ViewFaceMove move, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (move.Owner != ownerProfileId)
+            {
+                return false;
+            }
+
+            var ids = move.Faces.Select(GuidSql.ToBlob).ToArray();
+            var args = new { ownerProfileId, move.Source, move.Target, move.Stamp, move.Name, move.Created, move.Cover, move.PreviousCover, ids };
+            // Refuse a stale undo after a rename, cover change, later move, trash or vault transfer.
+            var items = connection.Query<Guid>($"""
+                SELECT f.item_id FROM view_faces f
+                 WHERE f.owner_profile_id = @ownerProfileId AND f.person_id = @Target
+                   AND f.id IN @ids AND {LivePhoto};
+                """, args, transaction).ToList();
+            if (items.Count != ids.Length || connection.ExecuteScalar<int>("""
+                SELECT COUNT(*) FROM view_people WHERE owner_profile_id = @ownerProfileId
+                    AND id IN (@Source, @Target) AND updated_at = @Stamp AND hidden = 0;
+                """, args, transaction) != (move.Emptied ? 1 : 2))
+            {
+                return false;
+            }
+
+            if (move.Emptied)
+            {
+                if (connection.ExecuteScalar<int>("""
+                    SELECT COUNT(*) FROM view_people WHERE id = @Source OR (owner_profile_id = @ownerProfileId AND lower(name) = lower(@Name));
+                    """, args, transaction) != 0)
+                {
+                    return false;
+                }
+
+                connection.Execute("""
+                    INSERT INTO view_people (id, owner_profile_id, name, created_at, updated_at)
+                    VALUES (@Source, @ownerProfileId, @Name, @Created, @Stamp);
+                    """, args, transaction);
+            }
+
+            connection.Execute("""
+                UPDATE view_faces SET person_id = @Source, confirmed = 0 WHERE id IN @ids;
+                DELETE FROM view_face_rejections WHERE person_id = @Source AND face_id IN @ids;
+                """, args, transaction);
+            if (move.Confirmed.Length > 0)
+            {
+                connection.Execute("UPDATE view_faces SET confirmed = 1 WHERE id IN @confirmed;",
+                    new { confirmed = move.Confirmed.Select(GuidSql.ToBlob).ToArray() }, transaction);
+            }
+
+            foreach (var (face, person) in move.Rejections)
+            {
+                InsertRejection(connection, transaction, ownerProfileId, face, person);
+            }
+
+            connection.Execute("""
+                UPDATE view_people SET updated_at = @now,
+                    cover_face_id = CASE WHEN id = @Source THEN @Cover ELSE @PreviousCover END
+                  WHERE id IN (@Source, @Target) AND owner_profile_id = @ownerProfileId;
+                """, new { ownerProfileId, move.Source, move.Target, move.Cover, move.PreviousCover, now = Now() }, transaction);
+            RemoveEmptyPeople(connection, transaction, ownerProfileId);
+            SyncAnnotations(connection, transaction, ownerProfileId, items);
             return true;
         }, ct);
 

@@ -141,6 +141,7 @@ public static class ViewDiscoveryEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/people", async (
+            string? sort,
             string? scope,
             Guid? scopeProfileId,
             string? q,
@@ -156,7 +157,8 @@ public static class ViewDiscoveryEndpoints
                     ParseScope(scope, scopeProfileId),
                     page.Limit,
                     q,
-                    cursor);
+                    cursor,
+                    sort);
                 return ToResult(await service.GetPeopleAsync(request, ct).ConfigureAwait(false));
             }
             catch (ArgumentException exception)
