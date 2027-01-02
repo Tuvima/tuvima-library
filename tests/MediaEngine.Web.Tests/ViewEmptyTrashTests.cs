@@ -769,6 +769,34 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
     [Theory]
     [InlineData("desktop", false)]
     [InlineData("phone", true)]
+    public async Task PlacesBrowsePreviewTimelineAndUnmapped(string device, bool touch)
+    {
+        await UseAsync(device, touch);
+        Services.AddSingleton<IUserPlaybackPreferencesAccessor, NoPlaybackPreferences>();
+        Services.AddSingleton(provider => new PlaybackSessionController(
+            null!, null!, preferences: provider.GetRequiredService<IUserPlaybackPreferencesAccessor>()));
+        var handler = RegisterPhotosPage(Photo("Harbor"), Photo("Street"));
+        handler.Places = true;
+        var page = Render<ViewPlacesPage>();
+        page.WaitForAssertion(() => Assert.Contains("Venice", page.Find(".atlas-tray").TextContent));
+        await page.FindAll(".view-atlas__compass button").Last().ClickAsync(new());
+        Assert.Contains("1 · Venice", page.Find(".atlas-tray").TextContent);
+        page.FindAll(".atlas-tabs button").Last().Click();
+        page.Find(".atlas-grid .atlas-card").Click();
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".place-story__thumbnail").Count));
+        page.FindAll(".place-story button").Single(button => button.TextContent.Contains("View all", StringComparison.Ordinal)).Click();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".atlas-detail .view-date-group")));
+        Assert.True(page.Find(".atlas-browser").HasAttribute("hidden"));
+        page.Find(".atlas-detail button").Click();
+        page.Find(".place-story__header button").Click();
+        page.FindAll(".atlas-grid button").Single(button => button.TextContent.Contains("Without location", StringComparison.OrdinalIgnoreCase)).Click();
+        page.WaitForAssertion(() => Assert.Contains("Without location", page.Find(".atlas-hero").TextContent, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(page.FindAll(".atlas-hero img"));
+    }
+
+    [Theory]
+    [InlineData("desktop", false)]
+    [InlineData("phone", true)]
     public async Task PeopleNamingReviewPreviewAndUndo(string device, bool touch)
     {
         await UseAsync(device, touch);
@@ -1206,6 +1234,7 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
 
     private sealed class PhotosHandler(IReadOnlyList<LocalAssetDto> photos) : HttpMessageHandler
     {
+        public bool Places { get; set; }
         public bool People { get; set; }
         public string? Progress { get; set; }
         public List<string> Moves { get; } = [];
@@ -1284,6 +1313,10 @@ public sealed class ViewEmptyTrashTests : AsyncBunitContext
                 "/view/assets/timeline-index" => "{\"buckets\":[]}",
                 "/view/trash/summary" => JsonSerializer.Serialize(Summary(128)),
                 "/view/people" => "{\"items\":[],\"next_cursor\":null,\"has_more\":false,\"capability\":{\"state\":\"empty\",\"has_indexed_data\":false,\"automatic_processing_available\":false,\"message\":\"\",\"evidence_kinds\":[]}}",
+                "/view/places/atlas" when Places => JsonSerializer.Serialize(new ViewAtlasPageDto(
+                    [new("spot", "Venice", 45, 12, photos.Count, photos.Count, 0, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, photos[0].LibraryId, photos[0].Id)],
+                    [1970], photos.Count, 2, new("available", true, false, "", []))),
+                "/view/places/media" when Places => JsonSerializer.Serialize(new ViewPlaceMediaPageDto("spot", "Venice", photos, photos.Count, false)),
                 "/view/places/atlas" => "{\"hotspots\":[],\"available_years\":[],\"mapped_asset_count\":0,\"unmapped_asset_count\":0,\"capability\":{\"state\":\"empty\",\"has_indexed_data\":false,\"automatic_processing_available\":false,\"message\":\"\",\"evidence_kinds\":[]}}",
                 "/view/galleries" => "{\"owned\":[],\"shared_with_you\":[]}",
                 _ => "{\"owned\":[],\"shared_with_you\":[]}",

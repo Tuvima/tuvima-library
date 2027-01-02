@@ -137,9 +137,6 @@
     "src/MediaEngine.Web/Components/Pages/ViewOnThisDayStrip.razor": [
       "view-on-this-day__card"
     ],
-    "src/MediaEngine.Web/Components/Pages/ViewPlacesPage.razor": [
-      "view-atlas__map"
-    ],
     "src/MediaEngine.Web/Components/Pages/WatchPlayerPage.razor": [
       "watch-player-state"
     ],
