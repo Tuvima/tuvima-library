@@ -53,7 +53,20 @@ public static class NotebookImport
             throw new JsonException();
         }
         var koboIds = new HashSet<string>(StringComparer.Ordinal);
-        var readest = root.TryGetProperty("booknotes", out var entries);
+        var native = Field(root, "$format") == "readest-annotations";
+        var title = Field(root, "title");
+        if (native)
+        {
+            if (kobo || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+                !version.TryGetInt32(out var number) || number != 1 ||
+                !root.TryGetProperty("book", out var book) || book.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("annotations", out _) || root.TryGetProperty("booknotes", out _))
+            {
+                throw new JsonException();
+            }
+            title = Field(book, "title");
+        }
+        var readest = root.TryGetProperty(native ? "annotations" : "booknotes", out var entries);
         if ((!readest && !root.TryGetProperty("entries", out entries)) ||
             entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > 500)
         {
@@ -73,6 +86,10 @@ public static class NotebookImport
                 continue;
             }
 
+            if (native && Field(entry, "type") is not ("annotation" or "bookmark" or "excerpt"))
+            {
+                continue;
+            }
             var text = Field(entry, "text");
             var note = Field(entry, "note");
             var reference = string.Join(" · ", new[] { "chapter", "page", "cfi", "pos0", "pos1", "xpointer0", "xpointer1", "time", "startOffset", "endOffset" }
@@ -93,7 +110,7 @@ public static class NotebookImport
             }
             // The selected Library file may have been replaced since the device received it.
             // Preserve the source fingerprint without treating foreign locators as verified positions.
-            saves.Add(new("text", Label: Field(root, "title"), Excerpt: text, Source: kobo ? "Kobo" : readest ? "Readest" : "KOReader",
+            saves.Add(new("text", Label: title, Excerpt: text, Source: kobo ? "Kobo" : readest ? "Readest" : "KOReader",
                 ExternalId: id, Reference: reference, ContentHash: originalHash, Details: new(Note: note)));
         }
 

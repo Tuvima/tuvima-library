@@ -20,11 +20,16 @@
         {
             <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_KoboHelp"]</AppAlert>
         }
-        else if (!_sync)
+        else if (!_sync && !_readest)
         {
             <p>@L["ReaderTransfer_Readest"]</p>
         }
-        @if (_sync)
+        @if (_readest)
+        {
+            <AppTextField Label="@L["ReaderPair_NotesAddress"].Value" Value="@Nav.ToAbsoluteUri("reader-catalog/readest").AbsoluteUri" ReadOnly="true" />
+            <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_NotesHelp"]</AppAlert>
+        }
+        @if (_sync || _readest)
         {
             <AppTextField Label="@L["ReaderPair_SyncAddress"].Value" Value="@Nav.ToAbsoluteUri("reader-catalog/kosync").AbsoluteUri" ReadOnly="true" />
             <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_SyncInstructions"]</AppAlert>
@@ -37,9 +42,10 @@
     else
     {
         <AppTextField Label="@L["ReaderPair_Name"].Value" @bind-Value="_name" MaxLength="100" Disabled="_busy" data-reader-name />
-        <AppCheckbox Label="@L["ReaderPair_Enriched"].Value" @bind-Value="_enriched" Disabled="@(_busy || _kobo)" data-reader-enrich />
-        <AppCheckbox Label="@L["ReaderPair_Sync"].Value" @bind-Value="_sync" Disabled="@(_busy || _kobo)" data-reader-sync />
-        <AppCheckbox Label="@L["ReaderPair_Kobo"].Value" @bind-Value="_kobo" Disabled="@(_busy || _sync || _enriched)" data-reader-kobo />
+        <AppCheckbox Label="@L["ReaderPair_Enriched"].Value" @bind-Value="_enriched" Disabled="@(_busy || _kobo || _readest)" data-reader-enrich />
+        <AppCheckbox Label="@L["ReaderPair_Sync"].Value" @bind-Value="_sync" Disabled="@(_busy || _kobo || _readest)" data-reader-sync />
+        <AppCheckbox Label="@L["ReaderPair_Notes"].Value" @bind-Value="_readest" Disabled="@(_busy || _sync || _enriched || _kobo)" data-reader-notes />
+        <AppCheckbox Label="@L["ReaderPair_Kobo"].Value" @bind-Value="_kobo" Disabled="@(_busy || _sync || _enriched || _readest)" data-reader-kobo />
         <div>
             <AppButton Label="@L["ReaderPair_Grant"].Value" OnClick="PairAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" data-reader-pair />
         </div>
@@ -58,6 +64,7 @@
     private DashboardSessionSnapshot? _issuer;
     private bool _busy;
     private bool _failed;
+    private bool _readest;
     private bool _kobo;
     private bool _sync;
     private bool _enriched;
@@ -93,6 +100,7 @@
     {
         _grant = null;
         _name = null;
+        _readest = false;
         _kobo = false;
         _sync = false;
         _enriched = false;
@@ -115,7 +123,7 @@
         try
         {
             var result = await Confirmed.RunAsync(() => IsCurrent(issuer)
-                ? Identity.PairReaderAsync(name, koReaderProgress: _sync, enrichedEpub: _enriched, koboSync: _kobo)
+                ? Identity.PairReaderAsync(name, koReaderProgress: _sync, enrichedEpub: _enriched, koboSync: _kobo, readestNotes: _readest)
                 : Task.FromResult(DashboardAccessMutationResult<ReaderPairingResponse>.FailureResult(
                     DashboardAccessMutationFailure.Unauthorized)));
             if (IsCurrent(issuer))

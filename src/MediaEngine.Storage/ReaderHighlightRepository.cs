@@ -98,7 +98,9 @@ public sealed class ReaderHighlightRepository : IReaderHighlightRepository
         conn.Execute("""
             UPDATE reader_highlights
             SET    color     = COALESCE(@color, color),
-                   note_text = @noteText
+                   note_text = @noteText,
+                   notebook = CASE WHEN notebook IS NOT NULL THEN
+                       json_set(notebook, '$.Note', @noteText, '$.Color', COALESCE(@color, color)) END
             WHERE  id = @id;
             """, new { id, color, noteText });
 

@@ -1402,6 +1402,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
+  ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
   KoboSync: System.Boolean | nullability=not-null | accessors=get,init
   KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
   EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init

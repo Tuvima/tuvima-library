@@ -1624,11 +1624,12 @@
 
 [contracts] MediaEngine.Contracts.Authentication.ReaderPairingRequest
   kind=class | converter=default | number-handling=default | unmapped=default
+  ReadestNotes: System.Boolean | json=readest_notes | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KoboSync: System.Boolean | json=kobo_sync | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KoReaderProgress: System.Boolean | json=koreader_progress | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EnrichedEpub: System.Boolean | json=enriched_epub | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   DeviceName: System.String | json=device_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"kobo_sync":true,"koreader_progress":true,"enriched_epub":true,"device_name":"sample"}
+  sample={"readest_notes":true,"kobo_sync":true,"koreader_progress":true,"enriched_epub":true,"device_name":"sample"}
 
 [contracts] MediaEngine.Contracts.Authentication.ReaderPairingResponse
   kind=class | converter=default | number-handling=default | unmapped=default
