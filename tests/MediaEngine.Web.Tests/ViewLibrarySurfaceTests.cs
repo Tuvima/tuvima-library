@@ -147,7 +147,7 @@ public sealed class ViewLibrarySurfaceTests
         Assert.Contains("GetViewAtlasAsync", places, StringComparison.Ordinal);
         Assert.Contains("World map of authorized photo and video locations", places, StringComparison.Ordinal);
         Assert.Contains("ViewPlaceStoryPanel", places, StringComparison.Ordinal);
-        Assert.Contains("Place Story", story, StringComparison.Ordinal);
+        Assert.Contains("OnExpand", story, StringComparison.Ordinal);
         Assert.Contains("ViewPlacesTimeline", places, StringComparison.Ordinal);
         Assert.Contains("Timeline granularity", timeline, StringComparison.Ordinal);
         Assert.Contains("<ViewImmersiveViewer", places, StringComparison.Ordinal);
@@ -173,7 +173,7 @@ public sealed class ViewLibrarySurfaceTests
         Assert.Contains("map.once('idle', () => { renderOverviewLabels(state); renderHotspots(state); })", mapScript, StringComparison.Ordinal);
         Assert.Contains("group.representative?.thumbnailUrl", mapScript, StringComparison.Ordinal);
         Assert.Contains("new ResizeObserver", mapScript, StringComparison.Ordinal);
-        Assert.Contains("view-map.js?v=20261218.1", mapComponent, StringComparison.Ordinal);
+        Assert.Contains("view-map.js?v=20270102.1", mapComponent, StringComparison.Ordinal);
         Assert.DoesNotContain("getNorthEast().equals", mapScript, StringComparison.Ordinal);
         Assert.Contains("northEast.lng === southWest.lng && northEast.lat === southWest.lat", mapScript, StringComparison.Ordinal);
         Assert.Contains("PlacesTimeScale", timeline, StringComparison.Ordinal);

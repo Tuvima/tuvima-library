@@ -29,6 +29,9 @@
     [Parameter] public bool Editable { get; set; }
     [Parameter] public bool Interactive { get; set; } = true;
     [Parameter] public bool ShowNavigation { get; set; } = true;
+    [Parameter] public int RadiusKm { get; set; }
+    [Parameter] public string? Area { get; set; }
+    [Parameter] public string? SelectedKey { get; set; }
     [Parameter] public bool JourneyEnabled { get; set; }
     [Parameter] public EventCallback<string> OnHotspotSelected { get; set; }
     [Parameter] public EventCallback<ViewMapCoordinate> OnCoordinateChanged { get; set; }
@@ -54,7 +57,7 @@
             // running Blazor session otherwise keeps the previous module in the
             // browser module cache after a Dashboard update.
             await Workspace.EnsureMapPreferenceAsync();
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-map.js?v=20261218.1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-map.js?v=20270102.1");
             _reference = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("initialize", _container, _reference, new
             {
@@ -66,7 +69,7 @@
                 editable = Editable,
                 interactive = Interactive,
                 showNavigation = ShowNavigation,
-                journeyEnabled = JourneyEnabled,
+                journeyEnabled = JourneyEnabled, selectedKey = SelectedKey,
                 builtInOnly = Workspace.BuiltInMapOnly,
             });
             return;
@@ -74,7 +77,10 @@
         if (_updatePending && _module is not null)
         {
             _updatePending = false;
-            if (Mode == "atlas") { await _module.InvokeVoidAsync("updateHotspots", _container, HotspotModels()); await _module.InvokeVoidAsync("setJourney", _container, JourneyEnabled); }
+            if (Mode == "atlas")
+            {
+                await _module.InvokeVoidAsync("updateHotspots", _container, HotspotModels(), JourneyEnabled, SelectedKey, RadiusKm, Area);
+            }
             else if (Latitude.HasValue && Longitude.HasValue) await _module.InvokeVoidAsync("updateLocation", _container, Latitude.Value, Longitude.Value);
         }
     }

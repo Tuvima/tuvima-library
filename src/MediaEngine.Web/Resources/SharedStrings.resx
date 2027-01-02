@@ -3095,9 +3095,6 @@
   <data name="ViewPlacesPage_Videos" xml:space="preserve">
     <value>Videos</value>
   </data>
-  <data name="ViewPlacesPage_ShowMappedMediaMarkedAs" xml:space="preserve">
-    <value>Show mapped media marked as a favorite.</value>
-  </data>
   <data name="ViewPlacesPage_Places" xml:space="preserve">
     <value>Places</value>
   </data>
@@ -3116,9 +3113,6 @@
   <data name="ViewPlacesPage_WorldMapOfAuthorizedPhoto" xml:space="preserve">
     <value>World map of authorized photo and video locations</value>
   </data>
-  <data name="ViewPlacesPage_AtlasFilters" xml:space="preserve">
-    <value>Atlas filters</value>
-  </data>
   <data name="ViewPlacesPage_SearchPlacesCitiesOrRegions" xml:space="preserve">
     <value>Search places, cities, or regions…</value>
   </data>
@@ -3127,9 +3121,6 @@
   </data>
   <data name="ViewPlacesPage_FilterPlacesByTime" xml:space="preserve">
     <value>Filter places by time</value>
-  </data>
-  <data name="ViewPlacesPage_PlacesFilters" xml:space="preserve">
-    <value>Places filters</value>
   </data>
   <data name="ViewPlacesPage_FavoritesOnly" xml:space="preserve">
     <value>Favorites only</value>
@@ -7360,9 +7351,6 @@
   </data>
   <data name="ViewMap_MapUnavailable" xml:space="preserve">
     <value>Map unavailable</value>
-  </data>
-  <data name="ViewPlaceStoryPanel_PlaceStory" xml:space="preserve">
-    <value>Place Story</value>
   </data>
   <data name="ViewPlaceStoryPanel_PlaceDetails" xml:space="preserve">
     <value>Place details</value>
@@ -20219,4 +20207,27 @@
   <data name="People_OneMove" xml:space="preserve"><value>Move 1 face</value></data>
   <data name="People_OneMoved" xml:space="preserve"><value>Updated 1 face label.</value></data>
   <data name="People_OneRemove" xml:space="preserve"><value>Remove the label from this face?</value></data>
+  <data name="Places_Map" xml:space="preserve"><value>Map</value></data>
+  <data name="Places_Grid" xml:space="preserve"><value>Grid</value></data>
+  <data name="Places_Search" xml:space="preserve"><value>Search places</value></data>
+  <data name="Places_Stops" xml:space="preserve"><value>{0:N0} stops</value></data>
+  <data name="Places_Browse" xml:space="preserve"><value>Browse all</value></data>
+  <data name="Places_Sequence" xml:space="preserve"><value>Ordered by first capture at each place. Lines show the sequence, not your route.</value></data>
+  <data name="Places_BuiltIn" xml:space="preserve"><value>Built-in map</value></data>
+  <data name="Places_Online" xml:space="preserve"><value>Online map enabled</value></data>
+  <data name="Places_Empty" xml:space="preserve"><value>No places to show</value></data>
+  <data name="Places_AddLocation" xml:space="preserve"><value>Open a photo and add a location in Info to see it here.</value></data>
+  <data name="Places_Provider" xml:space="preserve"><value>Online map detail requests the area you view from OpenFreeMap. This choice applies to your profile.</value></data>
+  <data name="Places_ClearSelection" xml:space="preserve"><value>Clear selection ({0:N0})</value></data>
+  <data name="Places_Count" xml:space="preserve"><value>{0:N0} places</value></data>
+  <data name="Places_Source" xml:space="preserve"><value>Map settings</value></data>
+  <data name="Places_Most" xml:space="preserve"><value>Most items</value></data>
+  <data name="Places_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Places_Recent" xml:space="preserve"><value>Most recent</value></data>
+  <data name="Places_Items" xml:space="preserve"><value>{0:N0} items</value></data>
+  <data name="Places_Sort" xml:space="preserve"><value>Sort places</value></data>
+  <data name="Places_ViewAll" xml:space="preserve"><value>View all {0:N0}</value></data>
+  <data name="Places_Single" xml:space="preserve"><value>1 place</value></data>
+  <data name="Places_Item" xml:space="preserve"><value>1 item</value></data>
+  <data name="Places_Stop" xml:space="preserve"><value>1 stop</value></data>
 </root>

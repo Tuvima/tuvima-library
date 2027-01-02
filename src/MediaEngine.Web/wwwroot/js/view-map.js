@@ -149,6 +149,9 @@ function renderHotspots(state) {
   const zoom = state.map.getZoom();
   const cell = zoom < 2 ? 92 : zoom < 4 ? 78 : zoom < 7 ? 66 : 52;
   const groups = new Map();
+  const stops = state.journeyEnabled
+    ? new Map(orderedStops(state.hotspots).map((item, index) => [item.key, index + 1]))
+    : new Map();
   for (const hotspot of state.hotspots) {
     if (!Number.isFinite(hotspot.latitude) || !Number.isFinite(hotspot.longitude)) continue;
     const point = state.map.project([hotspot.longitude, hotspot.latitude]);
@@ -163,6 +166,10 @@ function renderHotspots(state) {
     groups.set(key, group);
   }
 
+  const anchors = Array.from(groups.values(), group => {
+    const pin = group.representative ?? group.items[0];
+    return state.map.project([pin.longitude, pin.latitude]);
+  });
   for (const group of groups.values()) {
     // A cluster must remain attached to a real place. Averaging geographic
     // coordinates can put a representative photo between cities (or offshore),
@@ -181,8 +188,6 @@ function renderHotspots(state) {
     const count = document.createElement('span');
     count.textContent = new Intl.NumberFormat(undefined, { notation: group.count > 999 ? 'compact' : 'standard' }).format(group.count);
     element.appendChild(count);
-    const mediaTotal = Math.max(1, group.images + group.videos);
-    element.style.setProperty('--video-share', `${Math.round(group.videos / mediaTotal * 360)}deg`);
     if (group.representative?.thumbnailUrl) {
       const image = document.createElement('img');
       image.src = group.representative.thumbnailUrl;
@@ -190,6 +195,19 @@ function renderHotspots(state) {
       element.prepend(image);
       element.classList.add('has-thumbnail');
       if (group.items.length > 1) element.classList.add('is-cluster');
+    }
+    if (group.items.length === 1) {
+      const name = document.createElement('strong');
+      const stop = stops.get(anchorHotspot.key);
+      name.textContent = stop ? stop + ' · ' + anchorHotspot.name : anchorHotspot.name;
+      element.appendChild(name);
+      const point = state.map.project([longitude, latitude]);
+      const direction = point.x > state.map.getContainer().clientWidth / 2 ? -1 : 1;
+      if (anchors.some(other => Math.abs(point.y - other.y) < 52 &&
+        (other.x - point.x) * direction > 0 && (other.x - point.x) * direction < 160))
+        element.classList.add('crowded');
+      element.classList.add('named', point.x > state.map.getContainer().clientWidth / 2 ? 'label-left' : 'label-right');
+      if (state.selectedKey === anchorHotspot.key) element.classList.add('selected');
     }
     const label = group.items.length === 1
       ? `${group.items[0].name}, ${group.count} media item${group.count === 1 ? '' : 's'}`
@@ -212,7 +230,7 @@ function renderHotspots(state) {
       if (northEast.lng === southWest.lng && northEast.lat === southWest.lat)
         state.map.easeTo({ center: [longitude, latitude], zoom: Math.min(14, zoom + 2), duration: reducedMotion() ? 0 : 650 });
       else
-        state.map.fitBounds(bounds, { padding: atlasFitPadding(state.map, 92), maxZoom: state.detailedStyle ? 10 : 4.25, duration: reducedMotion() ? 0 : 700 });
+        state.map.fitBounds(bounds, { padding: atlasFitPadding(state.map, 92), maxZoom: 14, duration: reducedMotion() ? 0 : 700 });
     });
     state.markers.push(new maplibregl.Marker({ element: anchor, anchor: 'center' }).setLngLat([longitude, latitude]).addTo(state.map));
   }
@@ -222,10 +240,10 @@ function reducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-// Room the date strip takes at the bottom of the map, so clusters near the bottom are never hidden behind it (issue 1373).
+// Room the place strip takes at the bottom of the map, so clusters near the bottom are never hidden behind it (issue 1373).
 function atlasOverlayBottom(map) {
   const shell = map.getContainer().closest('.view-atlas__map-shell');
-  const strip = shell?.querySelector('.places-timeline');
+  const strip = shell?.querySelector('.atlas-tray');
   if (!strip) return 0;
   const mapRect = map.getContainer().getBoundingClientRect();
   const stripRect = strip.getBoundingClientRect();
@@ -236,7 +254,9 @@ function atlasFitPadding(map, base) {
   const height = Math.max(1, map.getContainer().clientHeight);
   // Never let the strip eat more than 60% of the map's height.
   const overlay = Math.min(atlasOverlayBottom(map) + 16, height * .6);
-  return { top: base, right: base, left: base, bottom: Math.max(base, overlay) };
+  const side = Math.min(base, map.getContainer().clientWidth * .23);
+  const top = Math.min(base, height * .25);
+  return { top, right: side, left: side, bottom: Math.max(top, overlay) };
 }
 
 function atlasWorldPadding(map) {
@@ -260,8 +280,12 @@ function fitAtlasWorld(state, animate = true) {
   });
 }
 
+function orderedStops(hotspots) {
+  return hotspots.filter(item => item.earliestAt).sort((left, right) => new Date(left.earliestAt) - new Date(right.earliestAt));
+}
+
 function journeyGeoJson(hotspots) {
-  const ordered = hotspots.filter(item => item.earliestAt).sort((left, right) => new Date(left.earliestAt) - new Date(right.earliestAt));
+  const ordered = orderedStops(hotspots);
   const lines = [];
   let current = [];
   let previous = null;
@@ -280,7 +304,7 @@ function journeyGeoJson(hotspots) {
 
 function updateJourney(state, enabled) {
   state.journeyEnabled = enabled === true;
-  if (!state.map?.loaded()) return;
+  if (!state.map) return;
   const source = state.map.getSource('atlas-journey');
   if (source) source.setData(journeyGeoJson(state.journeyEnabled ? state.hotspots : []));
 }
@@ -289,7 +313,7 @@ export async function initialize(container, dotnet, options) {
   if (!container) return;
   await dispose(container);
   const mode = options.mode ?? 'location';
-  const state = { map: null, dotnet, mode, markers: [], overviewLabels: [], hotspots: (options.hotspots ?? []).map(normalizedHotspot), locationMarker: null, resizeObserver: null, detailedStyle: false, fallbackApplied: false, journeyEnabled: options.journeyEnabled === true };
+  const state = { map: null, dotnet, mode, markers: [], overviewLabels: [], hotspots: (options.hotspots ?? []).map(normalizedHotspot), locationMarker: null, resizeObserver: null, detailedStyle: false, fallbackApplied: false, selectedKey: options.selectedKey, journeyEnabled: options.journeyEnabled === true };
   states.set(container, state);
   try {
     // The MapLibre stylesheet loads only when a map mounts; wait for it so the map never draws unstyled.
@@ -335,7 +359,11 @@ export async function initialize(container, dotnet, options) {
         map.addLayer({ id: 'atlas-journey-glow', type: 'line', source: 'atlas-journey', paint: { 'line-color': '#8852FC', 'line-width': 8, 'line-opacity': .16, 'line-blur': 6 } });
         map.addLayer({ id: 'atlas-journey', type: 'line', source: 'atlas-journey', paint: { 'line-color': '#c4b5fd', 'line-width': 2, 'line-opacity': .72, 'line-dasharray': [2, 2] } });
         map.resize();
-        fitAtlasWorld(state, false);
+        const selected = state.hotspots.find(item => item.key === state.selectedKey);
+        if (selected) map.jumpTo({ center: [selected.longitude, selected.latitude], zoom: state.detailedStyle ? 9 : 4.25 });
+        else if (state.hotspots.length) fitHotspots(container);
+        else fitAtlasWorld(state, false);
+        refreshBoundary(state);
         renderHotspots(state);
         map.once('idle', () => { renderOverviewLabels(state); renderHotspots(state); });
       } else {
@@ -357,6 +385,7 @@ export async function initialize(container, dotnet, options) {
       state.dotnet.invokeMethodAsync('MapReady');
     });
     if (mode === 'atlas') {
+      map.on('move', () => { if (state.radiusKm) refreshBoundary(state); });
       map.on('moveend', () => {
         renderHotspots(state);
         const center = map.getCenter();
@@ -379,11 +408,56 @@ export async function initialize(container, dotnet, options) {
   }
 }
 
-export function updateHotspots(container, hotspots) {
+// Draw the same centre/radius or bounds submitted to the server. Coordinates
+// are local to the map and never sent to a geocoder.
+function boundaryRing(values) {
+  if (values.length === 4) {
+    const [south, west, north, east] = values;
+    return [[west, south], [east, south], [east, north], [west, north], [west, south]];
+  }
+  if (values.length !== 3) return [];
+  const [latitude, longitude, km] = values;
+  const rad = Math.PI / 180;
+  const lat = latitude * rad;
+  const angle = km / 6371;
+  return Array.from({ length: 97 }, (_, index) => {
+    const bearing = index * Math.PI / 48;
+    const y = Math.asin(Math.sin(lat) * Math.cos(angle) + Math.cos(lat) * Math.sin(angle) * Math.cos(bearing));
+    const x = Math.atan2(Math.sin(bearing) * Math.sin(angle) * Math.cos(lat), Math.cos(angle) - Math.sin(lat) * Math.sin(y));
+    return [longitude + x / rad, y / rad];
+  });
+}
+
+function refreshBoundary(state) {
+  const map = state.map;
+  if (!map?.getSource('atlas-journey')) return;
+  if (!state.radiusKm && !state.area && !map.getSource('places-boundary')) return;
+  const center = map.getCenter();
+  const values = state.radiusKm ? [center.lat, center.lng, state.radiusKm] : state.area?.split(',').map(Number) ?? [];
+  const ring = boundaryRing(values);
+  const data = { type: 'FeatureCollection', features: ring.length
+    ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ring } }] : [] };
+  const source = map.getSource('places-boundary');
+  if (source) source.setData(data);
+  else {
+    map.addSource('places-boundary', { type: 'geojson', data });
+    map.addLayer({ id: 'places-boundary', type: 'line', source: 'places-boundary',
+      paint: { 'line-color': '#c4b5fd', 'line-width': 3, 'line-dasharray': [3, 2] } });
+  }
+}
+
+export function updateHotspots(container, hotspots, journeyEnabled, selectedKey, radiusKm, area) {
   const state = states.get(container);
   if (!state) return;
   state.hotspots = (hotspots ?? []).map(normalizedHotspot);
-  updateJourney(state, state.journeyEnabled);
+  const focus = selectedKey && state.selectedKey !== selectedKey;
+  state.selectedKey = selectedKey;
+  state.radiusKm = radiusKm;
+  state.area = area;
+  refreshBoundary(state);
+  updateJourney(state, journeyEnabled);
+  const place = focus && state.hotspots.find(item => item.key === selectedKey);
+  if (place && state.map) state.map.easeTo({ center: [place.longitude, place.latitude], duration: reducedMotion() ? 0 : 320 });
   renderHotspots(state);
 }
 

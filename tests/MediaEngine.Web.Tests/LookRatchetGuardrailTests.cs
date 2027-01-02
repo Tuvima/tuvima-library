@@ -197,8 +197,6 @@ public sealed class LookRatchetGuardrailTests
         ["Components/Shared/MediaArtworkGroupPreview.razor.css"] = (1, "A fallback icon that scales with its picture."),
         ["Components/Shared/AppRangeSlider.razor.css"] = (1, "A size of zero hides a label that screen readers still read."),
         ["Components/View/ViewMap.razor.css"] = (3, "Map labels and hotspots scale with the map."),
-        ["Components/View/ViewPlaceStoryPanel.razor.css"] = (1, "An icon size."),
-        ["Components/Pages/ViewPlacesPage.razor.css"] = (1, "An icon size on the map toolbar."),
         ["wwwroot/app.css"] = (9, "Four large icon helper classes, the Settings card sizes set by a variable, the reading sample, the TV base size and the phone hero title."),
     };
 
