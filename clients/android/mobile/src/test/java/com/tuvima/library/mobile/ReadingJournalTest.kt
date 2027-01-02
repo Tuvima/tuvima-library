@@ -151,6 +151,12 @@ class ReadingJournalTest {
         assertFalse(pages.first().text!!.contains("secret"))
         assertEquals("epubcfi(/6/2!/4/2/2/4)", pages.first().point.cfi)
         assertEquals(0, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/2!/4/2)")))
+        val old = LocalNote("old", ReadingPoint(cfi = "epubcfi(/6/2!/4/2)"), "ending", false)
+        val inline = LocalNote("inline", ReadingPoint(cfi = "epubcfi(/6/2!/4/2/2/6/1:8)"), "next", true)
+        val notes = listOf(old, inline)
+        assertEquals(listOf(119, 1), notesThrough(pages, 119, notes).map { it.first })
+        assertEquals(inline, notesThrough(pages, 118, notes).single().second)
+        assertEquals(0, notesThrough(pages, 0, notes).size)
         assertEquals(119, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/2[chapter]!/4/2/2/242/1:12)")))
         assertEquals(-1, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/4!/4/2/2/242/1:12)")))
     }

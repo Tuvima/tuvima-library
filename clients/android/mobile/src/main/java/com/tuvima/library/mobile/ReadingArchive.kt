@@ -18,18 +18,29 @@ internal data class ReadingPage(
 internal fun readingPageIndex(pages: List<ReadingPage>, point: ReadingPoint?): Int {
     val exact = pages.indexOfFirst { it.point == point }
     if (exact >= 0) return exact
+    return blockIndex(pages, point, last = false)
+}
+
+private fun blockIndex(pages: List<ReadingPage>, point: ReadingPoint?, last: Boolean): Int {
     val cfi = point?.cfi ?: return -1
     if (!cfi.startsWith("epubcfi(") || !cfi.endsWith(")") || ',' in cfi) return -1
     val path = cfi.removePrefix("epubcfi(").dropLast(1).replace(Regex("\\[[^\\]]*]"), "")
     if (!Regex("/6/[0-9]+!/4(?:/[0-9]+)+(?::[0-9]+)?").matches(path)) return -1
-    return pages.indexOfFirst { page ->
+    val matches: (ReadingPage) -> Boolean = { page ->
         page.blocks.any { it == path || path.startsWith("$it/") || it.startsWith("$path/") }
     }
+    return if (last) pages.indexOfLast(matches) else pages.indexOfFirst(matches)
 }
 
 internal fun notesThrough(pages: List<ReadingPage>, index: Int, notes: List<LocalNote>): List<Pair<Int, LocalNote>> {
-    val seen = pages.take(index + 1).mapIndexed { i, page -> page.point to i }.toMap()
-    return notes.mapNotNull { note -> seen[note.point]?.let { it to note } }.sortedByDescending { it.first }
+    if (notes.isEmpty() || index !in pages.indices) return emptyList()
+    val positions = pages.mapIndexed { i, page -> page.point to i }.toMap().toMutableMap()
+    return notes.mapNotNull { note ->
+        // Old whole-section notes can mention the end of the section. Withhold
+        // them through the last matching page, even though resume opens the first.
+        val at = positions.getOrPut(note.point) { blockIndex(pages, note.point, last = true) }
+        if (at in 0..index) at to note else null
+    }.sortedByDescending { it.first }
 }
 
 internal data class OfflineMention(val page: Int, val excerpt: String)

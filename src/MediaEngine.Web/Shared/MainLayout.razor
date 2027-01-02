@@ -556,6 +556,7 @@
             if (ShouldStopStartup(startupToken)) return;
             await Activity.InitializeAsync();
             if (ShouldStopStartup(startupToken)) return;
+            _ = MonitorReleasesAsync(startupToken);
 
             Orchestrator.OnReviewCountChanged += OnReviewCountChanged;
             Nsfw.Changed += OnNsfwChanged;
@@ -1029,6 +1030,27 @@
             if (_disposed) return;
             StateHasChanged();
         });
+    }
+
+    private async Task MonitorReleasesAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                try
+                {
+                    await Identity.CheckReleasesAsync(_session, ct);
+                }
+                catch (Exception ex)
+                {
+                    if (ct.IsCancellationRequested) return;
+                    Logger.LogDebug(ex, "Release check unavailable. Retrying on the next interval.");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
     public async ValueTask DisposeAsync()

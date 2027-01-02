@@ -10,13 +10,15 @@ internal sealed partial class PrivateWorldService
 {
     private const string ProperName = @"\p{Lu}[\p{Ll}\p{M}’'-]+(?: \p{Lu}[\p{Ll}\p{M}’'-]+)?";
     private const RegexOptions BookPatternOptions = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant;
-    private const string SpeechVerb = @"(?:said|asked|replied|whispered|answered|shouted|murmured|cried|called out|exclaimed|muttered)";
+    private const string SpeechVerb = @"(?:said|asked|replied|whispered|answered|shouted|murmured|cried|called out|exclaimed|muttered|répondit|demanda|murmura|dijo|preguntó|respondió|sagte|fragte|antwortete|disse|chiese|rispose|perguntou|respondeu)";
     private static readonly Regex Speech = new(
         @"\b(?<name>" + ProperName + @") " + SpeechVerb + @"\b", BookPatternOptions);
     private static readonly Regex Attribution = new(
-        """[”’"]\s+""" + SpeechVerb + " (?<name>" + ProperName + @")[.,!?]", BookPatternOptions);
+        """[”’"»]\s+""" + SpeechVerb + " (?<name>" + ProperName + @")[.,!?]", BookPatternOptions);
     private static readonly Regex Place = new(
-        @"\b(?:arrived in|lived in|lives in|walked through|returned to|stayed in|moved to|grew up in|was born in|settled in|traveled to|travelled to|streets of|city of|town of) (?<name>" +
+        @"\b(?:arrived in|lived in|lives in|walked through|returned to|stayed in|moved to|grew up in|was born in|settled in|traveled to|travelled to|streets of|city of|town of|" +
+        @"arriva à|habitait à|retourna à|ville de|llegó a|vivía en|regresó a|ciudad de|wohnte in|lebte in|Stadt namens|" +
+        @"arrivò a|viveva a|tornò a|città di|chegou a|morava em|voltou a|cidade de) (?<name>" +
         ProperName + @")\b", BookPatternOptions);
 
     private sealed record BookHints(List<LensMoment> Mentions, List<WorldLink> Links);
@@ -99,7 +101,9 @@ internal sealed partial class PrivateWorldService
             foreach (Match match in pattern.Matches(paragraph.Text))
             {
                 var name = match.Groups["name"].Value;
-                if (name.Length > 64 || name is "He" or "She" or "They" or "It" or "We" or "You" or "Who" or "Someone")
+                if (name.Length > 64 || name is "He" or "She" or "They" or "It" or "We" or "You" or "Who" or "Someone"
+                    or "Il" or "Elle" or "Ils" or "Elles" or "Él" or "Ella" or "Ellos" or "Er" or "Sie" or "Es"
+                    or "Lui" or "Lei" or "Loro" or "Ele" or "Ela" or "Eles" or "Elas")
                 {
                     continue;
                 }
