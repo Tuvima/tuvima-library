@@ -160,6 +160,16 @@ public sealed class ApplicationEventEdgeTransportTests
         const string route = "/reader-catalog/kosync/syncs/progress";
         await using var engine = await TestApplication.StartEngineAsync(app =>
         {
+            app.MapPost("/read/kosync/plugin/annotations/exchange", async (HttpContext context) =>
+            {
+                Assert.Equal(key, context.Request.Headers["x-auth-key"].ToString());
+                Assert.False(context.Request.Headers.ContainsKey("Authorization"));
+                Assert.False(context.Request.Headers.ContainsKey("Cookie"));
+                Assert.False(context.Request.Headers.ContainsKey("X-Tuvima-Service-Key"));
+                using var reader = new StreamReader(context.Request.Body);
+                Assert.Equal("{}", await reader.ReadToEndAsync());
+                return Results.Ok();
+            });
             app.MapPut("/read/kosync/syncs/progress", async (HttpContext context) =>
             {
                 Assert.Equal("tuvima", context.Request.Headers["x-auth-user"].ToString());
@@ -181,6 +191,9 @@ public sealed class ApplicationEventEdgeTransportTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsync(route, new StringContent("{}"))).StatusCode);
         client.DefaultRequestHeaders.Add("x-auth-user", "tuvima");
         client.DefaultRequestHeaders.Add("x-auth-key", key);
+        const string notes = "/reader-catalog/readest/api/v1/koreader/plugin/annotations/exchange";
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(notes, new StringContent("{}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(notes, new StringContent(new string('a', 1048577)))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsync(route + "?ignored=1", new StringContent("{}"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync(route, new StringContent(new string('a', 16385)))).StatusCode);
         await using var plain = await TestApplication.StartDashboardAsync(engine.Address);

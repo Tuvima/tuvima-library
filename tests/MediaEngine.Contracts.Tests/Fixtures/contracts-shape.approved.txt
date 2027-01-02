@@ -1402,6 +1402,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
+  ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
   KoboSync: System.Boolean | nullability=not-null | accessors=get,init
   KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
   EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init
@@ -11592,6 +11593,53 @@ MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderPush
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderReceipt
   Document: System.String | nullability=not-null | accessors=get,init
   Timestamp: System.Int64 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestAcknowledgement
+  Accepted: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestAnnotation
+  ServerId: System.Int64 | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Datetime: System.String | nullability=not-null | accessors=get,init
+  DatetimeUpdated: System.String | nullability=not-null | accessors=get,init
+  Drawer: System.String | nullability=not-null | accessors=get,init
+  Color: System.String | nullability=not-null | accessors=get,init
+  Text: System.String | nullability=not-null | accessors=get,init
+  Note: System.String | nullability=nullable | accessors=get,init
+  PosFormat: System.String | nullability=not-null | accessors=get,init
+  Pos0: System.String | nullability=not-null | accessors=get,init
+  Pos1: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestBookResult
+  Hash: System.String | nullability=not-null | accessors=get,init
+  BookId: System.Int32 | nullability=not-null | accessors=get,init
+  ToApply: MediaEngine.Contracts.Progress.ReadestChanges | nullability=not-null | accessors=get,init
+  More: System.Boolean | nullability=not-null | accessors=get,init
+  SkippedNoPosition: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestChanges
+  Add: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | nullability=not-null | accessors=get,init
+  Edit: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | nullability=not-null | accessors=get,init
+  Delete: MediaEngine.Contracts.Progress.ReadestAnnotation[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestExchangeResponse
+  Results: MediaEngine.Contracts.Progress.ReadestBookResult[] | nullability=not-null | accessors=get,init
+  Unmatched: System.String[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestMatch
+  Hash: System.String | nullability=not-null | accessors=get,init
+  BookId: System.Int32 | nullability=not-null | accessors=get,init
+  BookFileId: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestMatchResponse
+  Matches: MediaEngine.Contracts.Progress.ReadestMatch[] | nullability=not-null | accessors=get,init
+  LibraryVersion: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestVersionResponse
+  PluginVersion: System.String | nullability=not-null | accessors=get,init
+  ServerVersion: System.String | nullability=not-null | accessors=get,init
+  Capabilities: System.String[] | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.UserStateResponse
   UserId: System.Guid | nullability=not-null | accessors=get,init

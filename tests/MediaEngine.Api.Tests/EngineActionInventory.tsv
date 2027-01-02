@@ -914,6 +914,10 @@ PUT	/profiles/{id:guid}/settings/view	dashboard
 GET	/providers/catalogue	dashboard
 GET	/read/{assetId:guid}/kobo/{digest}	dashboard	Native Kobo state via paired HTTPS edge
 PUT	/read/{assetId:guid}/kobo/{digest}	dashboard	Native Kobo updates via paired HTTPS edge
+GET	/read/kosync/plugin/version	dashboard	Readest annotation exchange via HTTPS edge
+POST	/read/kosync/plugin/match-check	dashboard	Readest annotation exchange via HTTPS edge
+POST	/read/kosync/plugin/annotations/exchange	dashboard	Readest annotation exchange via HTTPS edge
+POST	/read/kosync/plugin/annotations/exchange-ack	dashboard	Readest annotation exchange via HTTPS edge
 GET	/read/kosync/users/auth	dashboard	KOReader custom server via HTTPS edge
 GET	/read/kosync/syncs/progress/{document}	dashboard	KOReader custom server via HTTPS edge
 PUT	/read/kosync/syncs/progress	dashboard	KOReader custom server via HTTPS edge

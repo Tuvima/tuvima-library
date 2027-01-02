@@ -171,7 +171,11 @@ public sealed class NotebookRepository(IDatabaseConnection database)
 
             var sql = current.Origin switch
             {
-                "highlight" => "UPDATE reader_highlights SET notebook=@json WHERE id=@id AND user_id=@user",
+                "highlight" => """
+                    UPDATE reader_highlights SET notebook=@json, note_text=json_extract(@json,'$.Note'),
+                        color=COALESCE(json_extract(@json,'$.Color'),color)
+                    WHERE id=@id AND user_id=@user
+                    """,
                 "bookmark" => "UPDATE audiobook_bookmarks SET notebook=@json WHERE id=@id AND profile_id=@profile AND is_global=0",
                 _ => "UPDATE notebook_annotations SET notebook=@json WHERE id=@id AND profile_id=@profile",
             };

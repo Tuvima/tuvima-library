@@ -19,7 +19,7 @@
         <p>@L[Device.ClientName == "Kobo" ? "Shelf_KoboAbout" : "Shelf_About"]</p>
         <AppTextField Label="@L["Shelf_Address"].Value" ReadOnly="true"
                       Value="@Nav.ToAbsoluteUri(Device.ClientName == "Kobo" ? "reader-catalog/opds" : "reader-catalog/opds?shelf=selected").AbsoluteUri" />
-        <p>@L[Device.ClientName == "Kobo" ? "Shelf_Kobo" : shelf.ProgressExchange ? "Shelf_Ko" : "Shelf_Catalog"]</p>
+        <p>@L[Device.ClientName == "Kobo" ? "Shelf_Kobo" : Device.ClientName == "Readest" ? "Shelf_Readest" : shelf.ProgressExchange ? "Shelf_Ko" : "Shelf_Catalog"]</p>
         @if (shelf.EnrichedEpub)
         {
             <p>@L["Shelf_Copies"]</p>

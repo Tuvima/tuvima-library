@@ -77,6 +77,21 @@ public static class ClientApiEdgeEndpoints
                     ? ProxyReaderAsync(context, clients, $"/read/{assetId:D}/kobo/{digest}", ct)
                     : Results.NotFound().ExecuteAsync(context)).AllowAnonymous();
 
+        app.MapGet("/reader-catalog/readest/api/v1/koreader/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
+
+        app.MapGet("/reader-catalog/readest/api/v1/koreader/plugin/version", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/version", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/match-check", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/match-check", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/annotations/exchange", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/annotations/exchange", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/annotations/exchange-ack", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/annotations/exchange-ack", ct)).AllowAnonymous();
+
         app.MapGet("/reader-catalog/kosync/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
             ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
 
@@ -406,9 +421,10 @@ public static class ClientApiEdgeEndpoints
         request.Headers.Add("x-auth-user", "tuvima");
         request.Headers.Add("x-auth-key", key);
         request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
-        if (HttpMethods.IsPut(context.Request.Method))
+        if (HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPost(context.Request.Method))
         {
-            if (context.Request.ContentLength is not { } size || size is <= 0 or > 16384)
+            var limit = HttpMethods.IsPost(context.Request.Method) ? 1048576 : 16384;
+            if (context.Request.ContentLength is not { } size || size <= 0 || size > limit)
             {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;

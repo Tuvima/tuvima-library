@@ -56,6 +56,22 @@ public sealed class NotebookDialogTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ReadestAnnotationFileUsesTheBookTitleAndKeepsForeignRangesUnplaced()
+    {
+        const string json = """
+            {"$format":"readest-annotations","version":1,"book":{"title":"Example"},"annotations":[
+             {"type":"annotation","id":"a","text":"Morning","note":"Look again","cfi":"epubcfi(/6/2!/4/2,/1:0,/1:7)"},
+             {"type":"ink","id":"b","text":"Skip"}]}
+            """;
+        var item = Assert.Single(NotebookImport.Parse(json));
+        Assert.Equal("Example", item.Label);
+        Assert.Equal("Readest", item.Source);
+        Assert.Equal("Look again", item.Details?.Note);
+        Assert.Null(item.Position);
+        Assert.Throws<JsonException>(() => NotebookImport.Parse(json.Replace("version\":1", "version\":2", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void ReadestReferencesAreEvidenceOnlyAndDeletedEntriesAreExcluded()
     {
         var item = Assert.Single(NotebookImport.Parse("""

@@ -13,6 +13,22 @@ internal static class KoReaderEndpoints
         var group = app.MapGroup("/read/kosync").WithTags("Reader")
             .WithMetadata(new KoSyncEndpoint()).RequireRateLimiting("reader_files");
 
+        group.MapGet("/plugin/version", ReadestExchange.Version)
+            .Produces<ReadestVersionResponse>()
+            .RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
+
+        group.MapPost("/plugin/match-check", ReadestExchange.MatchAsync)
+            .Produces<ReadestMatchResponse>()
+            .RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
+
+        group.MapPost("/plugin/annotations/exchange", ReadestExchange.ExchangeAsync)
+            .Produces<ReadestExchangeResponse>()
+            .RequireProfileOperation(ApplicationPermissionIds.ProgressWrite);
+
+        group.MapPost("/plugin/annotations/exchange-ack", ReadestExchange.AckAsync)
+            .Produces<ReadestAcknowledgement>()
+            .RequireProfileOperation(ApplicationPermissionIds.ProgressWrite);
+
         group.MapGet("/users/auth", (HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
