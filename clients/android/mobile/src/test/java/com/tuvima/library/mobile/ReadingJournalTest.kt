@@ -14,6 +14,31 @@ class ReadingJournalTest {
     @get:Rule val tmp = TemporaryFolder()
     private val key = ReadingKey("device", "asset", "edition", "a".repeat(64))
 
+    @Test fun refreshRespectsOpenSessionsUnsentMovesAndIntentionalRereads() {
+        val home = tmp.newFolder()
+        val journal = ReadingJournal(home)
+        journal.seed(key, ReadingResume(5, ReadingPoint(97)))
+        journal.save(key, ReadingPoint(97), "Keep this")
+        val reread = ReadingResume(6, ReadingPoint(2))
+        journal.opened("one", key)
+        journal.refresh(key, 5, reread)
+        assertEquals(5L, journal.get(key)!!.revision)
+        journal.closed("one")
+        journal.refresh(key, 5, reread.copy(conflict = true))
+        assertTrue(journal.get(key)!!.review)
+        assertEquals(ReadingPoint(97), journal.get(key)!!.locator)
+        journal.refresh(key, 5, reread)
+        journal.refresh(key, 5, ReadingResume(7, ReadingPoint(88)))
+        val refreshed = ReadingJournal(home).get(key)!!
+        assertFalse(refreshed.review)
+        assertEquals(ReadingPoint(2), refreshed.locator)
+        assertTrue(refreshed.notes.single().pending)
+        journal.move(key, ReadingPoint(4), 4.0, 123, "two")
+        journal.refresh(key, 6, ReadingResume(8, ReadingPoint(72)))
+        assertEquals(6L, journal.get(key)!!.revision)
+        assertEquals(ReadingPoint(4), journal.get(key)!!.locator)
+    }
+
     @Test fun delayedReceiptNeverRebasesOfflineMovesOnAnotherDevicesRevision() {
         for (queued in listOf(false, true)) {
             val home = tmp.newFolder()
@@ -103,6 +128,32 @@ class ReadingJournalTest {
         "OPS/index.opf" to """<package><metadata/><manifest><item id="part" href="text.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="part"/></spine></package>""",
         "OPS/text.xhtml" to body,
     )
+
+    @Test fun earlierMentionsStopBeforeThisPageAndRespectRewinds() {
+        val pages = listOf("Annex", "Ann arrived. Ann sat down.", "ANN returned", "Ann left", "Ann later").mapIndexed { i, s ->
+            ReadingPage(ReadingPoint(i + 1), s)
+        }
+        val hits = earlierMentions(pages, 4, "Ann")
+        assertEquals(3, hits.pages)
+        assertEquals(listOf(1, 3), hits.examples.map { it.page })
+        assertEquals(1, earlierMentions(pages, 2, "Ann").examples.single().page)
+        assertEquals(0, earlierMentions(pages, 1, "Ann").pages)
+    }
+
+    @Test fun wrappedChaptersKeepNestedReadingPositionsAcrossManyPages() {
+        val body = buildString {
+            append("<html><head/><body><section><div><p aria-hidden='true'>secret</p>")
+            repeat(120) { append("<p>Block $it " + "detail ".repeat(150) + "</p>") }
+            append("</div></section></body></html>")
+        }
+        val pages = epub(body).use { ReadingArchive.pages(it, true) }
+        assertEquals(120, pages.size)
+        assertFalse(pages.first().text!!.contains("secret"))
+        assertEquals("epubcfi(/6/2!/4/2/2/4)", pages.first().point.cfi)
+        assertEquals(0, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/2!/4/2)")))
+        assertEquals(119, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/2[chapter]!/4/2/2/242/1:12)")))
+        assertEquals(-1, readingPageIndex(pages, ReadingPoint(cfi = "epubcfi(/6/4!/4/2/2/242/1:12)")))
+    }
 
     @Test fun epubKeepsExactSpineAndBlockPositionsWithoutLoadingScriptsOrEntities() {
         val pages = epub("<html><head/><body><script>hidden</script><p>One</p><p>Two</p></body></html>")

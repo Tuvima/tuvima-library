@@ -1,9 +1,10 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncShelf, selectedPage } from '../../tools/kobo-shelf.mjs';
+import { syncShelf, syncFolder, selectedPage } from '../../tools/kobo-shelf.mjs';
 
 const base = 'https://library.invalid/home/reader-catalog/opds';
 const feed = '12345678-0123-4567-89ab-0123456789ab';
@@ -52,4 +53,43 @@ test('only same-origin selected shelf links are accepted',async t=>{
   assert.throws(()=>selectedPage(page().replace(id+'/file.pdf','https://other.invalid/a')));
   assert.throws(()=>selectedPage(page(true).replace('opds?shelf=selected','opds?all=1')));
   await assert.rejects(syncShelf(base.replace('https','http'),'sample',device(t),server('%PDF-1')));
+});
+
+test('repeat sync verifies local bytes without redownloading across pages',async t=>{
+  const root=device(t);
+  const data=Buffer.concat([Buffer.from('%PDF-1.7\n'),Buffer.alloc(1024*1024+37),Buffer.from('%%EOF')]);
+  const tag=JSON.stringify(createHash('sha256').update(data).digest('hex'));
+  const full=server(data);
+  let transfers=0;
+  const send=async (url, options)=>{
+    if (!url.href.endsWith('/file.pdf')) return full(url,options);
+    if (options.headers['If-None-Match']===tag) return new Response(null,{status:304,headers:{etag:tag}});
+    transfers++;
+    return full(url,options);
+  };
+  await syncShelf(base,'sample',root,send);
+  assert.equal((await syncShelf(base,'sample',root,send)).unchanged,1);
+  assert.equal(transfers,1);
+  await assert.rejects(syncShelf(base,'sample',root,(url,options)=>url.href.endsWith('/file.pdf')
+    ? new Response(null,{status:304,headers:{etag:'"stale"'}}) : full(url,options)));
+  const path=join(root,'Tuvima',feed,id+'.pdf');
+  const edited=Buffer.from(data);
+  edited[512*1024]=1;
+  writeFileSync(path,edited);
+  assert.equal((await syncShelf(base,'sample',root,send)).different,1);
+  assert.equal(transfers,2);
+  assert.deepEqual(readFileSync(path),edited);
+});
+
+test('explicit folder handoff adds comics without widening the Kobo format list', async t=>{
+  const root=mkdtempSync(join(tmpdir(),'reader-folder-'));
+  t.after(()=>rmSync(root,{recursive:true}));
+  const catalog=page().replace('file.pdf','file.cbz').replace('application/pdf','application/vnd.comicbook+zip');
+  const data=Buffer.from([80,75,3,4,0,0]);
+  const send=async url=>url.href===base+'?shelf=selected' ? new Response(catalog) :
+    new Response(data,{headers:{'content-length':String(data.length)}});
+  assert.equal(selectedPage(catalog).books.length,0);
+  await assert.rejects(syncShelf(base,'sample',root,send));
+  assert.equal((await syncFolder(base,'sample',root,send)).copied,1);
+  assert.deepEqual(readFileSync(join(root,'Tuvima',feed,id+'.cbz')),data);
 });
