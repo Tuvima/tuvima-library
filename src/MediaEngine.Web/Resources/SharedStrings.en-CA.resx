@@ -154,4 +154,5 @@
   </data>
   <data name="Notebook_Color" xml:space="preserve"><value>Colour, for example #EAB308</value></data>
   <data name="Releases_Creators" xml:space="preserve"><value>Favourite creators</value></data>
+  <data name="Notebook_Gray" xml:space="preserve"><value>Grey</value></data>
 </root>

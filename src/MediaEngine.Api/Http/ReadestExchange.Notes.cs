@@ -16,14 +16,14 @@ internal static partial class ReadestExchange
     private static readonly Dictionary<string, string> Colors = new()
     {
         ["yellow"] = HighlightColor.Yellow,
-        ["red"] = "#ff0000",
+        ["red"] = HighlightColor.Red,
         ["green"] = HighlightColor.Green,
         ["blue"] = HighlightColor.Blue,
         ["purple"] = HighlightColor.Purple,
-        ["orange"] = "#ff8800",
-        ["cyan"] = "#00bcd4",
-        ["olive"] = "#808000",
-        ["gray"] = "#9e9e9e",
+        ["orange"] = HighlightColor.Orange,
+        ["cyan"] = HighlightColor.Cyan,
+        ["olive"] = HighlightColor.Olive,
+        ["gray"] = HighlightColor.Gray,
     };
 
     // Required wire identifier, never an authorization or integrity check.

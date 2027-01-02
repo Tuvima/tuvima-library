@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Reader
 @using MediaEngine.Contracts.Reading
+@using MediaEngine.Domain.Constants
 @implements IDisposable
 @inject DashboardSessionAccessor Session
 @inject DashboardIdentityClient Identity
@@ -322,18 +323,21 @@
         ? L["Notebook_Deleted"].Value
         : string.Join(" · ", new[] { string.IsNullOrEmpty(note) ? L["Notebook_NoNote"].Value : note, ColorName(color) }.OfType<string>());
 
-    private string? ColorName(string? color) => color?.ToUpperInvariant() switch
+    private static string? NormalizedColor(string? color) =>
+        HighlightColor.All.FirstOrDefault(c => c.Equals(color, StringComparison.OrdinalIgnoreCase)) ?? color?.ToLowerInvariant();
+
+    private string? ColorName(string? color) => NormalizedColor(color) switch
     {
-        "#EAB308" => L["PlayerSettings_Yellow"].Value,
-        "#34D399" => L["PlayerSettings_Green"].Value,
-        "#60A5FA" => L["PlayerSettings_Blue"].Value,
-        "#FF0000" => L["PlayerSettings_Red"].Value,
-        "#A78BFA" => L["Notebook_Purple"].Value,
-        "#F472B6" => L["Notebook_Pink"].Value,
-        "#FF8800" => L["Notebook_Orange"].Value,
-        "#00BCD4" => L["Notebook_Cyan"].Value,
-        "#808000" => L["Notebook_Olive"].Value,
-        "#9E9E9E" => L["Notebook_Gray"].Value,
+        HighlightColor.Yellow => L["PlayerSettings_Yellow"].Value,
+        HighlightColor.Green => L["PlayerSettings_Green"].Value,
+        HighlightColor.Blue => L["PlayerSettings_Blue"].Value,
+        HighlightColor.Red => L["PlayerSettings_Red"].Value,
+        HighlightColor.Purple => L["Notebook_Purple"].Value,
+        HighlightColor.Pink => L["Notebook_Pink"].Value,
+        HighlightColor.Orange => L["Notebook_Orange"].Value,
+        HighlightColor.Cyan => L["Notebook_Cyan"].Value,
+        HighlightColor.Olive => L["Notebook_Olive"].Value,
+        HighlightColor.Gray => L["Notebook_Gray"].Value,
         _ => color,
     };
 
