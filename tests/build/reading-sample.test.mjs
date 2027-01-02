@@ -14,7 +14,7 @@ test('offline copies expose shifted, repeated and translated text and fixed page
         const text = entries.find(e => e.name === 'logs.xhtml').data.toString();
         const logs = [...text.matchAll(/<p id="log-(\d+)">(.*?)<\/p>/g)];
         assert.equal(logs.length, 240);
-        const at = phrase => logs.filter(m => m[2].replace(/<[^>]+>/g, '').includes(phrase)).map(m => Number(m[1]));
+        const at = phrase => logs.filter(m => m[2].replaceAll('<em>', '').replaceAll('</em>', '').includes(phrase)).map(m => Number(m[1]));
         assert.deepEqual(at(expected.character), expected.mentions);
         if (name === 'Registre.epub') {
             assert.deepEqual(at('clé argentée'), [60]);
