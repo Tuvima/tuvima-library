@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 namespace MediaEngine.Storage;
 
 /// <summary>The native record remains the sole source for a reader highlight or personal bookmark.</summary>
-public sealed class NotebookRepository(IDatabaseConnection database)
+public sealed partial class NotebookRepository(IDatabaseConnection database)
 {
     private sealed class Row
     {
@@ -169,24 +169,30 @@ public sealed class NotebookRepository(IDatabaseConnection database)
                 return false;
             }
 
-            var sql = current.Origin switch
-            {
-                "highlight" => """
-                    UPDATE reader_highlights SET notebook=@json, note_text=json_extract(@json,'$.Note'),
-                        color=COALESCE(json_extract(@json,'$.Color'),color)
-                    WHERE id=@id AND user_id=@user
-                    """,
-                "bookmark" => "UPDATE audiobook_bookmarks SET notebook=@json WHERE id=@id AND profile_id=@profile AND is_global=0",
-                _ => "UPDATE notebook_annotations SET notebook=@json WHERE id=@id AND profile_id=@profile",
-            };
-            return connection.Execute(sql, new
-            {
-                profile,
-                id,
-                user = profile.ToString("D"),
-                json = JsonSerializer.Serialize(change.Details),
-            }, tx) == 1;
+            return StoreDetails(connection, tx, profile, id, current.Origin, change.Details);
         }, ct);
+
+    private static bool StoreDetails(SqliteConnection connection, SqliteTransaction tx, Guid profile, Guid id,
+        string origin, NotebookDetails details)
+    {
+        var sql = origin switch
+        {
+            "highlight" => """
+                UPDATE reader_highlights SET notebook=@json, note_text=json_extract(@json,'$.Note'),
+                    color=COALESCE(json_extract(@json,'$.Color'),color)
+                WHERE id=@id AND user_id=@user
+                """,
+            "bookmark" => "UPDATE audiobook_bookmarks SET notebook=@json WHERE id=@id AND profile_id=@profile AND is_global=0",
+            _ => "UPDATE notebook_annotations SET notebook=@json WHERE id=@id AND profile_id=@profile",
+        };
+        return connection.Execute(sql, new
+        {
+            profile,
+            id,
+            user = profile.ToString("D"),
+            json = JsonSerializer.Serialize(details),
+        }, tx) == 1;
+    }
 
     private static bool Matches(SqliteConnection connection, SqliteTransaction tx, Guid asset, string hash) =>
         connection.ExecuteScalar<int>("SELECT COUNT(*) FROM media_assets WHERE id=@asset AND content_hash=@hash",

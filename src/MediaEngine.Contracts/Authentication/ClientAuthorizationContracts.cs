@@ -48,6 +48,7 @@ public static class ClientApiScopes
 
 public sealed class ReaderPairingRequest
 {
+    [JsonPropertyName("readest_deletions")] public bool ReadestDeletions { get; init; }
     [JsonPropertyName("readest_notes")] public bool ReadestNotes { get; init; }
     [JsonPropertyName("kobo_sync")] public bool KoboSync { get; init; }
     [JsonPropertyName("koreader_progress")] public bool KoReaderProgress { get; init; }

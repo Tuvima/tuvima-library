@@ -20017,9 +20017,31 @@
   <data name="ReaderPair_Kobo" xml:space="preserve"><value>Allow native Kobo progress sync and private highlights and notes from this reader on downloaded books (experimental)</value></data>
   <data name="ReaderPair_KoboHelp" xml:space="preserve"><value>Select EPUBs in Devices. Use this password with the private Kobo wireless adapter and set TUVIMA_KOBO_SYNC=1. Use a dedicated test reader. Library keeps the original EPUB and sends a Kobo copy. Verify positions before replacing an existing setup.</value></data>
   <data name="Shelf_Readest" xml:space="preserve"><value>Readest downloads and progress, plus private notes and highlights for selected EPUBs</value></data>
+  <data name="ReaderPair_Delete" xml:space="preserve"><value>Also sync highlight and note deletions both ways for selected EPUBs</value></data>
+  <data name="ReaderPair_DeleteOn" xml:space="preserve"><value>Deletions sync both ways. Review conflicting changes in Notebook.</value></data>
+  <data name="ReaderPair_DeleteOff" xml:space="preserve"><value>Deletions stay local.</value></data>
+  <data name="Notebook_ReviewTitle" xml:space="preserve"><value>Review changes from {0}</value></data>
+  <data name="Notebook_ReviewLocal" xml:space="preserve"><value>Library</value></data>
+  <data name="Notebook_ReviewRemote" xml:space="preserve"><value>Readest</value></data>
+  <data name="Notebook_Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Notebook_Purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="Notebook_Pink" xml:space="preserve"><value>Pink</value></data>
+  <data name="Notebook_Orange" xml:space="preserve"><value>Orange</value></data>
+  <data name="Notebook_Cyan" xml:space="preserve"><value>Cyan</value></data>
+  <data name="Notebook_Olive" xml:space="preserve"><value>Olive</value></data>
+  <data name="Notebook_Gray" xml:space="preserve"><value>Gray</value></data>
+  <data name="Notebook_NoNote" xml:space="preserve"><value>Highlight without a note</value></data>
+  <data name="Notebook_KeepLibrary" xml:space="preserve"><value>Use Library version</value></data>
+  <data name="Notebook_KeepReader" xml:space="preserve"><value>Use Readest version</value></data>
+  <data name="Notebook_KeepDeletion" xml:space="preserve"><value>Confirm deletion</value></data>
+  <data name="Notebook_DeleteMark" xml:space="preserve"><value>Delete highlight or note</value></data>
+  <data name="Notebook_DeletePrompt" xml:space="preserve"><value>This removes the entry and its note. Devices with deletion sync enabled will remove it when they next sync.</value></data>
+  <data name="Notebook_Reviewed" xml:space="preserve"><value>Choice saved. The device will receive changes on its next sync.</value></data>
+  <data name="Notebook_Removed" xml:space="preserve"><value>Entry deleted.</value></data>
+  <data name="Notebook_Stale" xml:space="preserve"><value>This entry may have changed. Reopen Notebook before trying again.</value></data>
   <data name="ReaderPair_Notes" xml:space="preserve"><value>Allow Readest progress plus two-way private notes and highlights for selected EPUBs (experimental)</value></data>
   <data name="ReaderPair_NotesAddress" xml:space="preserve"><value>Readest BookOrbit server for notes</value></data>
-  <data name="ReaderPair_NotesHelp" xml:space="preserve"><value>In the native Readest app, connect BookOrbit directly using this server and the reader sign-in below. Enable only notes there. Select EPUBs on this device’s shelf. Private highlights and their notes can travel to this device. Deletions stay local.</value></data>
+  <data name="ReaderPair_NotesHelp" xml:space="preserve"><value>In the native Readest app, connect BookOrbit directly using this server and the reader sign-in below. Enable only notes there. Select EPUBs on this device’s shelf. Private highlights and their notes can travel to this device.</value></data>
   <data name="ReaderPair_Sync" xml:space="preserve"><value>Allow KOReader or Readest to read and update this profile’s progress for downloaded books (experimental)</value></data>
   <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader or Readest custom sync server</value></data>
   <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>In Readest, open Integrations → Reading Sync, choose KOReader and use File Content matching. In KOReader, choose binary matching. Sign in with the credentials below and download the entire book through this pairing. Review conflicts in Devices.</value></data>

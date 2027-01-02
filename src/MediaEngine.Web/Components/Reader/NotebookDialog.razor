@@ -15,6 +15,10 @@
                 {
                     <AppAlert Tone="AppUiTone.Warning">@L["Notebook_Error"]</AppAlert>
                 }
+                @if (_decisionMessage is { } message)
+                {
+                    <p role="status">@L[message]</p>
+                }
                 @if (_added is int saved)
                 {
                     <p role="status">@L["Notebook_Saved", saved]</p>
@@ -31,6 +35,26 @@
                     {
                         var matches = Matches(view);
                         var selected = matches.Where(item => _chosen.Contains(item.Id)).ToArray();
+                        @foreach (var review in view.Reviews ?? [])
+                        {
+                            @if (string.IsNullOrEmpty(_filter) || _filter == review.AssetId.ToString())
+                            {
+                                <article @key="review.Receipt" class="notebook-entry" data-notebook-review>
+                                    <strong>@L["Notebook_ReviewTitle", review.Device] · @review.Title</strong>
+                                    @if (review.Excerpt is { } passage) { <blockquote>@passage</blockquote> }
+                                    <strong>@L["Notebook_ReviewLocal"]</strong>
+                                    <p>@VersionText(review.LibraryDeleted, review.LibraryNote, review.LibraryColor)</p>
+                                    <strong>@L["Notebook_ReviewRemote"]</strong>
+                                    <p>@VersionText(review.ReaderDeleted, review.ReaderNote, review.ReaderColor)</p>
+                                    <div class="notebook-controls">
+                                        <AppButton Label="@L[review.LibraryDeleted ? "Notebook_KeepDeletion" : "Notebook_KeepLibrary"].Value"
+                                                   OnClick="@(() => DecideAsync(review, "library"))" Disabled="_busy" data-use-library />
+                                        <AppButton Label="@L[review.ReaderDeleted ? "Notebook_KeepDeletion" : "Notebook_KeepReader"].Value"
+                                                   OnClick="@(() => DecideAsync(review, "readest"))" Disabled="_busy" data-use-readest />
+                                    </div>
+                                </article>
+                            }
+                        }
                         <AppTextField Label="@L["Notebook_Search"].Value" Value="@_query" ValueChanged="Search" />
                         <AppSelect Label="@L["Notebook_Source"].Value" Options="Sources(view)" Value="@_filter" ValueChanged="Filter" Disabled="_busy" />
                         @if (view.Editions.FirstOrDefault(e => e.AssetId.ToString() == _filter) is { } source)
@@ -91,6 +115,15 @@
                                         {
                                             <strong>@L["Notebook_Unplaced"]</strong>
                                         }
+                                        @if (item.Origin == "highlight" || item.Original.Source == "Readest")
+                                        {
+                                            <details>
+                                                <summary>@L["Notebook_DeleteMark"]</summary>
+                                                <p>@L["Notebook_DeletePrompt"]</p>
+                                                <AppButton Label="@L["Notebook_KeepDeletion"].Value" OnClick="@(() => DeleteAsync(item))"
+                                                           Disabled="_busy" data-delete-mark />
+                                            </details>
+                                        }
                                         <AppButton Label="@L["Notebook_Edit"].Value" OnClick="@(() => Edit(item))" Disabled="_busy" data-notebook-edit />
                                     </div>
                                 </article>
@@ -122,6 +155,7 @@
     private NotebookEdition? _editor;
     private NotebookItem? _editing;
     private NotebookSave[]? _pending;
+    private string? _decisionMessage;
     private bool _busy, _error, _import, _excerpts;
     private int _limit = 30;
     private int? _added;
@@ -284,21 +318,50 @@
     private Task AddAsync(NotebookEdition edition, NotebookSave[] saves) =>
         MutateAsync(() => Identity.AddNotebookAsync(edition.AssetId, new(edition.ContentHash, saves)));
 
-    private async Task MutateAsync(Func<Task<DashboardAccessMutationResult<NotebookResult>>> send)
+    private string VersionText(bool deleted, string? note, string? color) => deleted
+        ? L["Notebook_Deleted"].Value
+        : string.Join(" · ", new[] { string.IsNullOrEmpty(note) ? L["Notebook_NoNote"].Value : note, ColorName(color) }.OfType<string>());
+
+    private string? ColorName(string? color) => color?.ToUpperInvariant() switch
+    {
+        "#EAB308" => L["PlayerSettings_Yellow"].Value,
+        "#34D399" => L["PlayerSettings_Green"].Value,
+        "#60A5FA" => L["PlayerSettings_Blue"].Value,
+        "#FF0000" => L["PlayerSettings_Red"].Value,
+        "#A78BFA" => L["Notebook_Purple"].Value,
+        "#F472B6" => L["Notebook_Pink"].Value,
+        "#FF8800" => L["Notebook_Orange"].Value,
+        "#00BCD4" => L["Notebook_Cyan"].Value,
+        "#808000" => L["Notebook_Olive"].Value,
+        "#9E9E9E" => L["Notebook_Gray"].Value,
+        _ => color,
+    };
+
+    private Task DecideAsync(NotebookReview review, string choice) =>
+        MutateAsync(() => Identity.DecideNotebookAsync(review.AssetId, review.ItemId,
+            new(choice, review.Revision, review.Receipt, review.Version)), "Notebook_Reviewed");
+
+    private Task DeleteAsync(NotebookItem item) =>
+        MutateAsync(() => Identity.DecideNotebookAsync(item.AssetId, item.Id, new("delete", item.Revision)), "Notebook_Removed");
+
+    private async Task MutateAsync(Func<Task<DashboardAccessMutationResult<NotebookResult>>> send, string? message = null)
     {
         if (_busy || !Current) return;
         _busy = true;
         try
         {
+            _decisionMessage = null;
             var result = await send();
             if (!Current) return;
             if (result.Value is not { } value)
             {
-                _error = true;
+                _error = message == null;
+                _decisionMessage = message == null ? null : "Notebook_Stale";
                 return;
             }
             Reset();
-            _added = value.Saved;
+            _decisionMessage = message;
+            _added = message == null ? value.Saved : null;
             await LoadAsync();
         }
         finally { _busy = false; }
