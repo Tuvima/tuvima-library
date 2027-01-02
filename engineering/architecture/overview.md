@@ -4,6 +4,8 @@
 
 Part 1 is plain language for planning. Part 2 lists the code patterns and paths that work packets refer to.
 
+The [Worlds review host](../../tools/WorldsFixture/README.md) runs separately with fictional copies and simulated profiles. It exercises the local selection policy without registering a production connection or changing the Dashboard.
+
 ## Part 1 — In plain language
 
 Tuvima is two programs that run on the person's computer or server:

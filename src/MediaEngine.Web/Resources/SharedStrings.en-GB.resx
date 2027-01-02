@@ -247,7 +247,8 @@
   <data name="ReaderPair_Address" xml:space="preserve"><value>OPDS catalogue address</value></data>
   <data name="ReaderPair_Expires" xml:space="preserve"><value>Enter these details in the reader’s OPDS catalogue settings. The password is shown once and expires on {0}.</value></data>
   <data name="Shelf_About" xml:space="preserve"><value>Add this address as an OPDS catalogue using the same reader password. Refresh the shelf on the reader, then download the books you want. Removing a selection leaves existing downloads on the device.</value></data>
-  <data name="Shelf_Ko" xml:space="preserve"><value>Catalogue, downloads and experimental KOReader progress exchange</value></data>
+  <data name="Shelf_KoboAbout" xml:space="preserve"><value>Select EPUBs below, then use the catalogue address with the private Kobo adapter. Removing a selection stops sync for that title and leaves the downloaded copy on the device.</value></data>
+  <data name="Shelf_Ko" xml:space="preserve"><value>Catalogue, downloads and experimental KOReader or Readest progress exchange</value></data>
   <data name="Shelf_Catalog" xml:space="preserve"><value>Catalogue and downloads only</value></data>
   <data name="Shelf_LastCatalog" xml:space="preserve"><value>Last catalogue request · {0}</value></data>
   <data name="Notebook_Color" xml:space="preserve"><value>Colour, for example #EAB308</value></data>

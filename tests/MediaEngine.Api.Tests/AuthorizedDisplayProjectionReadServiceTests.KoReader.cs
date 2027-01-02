@@ -20,6 +20,80 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
+    [Fact]
+    public async Task KoboWireless_RequiresSelectedDeliveredEditionAndSeparateGrant()
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Kobo", account, profile, default, koboSync: true));
+        var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        using var book = HighlightEdition("Morning sun.", "Evening sky.");
+        var asset = await AddPublicationAsync(host, Guid.NewGuid(), "Test", ".epub", book.ToArray());
+        var path = Path.Combine(host.Files.FullName, asset.ToString("N") + ".epub");
+        var hash = (await new AssetHasher().ComputeAsync(path)).Hex;
+        using var connection = _database.CreateConnection();
+        connection.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { hash, asset });
+        var shelves = new ReaderShelfRepository(_database);
+        var owner = new ReaderShelfOwner(paired.DeviceId, account, profile);
+        var url = $"/read/{asset:D}/file.epub";
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
+        Assert.True(await shelves.SetAsync(owner, new(asset, null, true), hash, DateTimeOffset.UtcNow, default));
+        using var head = await client.SendAsync(new(HttpMethod.Head, url));
+        head.EnsureSuccessStatusCode();
+        var digest = head.Headers.ETag!.Tag.Trim('"');
+        var exchange = $"/read/{asset:D}/kobo/{digest}";
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(exchange)).StatusCode);
+        var copy = await client.GetByteArrayAsync(url);
+        Assert.Equal(digest, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(copy)));
+        Assert.Equal(book.ToArray(), await File.ReadAllBytesAsync(path));
+        using var archive = new ZipArchive(new MemoryStream(copy));
+        using var text = new StreamReader(archive.GetEntry("OEBPS/s1.xhtml")!.Open());
+        Assert.Contains("kobo.1.1", await text.ReadToEndAsync());
+        for (var i = 0; i < 100 && (await client.GetAsync(exchange)).StatusCode == HttpStatusCode.NoContent; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        async Task<HttpStatusCode> Put(object body) =>
+            (await client.PutAsync(exchange, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"))).StatusCode;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await Put(new { chapter = "s1.xhtml", span = "kobo.1.2", percent = 60 }));
+        Assert.Equal(HttpStatusCode.OK, await Put(new { chapter = "s1.xhtml", span = "kobo.1.1", percent = 60 }));
+        var marks = new[] { new { id = "abc", file = "OEBPS/s1.xhtml", start = "kobo.1.1", end = "kobo.1.1",
+            startChar = 0, endChar = 7, text = "Evening", note = "Private" } };
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks }));
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks }));
+        using var state = JsonDocument.Parse(await client.GetStringAsync(exchange));
+        Assert.Equal("s1.xhtml", state.RootElement.GetProperty("position").GetProperty("chapter").GetString());
+        Assert.Equal(1, state.RootElement.GetProperty("notes").GetArrayLength());
+        var item = Assert.Single(new NotebookRepository(_database).List(profile, default));
+        Assert.Equal("epubcfi(/6/4!/4/2,/1:0,/1:7)", item.Original.Position?.Cfi);
+        var orphan = marks[0] with { id = "unknown", text = "Other text" };
+        Assert.Equal(HttpStatusCode.OK, await Put(new { marks = new[] { orphan } }));
+        Assert.Contains(new NotebookRepository(_database).List(profile, default),
+            note => note.Original.Excerpt == "Other text" && note.Placement == null);
+        var states = new UserStateRepository(_database);
+        var saved = (await states.GetAsync(profile, asset))!;
+        Assert.Equal("epubcfi(/6/4!/4/2/1:0)", saved.ExtendedProperties["cfi"]);
+        saved.ExtendedProperties = new() { ["cfi"] = "epubcfi(/6/2[s0]!/4/2/1:3)" };
+        saved.ProgressPct = 15;
+        await states.SaveAsync(saved);
+        using var rewind = JsonDocument.Parse(await client.GetStringAsync(exchange));
+        Assert.Equal("s0.xhtml", rewind.RootElement.GetProperty("position").GetProperty("chapter").GetString());
+        Assert.Equal(HttpStatusCode.OK, await Put(new { chapter = "s1.xhtml", span = "kobo.1.1", percent = 60 }));
+        Assert.Equal(15, (await states.GetAsync(profile, asset))!.ProgressPct);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", other.Password);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(exchange)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        await File.AppendAllTextAsync(path, "changed");
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync(exchange)).StatusCode);
+    }
+
     private static MemoryStream HighlightEdition(params string[] paragraphs) => EditionIn("", paragraphs);
 
     private static MemoryStream EditionIn(string language, params string[] paragraphs)
@@ -122,6 +196,46 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(NotebookEquivalent.Locate(original, duplicate, cfi, default));
     }
 
+    [Fact]
+    public void NotebookTranslationKeepsWrappedLinesAndStopsAtRepeatedNames()
+    {
+        const string fr = "Le Dr. Émile Laurent rejoint\nClara Moreau et Gabriel Lambert au festival.";
+        const string en = "During the festival Dr. Emile Laurent joined Clara Moreau and Gabriel Lambert.";
+        const string extra = " Clara Moreau spoke next.";
+        using var original = EditionIn("fr", fr);
+        using var target = EditionIn("en", en + extra);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{en.Length})";
+        var match = NotebookEquivalent.Locate(original, target, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(en, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(target, original, to, default)?.Locator);
+        using var reversed = EditionIn("en", en.Replace("Clara Moreau", "Moreau Clara", StringComparison.Ordinal));
+        using var repeated = EditionIn("en", en, en);
+        using var conflict = EditionIn("en", en.Replace("festival", "festival 1975", StringComparison.Ordinal));
+        Assert.Null(NotebookEquivalent.Locate(original, reversed, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, repeated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, conflict, from, default));
+    }
+
+    [Fact]
+    public void NotebookTranslationAllowsAJoinedSentenceOnlyWithEvidenceOnBothSides()
+    {
+        const string fr = "Le train longe Valencia et Alicante. Il continue vers Tarragona et Barcelona.";
+        const string en = "The train passes Valencia and Alicante before going to Tarragona and Barcelona.";
+        using var source = EditionIn("fr", fr);
+        using var target = EditionIn("en", en);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{en.Length})";
+        Assert.Equal(to, NotebookEquivalent.Locate(source, target, from, default)?.Locator);
+        Assert.Equal(from, NotebookEquivalent.Locate(target, source, to, default)?.Locator);
+        using var extra = EditionIn("en", "A distant mountain appeared; " + en);
+        Assert.Null(NotebookEquivalent.Locate(source, extra, from, default));
+        const string additional = " Une autre phrase.";
+        using var partial = EditionIn("fr", fr + additional);
+        Assert.Null(NotebookEquivalent.Locate(partial, target, $"epubcfi(/6/2!/4/2,/1:0,/1:{fr.Length + additional.Length})", default));
+    }
+
     [Theory]
     [InlineData("en", "First light. One mariner rescued some kid near his vessel off that beacon.")]
     [InlineData("es-MX", "El marinero salvó al niño del barco junto al faro al amanecer.")]
@@ -160,6 +274,67 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal(opening + "\n12 " + closing + ".", match?.ChangedText);
         Assert.Equal(from, NotebookEquivalent.Locate(alternate, original, to, default)?.Locator);
         using var changed = EditionIn("fr", opening + " 37 " + closing + ".");
+        Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
+    }
+
+    [Theory]
+    [InlineData("es", "ceramista", "abrillanta", "porcelana")]
+    [InlineData("en", "potter", "buffs", "chinaware")]
+    public void NotebookSceneLearnsOnlyUniqueTermsFromIndependentPassages(string language, string artist,
+        string action, string material)
+    {
+        static string Examples(string who, string verb, string what) =>
+            $"At Avalon 41 {who}. At Brighton 42 {who} {verb}. At Camden 43 {who} {what}. " +
+            $"At Dundee 44 {verb}. At Exeter 45 {verb} {what}. At Falmouth 46 {what}. ";
+        const string text = "The ceramicist burnishes the porcelain.";
+        var replacement = language == "es" ? $"El {artist} {action} la {material}." : $"Our {artist} {action} exquisite {material}.";
+        var a = Examples("ceramicist", "burnishes", "porcelain");
+        var b = Examples(artist, action, material);
+        using var original = EditionIn("en", a + text);
+        using var translated = EditionIn(language, replacement + " " + b);
+        var from = $"epubcfi(/6/2!/4/2,/1:{a.Length},/1:{a.Length + text.Length})";
+        var to = $"epubcfi(/6/2!/4/2,/1:0,/1:{replacement.Length})";
+        var match = NotebookEquivalent.Locate(original, translated, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(replacement, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(translated, original, to, default)?.Locator);
+
+        using var repeated = EditionIn(language, b + replacement + " " + replacement);
+        using var tie = EditionIn(language, Examples(artist + " assistant", action, material) + replacement);
+        using var negated = EditionIn(language, b + "No " + replacement);
+        using var reversed = EditionIn(language, b + $"{material} {action} {artist}.");
+        using var sparse = EditionIn(language, replacement);
+        // The only candidate is itself one of the six reference sentences.
+        static string Circular(string who, string verb, string what, string extra) =>
+            $"At Avalon Grove {extra}{who} {verb} {what}. At Brighton Pier {who} {verb}. At Camden Market {who} {what}. " +
+            $"At Dundee Park {verb}. At Exeter Hall {what}. At Falmouth Square crowds gathered.";
+        using var reference = EditionIn("en", text + " " + Circular("ceramicist", "burnishes", "porcelain", "found "));
+        using var self = EditionIn(language, Circular(artist, action, material, ""));
+        Assert.Null(NotebookEquivalent.Locate(reference, self, $"epubcfi(/6/2!/4/2,/1:0,/1:{text.Length})", default));
+        Assert.Null(NotebookEquivalent.Locate(original, repeated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, tie, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, negated, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, reversed, from, default));
+        Assert.Null(NotebookEquivalent.Locate(original, sparse, from, default));
+    }
+
+    [Fact]
+    public void NotebookSceneRecognizesDistinctiveNamesAndNumbersAcrossTwoChapters()
+    {
+        const string text = "In Zürich Marisol consulted Nestor about manuscript 1842.";
+        const string opening = "En Zürich Marisol habló";
+        const string closing = "con Nestor sobre el manuscrito 1842.";
+        using var original = EditionIn("en", text);
+        using var translated = EditionIn("es", opening, closing);
+        var from = $"epubcfi(/6/2!/4/2,/1:0,/1:{text.Length})";
+        var to = $"epubcfi(/6,/2!/4/2/1:0,/4!/4/2/1:{closing.Length})";
+        var match = NotebookEquivalent.Locate(original, translated, from, default);
+        Assert.Equal(to, match?.Locator);
+        Assert.Equal(opening + "\n" + closing, match?.ChangedText);
+        Assert.Equal(from, NotebookEquivalent.Locate(translated, original, to, default)?.Locator);
+        using var reordered = EditionIn("es", "En Zürich Nestor habló con Marisol sobre el manuscrito 1842.");
+        using var changed = EditionIn("es", opening, "con Nestor sobre el manuscrito 1843.");
+        Assert.Null(NotebookEquivalent.Locate(original, reordered, from, default));
         Assert.Null(NotebookEquivalent.Locate(original, changed, from, default));
     }
 
@@ -260,6 +435,29 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public void Readest_MapsIndexedRunsAndBlockStartsWithoutGuessing()
+    {
+        using var file = new MemoryStream();
+        file.Write(EpubBuilder.Create("Book", "Author", "0000000000000", 2026, "Example"));
+        file.Position = 0;
+        using (var archive = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry("OEBPS/chapter1.xhtml")!.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("OEBPS/chapter1.xhtml").Open());
+            writer.Write("""<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>Before <em>here</em> after</p></body></html>""");
+        }
+        const string path = "/body/DocFragment/body/p";
+        const string after = "epubcfi(/6/2!/4/2/3:4)";
+        Assert.Equal(after, KoReaderEpubPoint.Exchange(file, path + "/text()[2].4", true)?.Cfi);
+        Assert.Equal(path + "/text()[2].4", KoReaderEpubPoint.Exchange(file, after, false)?.XPointer);
+        Assert.Equal("epubcfi(/6/2!/4/2/1:0)", KoReaderEpubPoint.Exchange(file, path, true)?.Cfi);
+        Assert.Equal("epubcfi(/6/2!/4/2/2/1:2)", KoReaderEpubPoint.Exchange(file, path + "/em/text().2", true)?.Cfi);
+        Assert.Null(KoReaderEpubPoint.Exchange(file, path + "/text().2", true));
+        Assert.Null(KoReaderEpubPoint.Exchange(file, path + "/text()[3].0", true));
+        Assert.Null(KoReaderEpubPoint.Map(file, after, false));
+    }
+
+    [Fact]
     public void KoReader_RepeatedTextUsesExactSiblingAndOffsetInEachDirection()
     {
         using var file = new MemoryStream();
@@ -296,6 +494,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Theory]
+    [InlineData(".epub", "/body[1]/DocFragment[1]/body[1]/p[2]/text()[1].3", "epubcfi(/6/2!/4/6/1:3)", "epubcfi(/6/2!/4/4/1:1)", "/body/DocFragment/body/p[1]/text().1")]
     [InlineData(".epub", "/body/DocFragment/body/p[2]/text().3", "epubcfi(/6/2!/4/6/1:3)", "epubcfi(/6/2!/4/4/1:1)", "/body/DocFragment/body/p[1]/text().1")]
     [InlineData(".pdf", "1", "1", "1", "1")]
     [InlineData(".cbz", "2", "2", "1", "1")]

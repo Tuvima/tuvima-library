@@ -144,7 +144,8 @@ public sealed record ViewDiscoveryQueryOptions(
     Guid? ScopeProfileId = null,
     string? Search = null,
     string? Cursor = null,
-    int Limit = 100);
+    int Limit = 100,
+    string? PeopleSort = null);
 
 public sealed record ViewAtlasQueryOptions(
     ViewScopeKind Scope = ViewScopeKind.Shared,

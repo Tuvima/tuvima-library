@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/MediaEngine.Domain/MediaEngine.Domain.csproj" />
+    <Compile Include="../../src/MediaEngine.Application/Worlds/WorldsSelection.cs" Link="WorldsSelection.cs" />
+    <Content Include="../../src/MediaEngine.Web/wwwroot/tuvima.tokens.css" Link="wwwroot/tokens.css" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

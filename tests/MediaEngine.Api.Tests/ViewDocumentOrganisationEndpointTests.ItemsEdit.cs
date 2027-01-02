@@ -330,6 +330,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests
         public Task<int> RemoveItemsAsync(Guid galleryId, IReadOnlyCollection<Guid> itemIds, bool includeDocuments = true, CancellationToken ct = default) => failOnRemoveInstead && !FirstFailureDone() ? throw new InvalidOperationException("The gallery store went away.") : inner.RemoveItemsAsync(galleryId, itemIds, includeDocuments, ct);
         public Task ReplaceSharesAsync(Guid galleryId, IReadOnlyCollection<(Guid ProfileId, ViewGallerySharePermission Permission)> shares, CancellationToken ct = default) => inner.ReplaceSharesAsync(galleryId, shares, ct);
         public Task<IReadOnlyList<ViewGalleryShare>> GetSharesAsync(Guid galleryId, CancellationToken ct = default) => inner.GetSharesAsync(galleryId, ct);
+        public IReadOnlyList<Guid> GetContainingGalleryIds(Guid itemId, Guid ownerId, CancellationToken ct) => inner.GetContainingGalleryIds(itemId, ownerId, ct);
         public Task<bool> IsItemSharedWithProfileAsync(Guid itemId, Guid profileId, CancellationToken ct = default) => inner.IsItemSharedWithProfileAsync(itemId, profileId, ct);
     }
 }

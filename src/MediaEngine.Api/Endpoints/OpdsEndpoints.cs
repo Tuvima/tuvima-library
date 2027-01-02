@@ -22,6 +22,16 @@ internal static class OpdsEndpoints
     public static void MapOpdsEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapKoReaderEndpoints();
+        foreach (var write in new[] { false, true })
+        {
+            var permission = write ? ApplicationPermissionIds.ProgressWrite : ApplicationPermissionIds.ProgressRead;
+            app.MapMethods("/read/{assetId:guid}/kobo/{digest}", [write ? HttpMethods.Put : HttpMethods.Get],
+                (Guid assetId, string digest, HttpContext context, CancellationToken ct) =>
+                    KoboExchange.SyncAsync(assetId, digest, context, ct))
+                .WithMetadata(new ReaderPasswordEndpoint()).WithTags("Reader")
+                .RequireProfileOperation(permission).RequireCatalogueAssetAccess(permission)
+                .RequireRateLimiting("reader_files");
+        }
         app.MapMethods(Root, [HttpMethods.Get, HttpMethods.Head], BrowseAsync)
             .WithMetadata(new ReaderPasswordEndpoint())
             .WithTags("Reader")
@@ -45,6 +55,11 @@ internal static class OpdsEndpoints
                 return ApiErrors.NotFound("Catalogue unavailable.");
             }
 
+            if (KoboExchange.Paired(context) && context.Request.RouteValues["format"] is string format &&
+                format.Equals("epub", StringComparison.OrdinalIgnoreCase))
+            {
+                return await KoboExchange.DeliverAsync(context, row, assets, ct);
+            }
             return await ReaderCopyDelivery.TryServeAsync(context, row, assets, ct)
                 ?? await ReadEndpoints.ServeFileAsync(assetId, context, assets, ct);
         })

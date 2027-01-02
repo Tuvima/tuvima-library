@@ -69,7 +69,7 @@
                                     <span class="paired-device__text">
                                         @device.DeviceName
                                         <small>@device.ClientName</small>
-                                        @if ((device.BackupCapable || device.ClientName is "OPDS" or "KOReader") && !string.IsNullOrEmpty(device.ProfileName))
+                                        @if ((device.BackupCapable || device.ClientName is "OPDS" or "Readest" or "KOReader" or "Kobo") && !string.IsNullOrEmpty(device.ProfileName))
                                         {
                                             <small>@L["ViewScopeSwitch_Viewing"] · @device.ProfileName</small>
                                         }
@@ -164,7 +164,7 @@
         </div>
         @if (ReaderProfile is { } profile)
         {
-            @foreach (var reader in VisibleDevices.Where(d => d.ProfileId == profile && d.ClientName is "OPDS" or "KOReader"))
+            @foreach (var reader in VisibleDevices.Where(d => d.ProfileId == profile && d.ClientName is "OPDS" or "Readest" or "KOReader" or "Kobo"))
             {
                 <ReaderShelfPanel @key="reader.Id" Device="@reader" />
             }

@@ -60,6 +60,10 @@ internal suspend fun syncReading(
                 val result = client.replayReading(key.asset, key.hash, sent)
                 if (!active()) return false
                 store.reading.acknowledgePosition(key, sent, result)
+            } else if (held() != null) {
+                val resume = client.readingResume(key.asset, key.hash)
+                if (!active()) return false
+                if (held() != null) store.reading.refresh(key, row.revision, resume)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

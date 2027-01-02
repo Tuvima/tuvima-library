@@ -2933,20 +2933,11 @@
   <data name="Common_NewGallery" xml:space="preserve">
     <value>New Gallery</value>
   </data>
-  <data name="ViewGalleriesPage_MyGalleries" xml:space="preserve">
-    <value>My Galleries</value>
-  </data>
-  <data name="ViewGalleriesPage_Items" xml:space="preserve">
-    <value>{0} items · {1}</value>
-  </data>
   <data name="ViewGalleriesPage_SharedWithYou" xml:space="preserve">
     <value>Shared with you</value>
   </data>
   <data name="Common_Galleries" xml:space="preserve">
     <value>Galleries</value>
-  </data>
-  <data name="ViewGalleriesPage_OrganizePersonalPhotosAndVideos" xml:space="preserve">
-    <value>Organize personal photos and videos without changing their source files.</value>
   </data>
   <data name="ViewGalleriesPage_LoadingGalleries" xml:space="preserve">
     <value>Loading Galleries</value>
@@ -2959,12 +2950,6 @@
   </data>
   <data name="ViewGalleriesPage_CreateAManualGalleryOr" xml:space="preserve">
     <value>Create a Manual Gallery or a rule-driven Smart Gallery.</value>
-  </data>
-  <data name="ViewGalleryDetailPage_Gallery" xml:space="preserve">
-    <value>{0} Gallery</value>
-  </data>
-  <data name="ViewGalleryDetailPage_Items" xml:space="preserve">
-    <value>Items</value>
   </data>
   <data name="ViewGalleryDetailPage_Owner" xml:space="preserve">
     <value>Owner</value>
@@ -3074,14 +3059,8 @@
   <data name="ViewPeoplePage_PeopleLibrary" xml:space="preserve">
     <value>People - Library</value>
   </data>
-  <data name="ViewPeoplePage_MediaItems" xml:space="preserve">
-    <value>{0} media items</value>
-  </data>
   <data name="ViewPeoplePage_ReviewedIdentity" xml:space="preserve">
     <value>Reviewed identity</value>
-  </data>
-  <data name="ViewPeoplePage_BrowseNamedAndReviewedPeople" xml:space="preserve">
-    <value>Browse named and reviewed people evidence stored with your personal media.</value>
   </data>
   <data name="ViewPeoplePage_SearchPeople" xml:space="preserve">
     <value>Search people</value>
@@ -19860,7 +19839,9 @@
   <data name="Shelf_Ready" xml:space="preserve"><value>Ready to download · {0}</value></data>
   <data name="Shelf_About" xml:space="preserve"><value>Add this address as an OPDS catalog using the same reader password. Refresh the shelf on the reader, then download the books you want. Removing a selection leaves existing downloads on the device.</value></data>
   <data name="Shelf_Address" xml:space="preserve"><value>Reader shelf address</value></data>
-  <data name="Shelf_Ko" xml:space="preserve"><value>Catalog, downloads and experimental KOReader progress exchange</value></data>
+  <data name="Shelf_KoboAbout" xml:space="preserve"><value>Select EPUBs below, then use the catalog address with the private Kobo adapter. Removing a selection stops sync for that title and leaves the downloaded copy on the device.</value></data>
+  <data name="Shelf_Kobo" xml:space="preserve"><value>Native Kobo EPUB delivery, reading positions and this device’s private annotations (experimental)</value></data>
+  <data name="Shelf_Ko" xml:space="preserve"><value>Catalog, downloads and experimental KOReader or Readest progress exchange</value></data>
   <data name="Shelf_Catalog" xml:space="preserve"><value>Catalog and downloads only</value></data>
   <data name="Shelf_Copies" xml:space="preserve"><value>Compatible EPUB copies use Library metadata and covers.</value></data>
   <data name="Shelf_LastCatalog" xml:space="preserve"><value>Last catalog request · {0}</value></data>
@@ -19877,9 +19858,9 @@
   <data name="Shelf_Remove" xml:space="preserve"><value>Remove manual selection</value></data>
   <data name="Shelf_Previous" xml:space="preserve"><value>Previous page</value></data>
   <data name="Shelf_Next" xml:space="preserve"><value>Next page</value></data>
-  <data name="ReaderTransfer_Readest" xml:space="preserve"><value>To try Readest, use the OPDS address and Basic authentication. Library has not verified Readest sync. Enable the progress option only for KOReader.</value></data>
+  <data name="ReaderTransfer_Readest" xml:space="preserve"><value>For Readest downloads, use the OPDS address with Basic authentication. For Kindle, select books on a read-only shelf and use the personal Kindle delivery tool.</value></data>
   <data name="ReaderTransfer_Title" xml:space="preserve"><value>Transfer a book by file</value></data>
-  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Download an original EPUB or PDF to this computer. For Kobo, copy a compatible unprotected file by USB. For Kindle or an email reader, use your own document delivery service. Library sends nothing externally and cannot sync progress from these copies.</value></data>
+  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Download an original EPUB or PDF. Copy compatible files to Kobo by USB or use your own document service. For Kindle email delivery, run tools/kindle-delivery.mjs with a separate read-only pairing. Kindle copies cannot return progress.</value></data>
   <data name="ReaderTransfer_Failed" xml:space="preserve"><value>Could not load books for this profile. Try again.</value></data>
   <data name="ReaderTransfer_Empty" xml:space="preserve"><value>No EPUB or PDF files on this page.</value></data>
   <data name="ReaderTransfer_Save" xml:space="preserve"><value>Download {0} · {1}</value></data>
@@ -20045,10 +20026,16 @@
   <data name="Notebook_All" xml:space="preserve"><value>All titles</value></data>
   <data name="ReaderPair_Title" xml:space="preserve"><value>Reading devices</value></data>
   <data name="ReaderPair_Enriched" xml:space="preserve"><value>Send EPUB copies with Library details and the preferred cover when compatible. Keep original files unchanged and send the original for unsupported books.</value></data>
-  <data name="ReaderPair_Sync" xml:space="preserve"><value>Also allow KOReader to read and update this profile’s progress for downloaded books (experimental)</value></data>
-  <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader custom progress sync server</value></data>
-  <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>Use the same sign-in in Progress sync. Choose binary matching and download the full file through this pairing. Some positions cannot be translated. Review conflicting positions in Devices.</value></data>
-  <data name="ReaderPair_Description" xml:space="preserve"><value>Give one OPDS reader permission to browse and download this profile’s books and comics. Sign it out below to stop future access. Downloaded files stay on the reader.</value></data>
+  <data name="ReaderPair_Kobo" xml:space="preserve"><value>Allow native Kobo progress sync and private highlights and notes from this reader on downloaded books (experimental)</value></data>
+  <data name="ReaderPair_KoboHelp" xml:space="preserve"><value>Select EPUBs in Devices. Use this password with the private Kobo wireless adapter and set TUVIMA_KOBO_SYNC=1. Use a dedicated test reader. Library keeps the original EPUB and sends a Kobo copy. Verify positions before replacing an existing setup.</value></data>
+  <data name="Shelf_Readest" xml:space="preserve"><value>Readest downloads and progress, plus private notes and highlights for selected EPUBs</value></data>
+  <data name="ReaderPair_Notes" xml:space="preserve"><value>Allow Readest progress plus two-way private notes and highlights for selected EPUBs (experimental)</value></data>
+  <data name="ReaderPair_NotesAddress" xml:space="preserve"><value>Readest BookOrbit server for notes</value></data>
+  <data name="ReaderPair_NotesHelp" xml:space="preserve"><value>In the native Readest app, connect BookOrbit directly using this server and the reader sign-in below. Enable only notes there. Select EPUBs on this device’s shelf. Private highlights and their notes can travel to this device. Deletions stay local.</value></data>
+  <data name="ReaderPair_Sync" xml:space="preserve"><value>Allow KOReader or Readest to read and update this profile’s progress for downloaded books (experimental)</value></data>
+  <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader or Readest custom sync server</value></data>
+  <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>In Readest, open Integrations → Reading Sync, choose KOReader and use File Content matching. In KOReader, choose binary matching. Sign in with the credentials below and download the entire book through this pairing. Review conflicts in Devices.</value></data>
+  <data name="ReaderPair_Description" xml:space="preserve"><value>Give one reader permission to browse and download this profile’s books and comics. Sign it out below to stop future access. Downloaded files stay on the reader.</value></data>
   <data name="ReaderPair_Https" xml:space="preserve"><value>Open Library at its HTTPS address to create a reader password.</value></data>
   <data name="ReaderPair_Address" xml:space="preserve"><value>OPDS catalog address</value></data>
   <data name="ReaderPair_Expires" xml:space="preserve"><value>Enter these details in the reader’s OPDS catalog settings. The password is shown once and expires on {0}.</value></data>
@@ -20181,4 +20168,59 @@
   <data name="Universe_NarrationModel" xml:space="preserve">
     <value>Waiting for speech model</value>
   </data>
+  <data name="Photo_Info" xml:space="preserve"><value>Photo info</value></data>
+  <data name="Photo_Play" xml:space="preserve"><value>Start slideshow</value></data>
+  <data name="Photo_Pause" xml:space="preserve"><value>Pause slideshow</value></data>
+  <data name="Photo_Add" xml:space="preserve"><value>Add to</value></data>
+  <data name="Galleries_All" xml:space="preserve"><value>All</value></data>
+  <data name="Galleries_Mine" xml:space="preserve"><value>Mine</value></data>
+  <data name="Galleries_Smart" xml:space="preserve"><value>Smart</value></data>
+  <data name="Galleries_Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Galleries_Recent" xml:space="preserve"><value>Recently updated</value></data>
+  <data name="Galleries_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Galleries_Count" xml:space="preserve"><value>Most items</value></data>
+  <data name="Galleries_Search" xml:space="preserve"><value>Search galleries</value></data>
+  <data name="Galleries_Manual" xml:space="preserve"><value>Manual Gallery</value></data>
+  <data name="Galleries_New" xml:space="preserve"><value>New</value></data>
+  <data name="Galleries_Empty" xml:space="preserve"><value>No matching galleries</value></data>
+  <data name="Galleries_Items" xml:space="preserve"><value>{0} items</value></data>
+  <data name="Galleries_Sharing" xml:space="preserve"><value>Sharing</value></data>
+  <data name="Galleries_Add" xml:space="preserve"><value>Add photos</value></data>
+  <data name="Galleries_Play" xml:space="preserve"><value>Slideshow</value></data>
+  <data name="Galleries_Private" xml:space="preserve"><value>Private</value></data>
+  <data name="Galleries_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Galleries_Pick" xml:space="preserve"><value>Choose photos and videos</value></data>
+  <data name="Galleries_Apply" xml:space="preserve"><value>Add selected ({0})</value></data>
+  <data name="Galleries_Failed" xml:space="preserve"><value>Could not load photos. Please try again.</value></data>
+  <data name="Galleries_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Galleries_NoMatches" xml:space="preserve"><value>No photos or videos found.</value></data>
+  <data name="Galleries_AddFailed" xml:space="preserve"><value>Could not add the selected items.</value></data>
+  <data name="Galleries_Added" xml:space="preserve"><value>Added {0} items to the gallery.</value></data>
+  <data name="Galleries_User" xml:space="preserve"><value>You</value></data>
+  <data name="Galleries_ByOther" xml:space="preserve"><value>Shared owner</value></data>
+  <data name="Galleries_ManualMembers" xml:space="preserve"><value>Items people add</value></data>
+  <data name="Galleries_SmartMembers" xml:space="preserve"><value>Updates from saved rules</value></data>
+  <data name="Galleries_Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Galleries_Updated" xml:space="preserve"><value>Updated</value></data>
+  <data name="Galleries_Rules" xml:space="preserve"><value>Edit rules</value></data>
+  <data name="Galleries_GalleryMenu" xml:space="preserve"><value>Actions for {0}</value></data>
+  <data name="Galleries_Select" xml:space="preserve"><value>Select</value></data>
+  <data name="Galleries_Open" xml:space="preserve"><value>Open gallery</value></data>
+  <data name="People_Named" xml:space="preserve"><value>Named</value></data>
+  <data name="People_Moved" xml:space="preserve"><value>Updated {0} face labels.</value></data>
+  <data name="People_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="People_UndoFailed" xml:space="preserve"><value>Couldn’t undo this move. It may have expired or changed since your review.</value></data>
+  <data name="People_Most" xml:space="preserve"><value>Most photos</value></data>
+  <data name="People_Recent" xml:space="preserve"><value>Recently photographed</value></data>
+  <data name="People_UpNext" xml:space="preserve"><value>Up next</value></data>
+  <data name="People_Done" xml:space="preserve"><value>No more faces to name</value></data>
+  <data name="People_Preview" xml:space="preserve"><value>Preview full photo</value></data>
+  <data name="People_Wrong" xml:space="preserve"><value>Select the faces that aren’t {0}.</value></data>
+  <data name="People_Remove" xml:space="preserve"><value>Remove the label from {0} faces?</value></data>
+  <data name="People_Move" xml:space="preserve"><value>Move {0} faces</value></data>
+  <data name="People_Labels" xml:space="preserve"><value>Only the labels change. Your photos stay in place.</value></data>
+  <data name="People_Join" xml:space="preserve"><value>Add to {0}</value></data>
+  <data name="People_OneMove" xml:space="preserve"><value>Move 1 face</value></data>
+  <data name="People_OneMoved" xml:space="preserve"><value>Updated 1 face label.</value></data>
+  <data name="People_OneRemove" xml:space="preserve"><value>Remove the label from this face?</value></data>
 </root>

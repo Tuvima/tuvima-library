@@ -5,10 +5,7 @@
 @if (Groups.Count > 0)
 {
     <section class="view-whos-this" aria-label="@ViewPeopleText.WhosThis">
-        <header>
-            <h2>@ViewPeopleText.WhosThis</h2>
-            <small>@ViewPeopleText.WhosThisHint</small>
-        </header>
+        @if (!Upcoming) { <h2>@ViewPeopleText.WhosThis</h2> }
         <ul>
             @foreach (var group in Groups)
             {
@@ -27,6 +24,7 @@
     </section>
 }
 @code {
+    [Parameter] public bool Upcoming { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ViewFaceGroupDto> Groups { get; set; } = [];
     [Parameter] public string? ReviewLabel { get; set; }
     [Parameter] public EventCallback<ViewFaceGroupDto> OnReview { get; set; }

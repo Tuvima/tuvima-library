@@ -32,6 +32,52 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         _session.Set("first", _account, _profile, _sessionId, null);
     }
 
+    [Fact]
+    public async Task ReadestNotesRequiresExplicitConsent()
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("Readest");
+        cut.Find("input[data-reader-notes]").Change(true);
+        Assert.True(cut.Find("input[data-reader-sync]").HasAttribute("disabled"));
+        Assert.True(cut.Find("input[data-reader-kobo]").HasAttribute("disabled"));
+        Assert.True(cut.Find("input[data-reader-enrich]").HasAttribute("disabled"));
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.True(_reader.Request!.ReadestNotes);
+        Assert.Contains("https://library.test/reader-catalog/readest", cut.Markup);
+        Assert.Contains("https://library.test/reader-catalog/kosync", cut.Markup);
+    }
+
+    [Fact]
+    public async Task ReadestUsesOnlyTheOptionalProgressGrant()
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("Readest");
+        cut.Find("input[data-reader-sync]").Change(true);
+        Assert.True(cut.Find("input[data-reader-kobo]").HasAttribute("disabled"));
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.True(_reader.Request!.KoReaderProgress);
+        Assert.False(_reader.Request.ReadestNotes);
+        Assert.False(_reader.Request.KoboSync);
+        Assert.Contains("https://library.test/reader-catalog/kosync", cut.Markup);
+        Assert.Contains("File Content", cut.Markup);
+    }
+
+    [Fact]
+    public async Task NativeKoboRequiresASeparateOptIn()
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("My Kobo");
+        cut.Find("input[data-reader-kobo]").Change(true);
+        Assert.True(cut.Find("input[data-reader-enrich]").HasAttribute("disabled"));
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.True(_reader.Request!.KoboSync);
+        Assert.False(_reader.Request.KoReaderProgress);
+        Assert.False(_reader.Request.EnrichedEpub);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

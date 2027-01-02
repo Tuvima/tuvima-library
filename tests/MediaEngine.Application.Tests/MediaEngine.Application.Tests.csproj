@@ -23,6 +23,7 @@
     <Compile Include="..\Shared\ReadyWorks.cs" Link="Shared\ReadyWorks.cs" />
     <Compile Include="..\Shared\FakeTuvimaId.cs" Link="Shared\FakeTuvimaId.cs" />
     <Compile Include="..\Shared\RealFfmpeg.cs" Link="Shared\RealFfmpeg.cs" />
+    <Compile Include="../../tools/WorldsFixture/Fixture.cs" Link="Worlds/Fixture.cs" />
   </ItemGroup>
 
   <ItemGroup>

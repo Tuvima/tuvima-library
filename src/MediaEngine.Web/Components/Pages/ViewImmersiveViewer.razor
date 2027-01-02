@@ -12,7 +12,10 @@
 
 <MediaViewerShell Item="@ViewerItem"
                   Capabilities="@ViewerCapabilities"
-                  IsViewPlayback="true"
+                  IsViewPlayback="true" StartSlideshow="@StartSlideshow"
+                  PhotoDate="@CapturedLocal.ToString("D")"
+                  PhotoPlace="@string.Join(" · ", new[] { LocationLabel, CapturedLocal.ToString("t") }.Where(value => !string.IsNullOrWhiteSpace(value)))"
+                  PhotoLayout="@(FacePreview || ThumbnailFor is not null)"
                   HdrImageUrl="@(Workspace.SdrPhotosOnly ? null : AutoPreviewUrl)"
                   HasPrevious="@HasPrevious"
                   HasNext="@HasNext"
@@ -26,10 +29,24 @@
                   OnHide="@OnHide"
                   OnRestore="@OnRestore"
                   OnTrash="@OnTrash"
-                  OnAddToGallery="@OnAddToGallery"
+                  OnAddToGallery="AddAndRefreshAsync"
                   OnCreateGallery="@OnCreateGallery"
-                  InfoInitiallyOpen="@(Workspace.ViewerInfoOpen || Item.FileMissing)"
+                  InfoInitiallyOpen="@(!FacePreview && (Workspace.ViewerInfoOpen || Item.FileMissing))"
                   InfoOpenChanged="InfoOpenChangedAsync">
+    <PhotoStrip>
+        @if (Neighbors is { Count: > 1 } items && ActiveIndex >= 0 && ThumbnailFor is not null)
+        {
+            var start = Math.Clamp(ActiveIndex - 4, 0, Math.Max(0, items.Count - 9));
+            @for (var index = start; index < Math.Min(items.Count, start + 9); index++)
+            {
+                var neighbor = items[index];
+                <AppRowButton @key="neighbor.Id" Type="button" AriaLabel="@neighbor.FileName"
+                              aria-current="@(neighbor.Id == Item.Id ? "true" : null)" OnClick="@(() => OnPick.InvokeAsync(neighbor))">
+                    <img src="@ThumbnailFor(neighbor)" alt="" draggable="false" />
+                </AppRowButton>
+            }
+        }
+    </PhotoStrip>
     <ImageOverlay>
         @if (_showFaces)
         {
@@ -39,12 +56,18 @@
             }
         }
     </ImageOverlay>
+    <PhotoEdit>
+        @if (CanEditHere)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Text" StartIcon="@AppMaterialIcons.Outlined.Edit" OnClick="EditAsync">@L["ViewEdit_Edit"]</AppButton>
+        }
+    </PhotoEdit>
     <ContextActions>
         @if (_faces.Count > 0)
         {
             <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.People" Tooltip="@(_showFaces ? ViewPeopleText.HideFaces : ViewPeopleText.ShowFaces)" AriaLabel="@(_showFaces ? ViewPeopleText.HideFaces : ViewPeopleText.ShowFaces)" OnClick="@(() => _showFaces = !_showFaces)" />
         }
-        @if (CanEditHere)
+        @if (CanEditHere && !Photo)
         {
             <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Edit" Tooltip="@L["ViewEdit_Edit"].Value" AriaLabel="@L["ViewEdit_Edit"].Value" OnClick="EditAsync" />
         }
@@ -57,7 +80,15 @@
         }
     </ContextActions>
     <InfoContent>
-        @if (Item.MediaKind is "image" or "video")
+        @if (Photo)
+        {
+            <section class="view-viewer-info__section">
+                @if (!string.IsNullOrWhiteSpace(Item.Description)) { <span>@Item.Description</span> }
+                <div><span class="photo-stars" aria-hidden="true">@(new string('★', Item.Rating) + new string('☆', Math.Max(0, 5 - Item.Rating)))</span>
+                    @(Item.Rating == 0 ? L["ViewEdit_Unrated"].Value : L["ViewEdit_Stars", Item.Rating].Value)</div>
+            </section>
+        }
+        else if (Item.MediaKind is "image" or "video")
         {
             <section class="view-viewer-info__section">
                 <div class="view-viewer-info__heading"><h3>@L["ViewEdit_Rating"]</h3></div>
@@ -82,35 +113,45 @@
             <section class="view-viewer-info__section view-viewer-info__missing" role="status"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" /><span><strong>@L["ViewImmersiveViewer_FileMissing"]</strong><small>@L["ViewImmersiveViewer_TheFileWasDeletedOr"]</small></span></section>
         }
         @* The side panel only shows (spec photos-documents-editor D6): the same facts the editor's Quick Facts card shows, with one Edit button. Nothing here is edited or saved. *@
-        @if (CanEditHere)
+        @if (CanEditHere && !Photo)
         {
             <section class="view-viewer-info__section"><AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" StartIcon="@AppMaterialIcons.Outlined.Edit" OnClick="EditAsync">@L["ViewEdit_Edit"]</AppButton></section>
         }
-        @if (!string.IsNullOrWhiteSpace(Item.Description))
+        @if (!Photo && !string.IsNullOrWhiteSpace(Item.Description))
         {
             <section class="view-viewer-info__section view-viewer-info__description"><div class="view-viewer-info__description-card"><span>@Item.Description</span></div></section>
         }
         <section class="view-viewer-info__section">
-            <div class="view-viewer-info__heading"><h3>@L["Common_Details"]</h3></div>
             <div class="view-viewer-info__detail-list">
                 <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.CalendarMonth" /><span><strong><time datetime="@Captured.ToString("O")">@CapturedLocal.ToString("MMM d, yyyy 'at' h:mm:ss tt")</time></strong><small>@($"{CapturedLocal:dddd}, GMT{CapturedLocal:zzz}")</small></span></div>
-                <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.InsertPhoto" /><span><strong>@Item.FileName</strong><small>@FileSummary</small></span></div>
-                @if (!string.IsNullOrWhiteSpace(Device))
-                {
-                    <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.PhotoCamera" /><span><strong>@Device</strong>@if (!string.IsNullOrWhiteSpace(CameraSummary)) { <small>@CameraSummary</small> }</span></div>
-                }
             </div>
         </section>
         @if (!string.IsNullOrWhiteSpace(LocationLabel) || HasLocation)
         {
             <section class="view-viewer-info__section">
-                <div class="view-viewer-info__heading"><h3>@L["Common_Location"]</h3></div>
                 @if (!string.IsNullOrWhiteSpace(LocationLabel)) { <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.LocationOn" /><span><strong>@LocationLabel</strong></span></div> }
                 @if (HasLocation)
                 {
-                    <div class="view-viewer-info__map"><ViewMap Latitude="@Item.Latitude" Longitude="@Item.Longitude" Interactive="false" ShowNavigation="false" AriaLabel="@($"Map showing {LocationLabel}")" /></div>
+                    <div class="view-viewer-info__map" @onkeydown:stopPropagation="true">
+                        <ViewMap @key="Item.Id" Latitude="@Item.Latitude" Longitude="@Item.Longitude" Interactive="true" ShowNavigation="true"
+                                 AriaLabel="@(string.IsNullOrWhiteSpace(LocationLabel) ? L["Common_Location"].Value : LocationLabel)" />
+                    </div>
                     <AppButton ButtonStyle="AppButtonStyle.Text" Href="@PlacesHref" Label="@MediaEngine.Web.Components.View.ViewPeopleText.OpenInPlaces" />
                 }
+            </section>
+        }
+        <section class="view-viewer-info__section">
+                <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.InsertPhoto" /><span><strong>@Item.FileName</strong><small>@FileSummary</small></span></div>
+                @if (!string.IsNullOrWhiteSpace(Device))
+                {
+                    <div class="view-viewer-info__detail-row"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.PhotoCamera" /><span><strong>@Device</strong>@if (!string.IsNullOrWhiteSpace(CameraSummary)) { <small>@CameraSummary</small> }</span></div>
+                }
+        </section>
+        @if (Photo && GalleryNames.Count > 0)
+        {
+            <section class="view-viewer-info__section">
+                <div class="view-viewer-info__heading"><h3>@L["Common_Galleries"]</h3></div>
+                <div class="view-viewer-info__tags">@foreach (var name in GalleryNames) { <span>@name</span> }</div>
             </section>
         }
         @if (Workspace.ScopeKind == ViewScopeKind.Mine && Item.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
@@ -125,7 +166,10 @@
         {
             <section class="view-viewer-info__section"><div class="view-viewer-info__heading"><h3>@L["Common_Tags"]</h3></div><div class="view-viewer-info__tags">@foreach (var tag in Item.Tags) { <span>@tag</span> }</div></section>
         }
+        @if (!Photo || DisplayFiles.Count > 1)
+        {
         <section class="view-viewer-info__section"><div class="view-viewer-info__heading"><h3>@L["Common_Files"]</h3></div><div class="view-viewer-info__files">@foreach (var file in DisplayFiles) { <div><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.InsertPhoto" /><span><strong>@(file.FileName ?? Item.FileName)</strong>@if (DisplayFiles.Count > 1) { <small>@FileRole(file.Role)</small> }</span><small>@FormatBytes(file.ByteSize)</small></div> }</div></section>
+        }
     </InfoContent>
 </MediaViewerShell>
 
@@ -158,7 +202,14 @@
     /// <summary>Set when the viewer was opened from a gallery: Edit then shows "Gallery > Photo" in the editor's rail so the person can step through the gallery's photos.</summary>
     [Parameter] public ViewEditGalleryRail? EditRail { get; set; }
     // Editing works on a desktop, tablet or phone (EditorDeviceRule.CanEditItems); only a television just views photo details.
+    [Parameter] public IReadOnlyList<LocalAssetDto>? Neighbors { get; set; }
+    [Parameter] public int ActiveIndex { get; set; } = -1;
+    [Parameter] public Func<LocalAssetDto, string>? ThumbnailFor { get; set; }
+    [Parameter] public EventCallback<LocalAssetDto> OnPick { get; set; }
+    private bool Photo => ThumbnailFor is not null && ViewerItem.Kind == MediaViewerKind.Image;
     private bool CanEditHere => CanEdit && DeviceContext.CanEditItems && !Item.FileMissing;
+    [Parameter] public bool FacePreview { get; set; }
+    [Parameter] public bool StartSlideshow { get; set; }
     [Parameter] public bool CanManage { get; set; }
 
     /// <summary>The actions this item offers, from the one shared rule (ViewActionPolicy). Left unset, the viewer works it out from CanManage.</summary>
@@ -184,7 +235,37 @@
         _facesFor = Item.Id;
         _faces = [];
         _showFaces = false;
-        await LoadFacesAsync();
+        _membership = Item.GalleryIds;
+        await Task.WhenAll(LoadFacesAsync(), LoadMembershipAsync());
+    }
+
+    private IReadOnlyList<Guid>? _membership;
+    private IReadOnlyList<string> GalleryNames
+    {
+        get
+        {
+            var names = Workspace.OwnedGalleries.Where(g => _membership?.Contains(g.Id) == true).Select(g => g.Name).ToList();
+            if (EditRail is not null && !names.Contains(EditRail.GalleryName)) names.Insert(0, EditRail.GalleryName);
+            return names;
+        }
+    }
+
+    private async Task LoadMembershipAsync()
+    {
+        if (!Photo || _membership is not null || Workspace.ScopeKind != ViewScopeKind.Mine || Workspace.OwnedGalleries.Count == 0)
+            return;
+        var id = Item.Id;
+        var details = await ApiClient.GetViewItemAsync(id, ViewScopeKind.Mine);
+        if (Item.Id == id) _membership = details?.GalleryIds;
+    }
+
+    private async Task AddAndRefreshAsync(Guid galleryId)
+    {
+        var id = Item.Id;
+        await OnAddToGallery.InvokeAsync(galleryId);
+        if (Item.Id != id) return;
+        _membership = null;
+        await LoadMembershipAsync();
     }
 
     // Only the signed-in person's own faces ever come back, so other people's photos and the Vault show nothing.
@@ -251,6 +332,7 @@
         var closed = await EditorHost.WhenClosedAsync();
         if (closed.Changed && await ApiClient.GetViewItemAsync(Item.Id, Workspace.ScopeKind, Workspace.ScopeProfileId) is { } refreshed)
         {
+            _membership = refreshed.GalleryIds;
             await OnItemUpdated.InvokeAsync(refreshed);
         }
 
@@ -263,7 +345,7 @@
 
     private async Task InfoOpenChangedAsync(bool open)
     {
-        if (!await Workspace.SetViewerInfoOpenAsync(open))
+        if (!FacePreview && !await Workspace.SetViewerInfoOpenAsync(open))
             Ribbon.Show(L["ViewImmersiveViewer_TheViewerPreferenceCouldNot"].Value, isError: true);
     }
     private void ToggleMotion() => _showMotion = !_showMotion;

@@ -1,0 +1,88 @@
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Contracts.LocalAssets
+@using MediaEngine.Domain.PersonalMedia
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<div class="gallery-picker">
+    <div class="gallery-picker-bar">
+        <h2>@L["Galleries_Pick"]</h2>
+        <AppButton Label="@L["Galleries_Cancel"].Value" Disabled="@_saving" OnClick="OnCancel" />
+        <AppButton Label="@L["Galleries_Apply", _picked.Count].Value" Disabled="@(_saving || _picked.Count == 0)"
+                   ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="SaveAsync" />
+    </div>
+    @if (_error is not null) { <AppAlert Tone="AppUiTone.Error">@_error</AppAlert> }
+    @if (_items.Count > 0)
+    {
+        <ViewPhotoTimeline Items="@_items" Immersive="true" Selected="@_picked" SelectMode="true"
+            ThumbnailUrl="@Thumbnail" OnToggleSelection="Toggle" OnSelectDateGroup="SelectGroup" OnOpen="@(item => Toggle(item.Id))" />
+    }
+    @if (_loading) { <AppProgressBar Indeterminate="true" /> }
+    else if (_retry || _cursor is not null)
+    {
+        <AppButton OnClick="LoadAsync" Label="@L[_retry ? "Galleries_Retry" : "Common_LoadMore"].Value" />
+    }
+    else if (_items.Count == 0) { <p>@L["Galleries_NoMatches"]</p> }
+</div>
+
+@code {
+    [Parameter] public Guid GalleryId { get; set; }
+    [Parameter, EditorRequired] public Func<LocalAssetDto, string> Thumbnail { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<LocalAssetDto> Existing { get; set; } = [];
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<int> OnAdded { get; set; }
+    private readonly List<LocalAssetDto> _items = [];
+    private readonly HashSet<Guid> _picked = [];
+    private readonly CancellationTokenSource _stop = new();
+    private string? _cursor, _error;
+    private bool _loading, _saving, _retry;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await Api.GetViewAssetsAsync(new(ViewScopeKind.Mine, Cursor: _cursor, Kinds: ["image", "video"]), _stop.Token);
+            _retry = page is null;
+            if (page is null) { _error = L["Galleries_Failed"]; return; }
+            var seen = Existing.Concat(_items).Select(item => item.Id).ToHashSet();
+            _items.AddRange(page.Items.Where(item => !item.FileMissing && seen.Add(item.Id)));
+            _cursor = page.NextCursor;
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        finally { _loading = false; }
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_saving && !_picked.Add(id)) _picked.Remove(id);
+    }
+
+    private void SelectGroup(IReadOnlyCollection<Guid> ids)
+    {
+        if (_saving) return;
+        if (ids.All(_picked.Contains)) _picked.ExceptWith(ids);
+        else _picked.UnionWith(ids);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || _picked.Count == 0) return;
+        _saving = true;
+        try
+        {
+            var result = await Api.AddViewGalleryItemsAsync(GalleryId, _items.Where(item => _picked.Contains(item.Id)).Select(item => item.Id).ToArray(), _stop.Token);
+            if (result is null) _error = L["Galleries_AddFailed"];
+            else if (!_stop.IsCancellationRequested) await OnAdded.InvokeAsync(result.Added);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        finally { _saving = false; }
+    }
+
+    public void Dispose() { _stop.Cancel(); _stop.Dispose(); }
+}

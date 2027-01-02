@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
@@ -353,6 +354,17 @@ public static class ReadEndpoints
             }
 
             var guarded = PairedReaderStream.Open(ctx, file, device, profile);
+            // A read-only shelf client can offer the SHA-256 of its local
+            // copy. Compare actual bytes under the same revocation checks.
+            // Keep ordinary range and time-based validators unchanged.
+            if (HttpMethods.IsGet(ctx.Request.Method) && !ctx.Request.Headers.ContainsKey("Range") &&
+                ctx.Request.Headers.IfNoneMatch.ToString() is { Length: 66 } candidate &&
+                candidate[0] == '"' && candidate[^1] == '"' && candidate[1..^1].All(Uri.IsHexDigit))
+            {
+                var digest = Convert.ToHexStringLower(await SHA256.HashDataAsync(guarded, ct));
+                guarded.Position = 0;
+                entityTag = new EntityTagHeaderValue($"\"{digest}\"");
+            }
             return Results.File(guarded, contentType, lastModified: lastModified, entityTag: entityTag, enableRangeProcessing: true);
         }
         return Results.File(

@@ -240,6 +240,7 @@ public static partial class BackupTableClassification
         Transient("profile_release_status", "Per-profile date and availability comparisons for private Library release alerts."),
         Transient("weekly_digest_dismissals", "Which profiles closed a weekly digest card."),
         Transient("client_tokens", "Device and application tokens."),
+        Transient("readest_receipts", "Annotation exchange receipts belong to one pairing and delivered file. Notebook keeps the notes."),
         Transient("reader_deliveries", "Delivered file checksums must be verified again after pairing."),
         Transient("reader_shelf_assets", "Device-specific selections refer to files on the paired server."),
         Transient("reader_shelf_collections", "Device-specific subscriptions must be selected on the new pairing."),

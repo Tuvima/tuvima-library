@@ -261,6 +261,18 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.True(head.Content.Headers.ContentLength > 4);
         Assert.Equal("application/epub+zip", head.Content.Headers.ContentType!.MediaType);
         Assert.Empty(await head.Content.ReadAsByteArrayAsync());
+        var bytes = await client.GetByteArrayAsync(file);
+        var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        using var unchanged = new HttpRequestMessage(HttpMethod.Get, file);
+        unchanged.Headers.IfNoneMatch.ParseAdd($"\"{digest}\"");
+        using var cached = await client.SendAsync(unchanged);
+        Assert.Equal(HttpStatusCode.NotModified, cached.StatusCode);
+        Assert.Equal($"\"{digest}\"", cached.Headers.ETag?.Tag);
+        Assert.Empty(await cached.Content.ReadAsByteArrayAsync());
+        using var stale = new HttpRequestMessage(HttpMethod.Get, file);
+        stale.Headers.IfNoneMatch.ParseAdd($"\"{new string('0', 64)}\"");
+        using var changed = await client.SendAsync(stale);
+        Assert.Equal(bytes, await changed.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/read/{book:D}/file.pdf")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/read/{book:D}/metadata")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/read/{book:D}/file")).StatusCode);

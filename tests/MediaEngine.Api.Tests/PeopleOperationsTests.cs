@@ -109,26 +109,38 @@ public sealed class PeopleOperationsTests
         var other = Assert.Single(await faces.GetFacesOfPersonAsync(owner, target, 1)).FaceId;
         Assert.NotEqual(first, second);
         Assert.True(await faces.SetCoverAsync(owner, source, first));
-        Assert.False(await faces.ReassignFacesAsync(Guid.NewGuid(), source, [first], null, "Sam"));
-        Assert.False(await faces.ReassignFacesAsync(owner, source, [first, other], null, "Sam"));
-        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], Guid.NewGuid(), null));
-        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], null, "JAMIE"));
+        Assert.Null(await faces.ReassignFacesAsync(Guid.NewGuid(), source, [first], null, "Sam"));
+        Assert.Null(await faces.ReassignFacesAsync(owner, source, [first, other], null, "Sam"));
+        Assert.Null(await faces.ReassignFacesAsync(owner, source, [first], Guid.NewGuid(), null));
+        Assert.Null(await faces.ReassignFacesAsync(owner, source, [first], null, "JAMIE"));
         Assert.Equal(3, (await faces.GetGroupAsync(owner, source))!.FaceCount);
         Assert.Equal(2, (await faces.GetGroupsAsync(owner, true, false, 10)).Count);
 
-        Assert.True(await faces.ReassignFacesAsync(owner, source, [first, second], null, "Sam"));
+        Assert.NotNull(await faces.ReassignFacesAsync(owner, source, [first, second], null, "Sam"));
         var split = (await faces.GetFaceAsync(owner, first))!.PersonId!.Value;
         Assert.Equal("Sam", (await faces.GetGroupAsync(owner, split))!.Name);
         Assert.NotEqual(first, (await faces.GetGroupAsync(owner, source))!.CoverFaceId);
         Assert.Contains(source, await faces.GetRejectedPeopleAsync(owner, [first]));
-        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], target, null));
-        Assert.True(await faces.ReassignFacesAsync(owner, split, [second], target, null));
+        Assert.Null(await faces.ReassignFacesAsync(owner, source, [first], target, null));
+        Assert.NotNull(await faces.ReassignFacesAsync(owner, split, [second], target, null));
         Assert.Equal(2, (await faces.GetGroupAsync(owner, target))!.FaceCount);
         Assert.Equal(4, FaceNameAnnotations(fixture));
-        Assert.True(await faces.ReassignFacesAsync(owner, split, [first], null, null));
+        var last = await faces.ReassignFacesAsync(owner, split, [first], null, null);
+        Assert.NotNull(last);
         Assert.Null(await faces.GetGroupAsync(owner, split));
         Assert.Single(await faces.GetGroupsAsync(owner, false, false, 10));
         Assert.Equal(3, FaceNameAnnotations(fixture));
+        Assert.False(await faces.UndoFaceMoveAsync(Guid.NewGuid(), last));
+        Assert.True(await faces.UndoFaceMoveAsync(owner, last));
+        Assert.False(await faces.UndoFaceMoveAsync(owner, last));
+        var restored = await faces.GetGroupAsync(owner, split);
+        Assert.Equal("Sam", restored!.Name);
+        Assert.Equal(first, restored.CoverFaceId);
+        Assert.Equal(4, FaceNameAnnotations(fixture));
+        var moved = await faces.ReassignFacesAsync(owner, split, [first], target, null);
+        Assert.NotNull(moved);
+        Assert.True(await faces.SetCoverAsync(owner, target, first));
+        Assert.False(await faces.UndoFaceMoveAsync(owner, moved));
     }
 
     private static async Task<ViewLibraryServiceTests.ViewFixture> ScannedAsync(params float[][] looks)

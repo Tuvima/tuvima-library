@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0148 universe_artwork_choice).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0149 readest_receipts).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -3038,6 +3038,21 @@ CREATE TABLE reader_statistics (
     avg_words_per_minute    REAL NOT NULL DEFAULT 0.0,
     last_session_at         TEXT,
     UNIQUE (user_id, asset_id)
+);
+
+CREATE TABLE readest_receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    full_hash TEXT NOT NULL,
+    item_id BLOB NOT NULL,
+    identity_key TEXT NOT NULL,
+    baseline TEXT,
+    offered TEXT,
+    version INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(device_id, profile_id, asset_id, full_hash, identity_key),
+    UNIQUE(device_id, profile_id, asset_id, full_hash, item_id)
 );
 
 CREATE TABLE reading_sync_pairs (

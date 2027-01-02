@@ -19,16 +19,18 @@ public sealed class PrivateWorldBookTests
 {
     // Invented sentences for testing. No novel passages or provider prose.
     [Theory]
-    [InlineData("Beloved", "Q971767", "9780307388629", "Sethe", "Cincinnati")]
-    [InlineData("Norwegian Wood", "Q751348", "9780307762719", "Naoko", "Tokyo")]
+    [InlineData("Beloved", "Q971767", "9780307388629", "Sethe", "Cincinnati", "said", "arrived in")]
+    [InlineData("Norwegian Wood", "Q751348", "9780307762719", "Naoko", "Tokyo", "said", "arrived in")]
+    [InlineData("Test", "Q751348", "9780307762719", "Inès", "Lyon", "répondit", "arriva à")]
+    [InlineData("Test", "Q751348", "9780307762719", "Ángela", "Tenerife", "preguntó", "vivía en")]
     public async Task EarlierBookMentionsStayLocalAndDoNotProveAnAppearance(
-        string title, string qid, string isbn, string speaker, string place)
+        string title, string qid, string isbn, string speaker, string place, string speech, string location)
     {
         var crowd = string.Concat(Enumerable.Range(0, 130).Select(i =>
             $"<p>Reader{(char)('a' + i / 26)}{(char)('a' + i % 26)} said hello.</p>"));
         var book = Book(title, isbn, $"""
-            <p>{speaker} said nothing about the purple test card.</p>
-            <p>They arrived in {place}.</p><p>Now.</p>
+            <p>{speaker} {speech} nothing about the purple test card.</p>
+            <p>They {location} {place}.</p><p>Now.</p>
             <p>“Test,” replied <em>{speaker}</em>.</p>
             <p>They walked through <span><strong>{place}</strong></span>.</p><p>Later.</p>
             <p hidden="hidden">{speaker} said something.</p>

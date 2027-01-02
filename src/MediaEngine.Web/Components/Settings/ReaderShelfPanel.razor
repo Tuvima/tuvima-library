@@ -16,10 +16,10 @@
     @if (_shelf is { } shelf && _owner is { } owner && Current(owner))
     {
         <h4>@L["Shelf_Ready", shelf.Ready]</h4>
-        <p>@L["Shelf_About"]</p>
+        <p>@L[Device.ClientName == "Kobo" ? "Shelf_KoboAbout" : "Shelf_About"]</p>
         <AppTextField Label="@L["Shelf_Address"].Value" ReadOnly="true"
-                      Value="@Nav.ToAbsoluteUri("reader-catalog/opds?shelf=selected").AbsoluteUri" />
-        <p>@L[shelf.ProgressExchange ? "Shelf_Ko" : "Shelf_Catalog"]</p>
+                      Value="@Nav.ToAbsoluteUri(Device.ClientName == "Kobo" ? "reader-catalog/opds" : "reader-catalog/opds?shelf=selected").AbsoluteUri" />
+        <p>@L[Device.ClientName == "Kobo" ? "Shelf_Kobo" : Device.ClientName == "Readest" ? "Shelf_Readest" : shelf.ProgressExchange ? "Shelf_Ko" : "Shelf_Catalog"]</p>
         @if (shelf.EnrichedEpub)
         {
             <p>@L["Shelf_Copies"]</p>

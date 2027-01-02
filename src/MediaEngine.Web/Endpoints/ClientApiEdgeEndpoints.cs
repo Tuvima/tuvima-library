@@ -71,6 +71,27 @@ public static class ClientApiEdgeEndpoints
                 ProxyReaderAsync(context, clients, $"/read/{assetId:D}/file.{format}", ct, format))
             .AllowAnonymous();
 
+        app.MapMethods("/reader-catalog/{assetId:guid}/kobo/{digest}", [HttpMethods.Get, HttpMethods.Put],
+            (HttpContext context, IHttpClientFactory clients, Guid assetId, string digest, CancellationToken ct) =>
+                digest.Length == 64 && digest.All(Uri.IsHexDigit)
+                    ? ProxyReaderAsync(context, clients, $"/read/{assetId:D}/kobo/{digest}", ct)
+                    : Results.NotFound().ExecuteAsync(context)).AllowAnonymous();
+
+        app.MapGet("/reader-catalog/readest/api/v1/koreader/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
+
+        app.MapGet("/reader-catalog/readest/api/v1/koreader/plugin/version", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/version", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/match-check", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/match-check", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/annotations/exchange", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/annotations/exchange", ct)).AllowAnonymous();
+
+        app.MapPost("/reader-catalog/readest/api/v1/koreader/plugin/annotations/exchange-ack", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/plugin/annotations/exchange-ack", ct)).AllowAnonymous();
+
         app.MapGet("/reader-catalog/kosync/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
             ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
 
@@ -400,9 +421,10 @@ public static class ClientApiEdgeEndpoints
         request.Headers.Add("x-auth-user", "tuvima");
         request.Headers.Add("x-auth-key", key);
         request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
-        if (HttpMethods.IsPut(context.Request.Method))
+        if (HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPost(context.Request.Method))
         {
-            if (context.Request.ContentLength is not { } size || size is <= 0 or > 16384)
+            var limit = HttpMethods.IsPost(context.Request.Method) ? 1048576 : 16384;
+            if (context.Request.ContentLength is not { } size || size <= 0 || size > limit)
             {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
@@ -443,6 +465,19 @@ public static class ClientApiEdgeEndpoints
         var trailing = context.Request.Path.Value!.EndsWith('/') ? "/" : string.Empty;
         using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), path + trailing + context.Request.QueryString);
         request.Headers.Authorization = credential;
+        if (HttpMethods.IsPut(context.Request.Method))
+        {
+            if (context.Request.ContentLength is not { } length || length is <= 0 or > 262144 ||
+                !context.Request.HasJsonContentType())
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            var body = new byte[(int)length];
+            await context.Request.Body.ReadExactlyAsync(body, ct);
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
         request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
         CopyRequestHeader(context.Request, request, "Range");
         CopyRequestHeader(context.Request, request, "If-Range");

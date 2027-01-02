@@ -1,0 +1,112 @@
+@using MediaEngine.Contracts.LocalAssets
+@using MediaEngine.Domain.PersonalMedia
+@namespace MediaEngine.Web.Components.Pages
+@inject IEngineApiClient Api
+@inject ViewMediaGrantService Grants
+@inject ViewWorkspaceService Workspace
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div @ref="_container" class="gallery-cover" aria-hidden="true">
+    @if (_source is not null)
+    {
+        <img src="@_source" alt="" width="@_item?.Width" height="@_item?.Height" decoding="async" @onerror="ImageFailedAsync" />
+    }
+    else
+    {
+        <AppMaterialIcon Icon="@(Gallery.Kind == ViewGalleryKind.Smart ? AppMaterialIcons.Outlined.AutoAwesome : AppMaterialIcons.Outlined.PhotoAlbum)" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ViewGalleryDto Gallery { get; set; } = default!;
+    [Parameter] public Guid? ProfileId { get; set; }
+    [Parameter] public IReadOnlyList<LocalAssetDto>? Members { get; set; }
+    private ElementReference _container;
+    private DotNetObjectReference<ViewGalleryCover>? _ref;
+    private IJSObjectReference? _observer;
+    private LocalAssetDto? _item;
+    private string? _source;
+    private bool _requested, _usedFallback;
+    private readonly CancellationTokenSource _stop = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || ProfileId is null || Gallery.ItemCount == 0) return;
+        if (Members is not null)
+        {
+            await LoadMoreFromObserverAsync();
+            return;
+        }
+        try
+        {
+            _observer = await JS.InvokeAsync<IJSObjectReference>("import", "./js/load-more-observer.js");
+            if (_stop.IsCancellationRequested) return;
+            _ref = DotNetObjectReference.Create(this);
+            await _observer.InvokeVoidAsync("observe", _container, _ref, new { rootMargin = "240px 0px" });
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { await LoadMoreFromObserverAsync(); }
+    }
+
+    // The list loads only visible covers. Resolve through the same authorized item and timeline reads as the gallery.
+    [JSInvokable]
+    public async Task LoadMoreFromObserverAsync()
+    {
+        if (_requested || _stop.IsCancellationRequested) return;
+        _requested = true;
+        try
+        {
+            if (Gallery.CoverItemId is { } id)
+            {
+                var cover = Members?.FirstOrDefault(x => x.Id == id)
+                    ?? await Api.GetViewItemAsync(id, Workspace.ScopeKind, Workspace.ScopeProfileId, _stop.Token);
+                if (Visual(cover)) Show(cover!);
+            }
+            if (_source is null) await FallbackAsync();
+            if (!_stop.IsCancellationRequested) await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private static bool Visual(LocalAssetDto? item) => item is { FileMissing: false, MediaKind: "image" or "video" };
+
+    private async Task FallbackAsync()
+    {
+        _usedFallback = true;
+        var items = Members ?? (await Api.GetViewAssetsAsync(new(Workspace.ScopeKind, Workspace.ScopeProfileId,
+            Kinds: ["image", "video"], GalleryId: Gallery.Id, Limit: 2), _stop.Token))?.Items;
+        if (items?.FirstOrDefault(x => Visual(x) && x.Id != _item?.Id) is { } first) Show(first);
+    }
+
+    private async Task ImageFailedAsync()
+    {
+        _source = null;
+        if (!_usedFallback) await FallbackAsync();
+    }
+
+    private void Show(LocalAssetDto item)
+    {
+        if (ProfileId is not { } profile || _stop.IsCancellationRequested) return;
+        _item = item;
+        var scope = string.Equals(item.ScopeKind, "shared", StringComparison.OrdinalIgnoreCase)
+            ? ViewScopeKind.Shared : item.OwnerProfileId.HasValue && item.OwnerProfileId != profile ? ViewScopeKind.Profile : ViewScopeKind.Mine;
+        var kind = Members is not null && item.MediaKind == "image" ? ViewMediaResourceKind.Preview : ViewMediaResourceKind.Thumbnail;
+        _source = $"/view-media/{Grants.Create(profile, item.LibraryId, item.Id, kind, ViewMediaResourceRole.Primary, scope, scope == ViewScopeKind.Profile ? item.OwnerProfileId : null).Value}";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        try
+        {
+            if (_observer is not null)
+            {
+                await _observer.InvokeVoidAsync("disconnect", _container);
+                await _observer.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        finally { _ref?.Dispose(); _stop.Dispose(); }
+    }
+}

@@ -11,7 +11,8 @@ public sealed record ViewDiscoveryRequest(
     ViewScopeRequest Scope,
     int Limit,
     string? Search = null,
-    string? Cursor = null);
+    string? Cursor = null,
+    string? PeopleSort = null);
 
 public sealed record ViewPlacesResult(
     ViewAccessOutcome Outcome,
@@ -115,7 +116,8 @@ public sealed class ViewDiscoveryService(
             request.Search,
             ViewDiscoveryCursorCodec.Decode(request.Cursor),
             decision.Scope.Kind == ViewScopeKind.Shared,
-            await BlockedKindsAsync(ct).ConfigureAwait(false)), ct);
+            await BlockedKindsAsync(ct).ConfigureAwait(false),
+            request.PeopleSort), ct);
         var items = page.Items.Select(item => new ViewPersonDto(
             item.Key,
             item.DisplayName,

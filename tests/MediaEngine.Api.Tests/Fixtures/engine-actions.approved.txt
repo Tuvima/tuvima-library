@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1302 actions
+# 1308 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -495,6 +495,7 @@ GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 GET	/providers/catalogue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/read/kosync/plugin/version	policy authenticated_user	reader_files
 GET	/read/kosync/syncs/progress/{document}	policy authenticated_user	reader_files
 GET	/read/kosync/users/auth	policy authenticated_user	reader_files
 GET	/read/opds	policy authenticated_user	reader_files
@@ -502,6 +503,7 @@ GET	/read/resolve/{workId:guid}	policy authenticated_user	-
 GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/file.{format}	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/format	policy authenticated_user	-
+GET	/read/{assetId:guid}/kobo/{digest}	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/metadata	policy authenticated_user	-
 GET	/read/{assetId:guid}/next	policy authenticated_user	-
 GET	/read/{assetId:guid}/pages	policy authenticated_user	reader_files
@@ -1000,6 +1002,9 @@ POST	/plugins/{pluginId}/page/items/{key}	DenyAnonymousAuthorization + Administr
 POST	/plugins/{pluginId}/page/items/{key}/{itemId}/test	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
 POST	/plugins/{pluginId}/service/lookup	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=plugins.manage)	-
 POST	/profiles/{id:guid}/avatar	policy human_self_service	-
+POST	/read/kosync/plugin/annotations/exchange	policy authenticated_user	reader_files
+POST	/read/kosync/plugin/annotations/exchange-ack	policy authenticated_user	reader_files
+POST	/read/kosync/plugin/match-check	policy authenticated_user	reader_files
 POST	/reader/{assetId:guid}/bookmarks	policy authenticated_user	-
 POST	/reader/{assetId:guid}/highlights	policy authenticated_user	-
 POST	/reader/{assetId:guid}/page-bookmarks	policy authenticated_user	-
@@ -1245,6 +1250,7 @@ PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 PUT	/read/kosync/syncs/progress	policy authenticated_user	reader_files
+PUT	/read/{assetId:guid}/kobo/{digest}	policy authenticated_user	reader_files
 PUT	/reader/highlights/{id:guid}	policy authenticated_user	-
 PUT	/reader/{assetId:guid}/statistics	policy authenticated_user	-
 PUT	/settings/hydration	policy administrator	-

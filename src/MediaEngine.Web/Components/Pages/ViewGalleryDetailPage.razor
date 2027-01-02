@@ -22,7 +22,7 @@
 
 <ViewSectionShell>
     @if (!_loading && IsOwner && _gallery?.Kind == ViewGalleryKind.Manual && !DeviceContext.IsPhone) { <ViewDropTarget @key="GalleryId" Prompt="@L["ViewDrop_Gallery", _gallery.Name].Value" Busy="@(_dropping || DropUploader.Running || DropUploader.CanRetry)" OnFiles="DropFilesAsync" /> }
-    <div class="view-feature-page">
+    <div class="gallery-page">
         @if (_loading)
         {
             <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewGalleryDetailPage_LoadingGallery"].Value" Message="@L["ViewGalleryDetailPage_OpeningGalleryItems"].Value" />
@@ -37,64 +37,138 @@
             {
                 <AppAlert Tone="AppUiTone.Info" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => _deviceNotice = null)" data-gallery-device-notice>@_deviceNotice</AppAlert>
             }
-            <header class="view-feature-page__header">
-                <div class="view-feature-page__identity">
-                    <span>@L["ViewGalleryDetailPage_Gallery", _gallery.Kind]</span>
-                    <h1>@_gallery.Name</h1>
-                    <p>@(_gallery.Description ?? $"{_gallery.ItemCount} items")</p>
-                    <dl>
-                        <div><dt>@L["ViewGalleryDetailPage_Items"]</dt><dd>@_gallery.ItemCount</dd></div>
-                        <div><dt>@L["ViewGalleryDetailPage_Owner"]</dt><dd>@(IsOwner ? "You" : "Shared owner")</dd></div>
-                        <div><dt>@L["Common_Membership"]</dt><dd>@(_gallery.Kind == ViewGalleryKind.Smart ? "Updates from saved rules" : "Items people add")</dd></div>
-                    </dl>
-                    @if (_gallery.Kind == ViewGalleryKind.Smart)
+            @if (_picking && CanAdd)
+            {
+                <ViewGalleryPicker @key="GalleryId" GalleryId="@GalleryId" Existing="@(_page?.Items ?? [])"
+                                   Thumbnail="Thumbnail" OnCancel="@(() => _picking = false)" OnAdded="AddedAsync" />
+            }
+            else
+            {
+                <header class="gallery-hero">
+                    <ViewGalleryCover @key="@((_gallery, _profileId, Workspace.ScopeKind, Workspace.ScopeProfileId))" Gallery="@_gallery" ProfileId="@_profileId" Members="@(_page?.Items ?? [])" />
+                    <div class="gallery-hero-top">
+                        <AppButton Href="/view/galleries" StartIcon="@AppMaterialIcons.Outlined.ArrowBack" Label="@L["Common_Galleries"].Value" />
+                        <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@L["ViewGalleryDetailPage_GalleryManagement"].Value">
+                            <AppMenuItem Label="@L["Common_Details"].Value" Icon="@AppMaterialIcons.Outlined.Info" OnClick="@(() => _details = true)" />
+                            @if (IsOwner && DeviceContext.CanEditItems)
+                            {
+                                <AppMenuItem Label="@L["ViewGalleryDetailPage_EditGallery"].Value" Icon="@AppMaterialIcons.Outlined.Edit" OnClick="OpenEdit" />
+                            }
+                            @if (_page?.Items.Count > 0)
+                            {
+                                <AppMenuItem Label="@L["Galleries_Select"].Value" Icon="@AppMaterialIcons.Outlined.Check" OnClick="BeginSelection" />
+                            }
+                        </AppOverflowMenu>
+                    </div>
+                    <div class="gallery-hero-bottom">
+                        <div class="gallery-caption">
+                            <h1>@_gallery.Name</h1>
+                            <div class="gallery-facts">
+                                <span>@L["Galleries_Items", _gallery.ItemCount]</span>
+                                @if (RangeLabel is { } range) { <span>@range</span> }
+                                @if (_gallery.Kind == ViewGalleryKind.Smart) { <span><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.AutoAwesome" />@L["Galleries_Smart"]</span> }
+                                @if (_isShared is { } shared)
+                                {
+                                    <span><AppMaterialIcon Icon="@(shared ? AppMaterialIcons.Outlined.People : AppMaterialIcons.Outlined.Lock)" />@L[shared ? "Galleries_Shared" : "Galleries_Private"]</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="gallery-buttons">
+                            @if (_page?.Items.Count > 1 || _page?.HasMore == true)
+                            {
+                                <AppButton StartIcon="@AppMaterialIcons.Outlined.PlayArrow" Label="@L["Galleries_Play"].Value" OnClick="Play" />
+                            }
+                            @if (CanAdd)
+                            {
+                                <AppButton StartIcon="@AppMaterialIcons.Outlined.Add" Label="@L["Galleries_Add"].Value" OnClick="@(() => _picking = true)" />
+                            }
+                            else if (IsOwner && DeviceContext.CanEditItems && _gallery.Kind == ViewGalleryKind.Smart)
+                            {
+                                <AppButton Label="@L["Galleries_Rules"].Value" OnClick="OpenEdit" />
+                            }
+                            @if (IsOwner && _shareTargets is not null)
+                            {
+                                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@L["ViewGalleryDetailPage_Share"].Value" OnClick="OpenShareAsync" />
+                            }
+                        </div>
+                    </div>
+                </header>
+                <div class="gallery-tabs">
+                    <AppRowButton aria-pressed="@(!_details ? "true" : "false")" OnClick="@(() => _details = false)">@L["Common_Photos"]</AppRowButton>
+                    <AppRowButton aria-pressed="@(_details ? "true" : "false")" OnClick="@(() => _details = true)">@L["Common_Details"]</AppRowButton>
+                    @if (IsOwner && _shareTargets is not null)
                     {
-                        <details>
-                            <summary>@L["ViewGalleryDetailPage_SmartRuleSummary"]</summary>
-                            <p>@ViewSmartRuleSummary.Describe(_gallery.SmartRuleJson)</p>
-                        </details>
+                        <AppRowButton OnClick="OpenShareAsync">@L["Galleries_Sharing"]</AppRowButton>
+                    }
+                    @if (!_details && _page?.Items.Count > 0)
+                    {
+                        <div class="gallery-zoom">
+                            <AppIconButton Icon="@AppMaterialIcons.Outlined.Remove" AriaLabel="@L["Common_ZoomOut"].Value" Disabled="@(_savingSize || TileSize == 0)" OnClick="@(() => SizeAsync(TileSize - 1))" />
+                            <AppRangeSlider Surface="panel" Min="0" Max="2" Step="1" Value="@TileSize" ShowTicks="false" CommitOnChange="true"
+                                            ValueFormatter="SizeName" AriaLabel="@L["ViewPage_TimelineDensity"].Value" ValueChanged="SizeAsync" />
+                            <AppIconButton Icon="@AppMaterialIcons.Outlined.Add" AriaLabel="@L["Common_ZoomIn"].Value" Disabled="@(_savingSize || TileSize == 2)" OnClick="@(() => SizeAsync(TileSize + 1))" />
+                        </div>
                     }
                 </div>
-                @if (IsOwner)
+                @if (_details)
                 {
-                    <div class="view-feature-page__actions" role="group" aria-label="@L["ViewGalleryDetailPage_GalleryManagement"].Value">
-                        @if (_gallery.Kind == ViewGalleryKind.Smart && DeviceContext.CanEditItems)
+                    <section class="gallery-details">
+                        <h2>@_gallery.Name</h2>
+                        @if (!string.IsNullOrWhiteSpace(_gallery.Description)) { <p>@_gallery.Description</p> }
+                        <dl>
+                            <div><dt>@L["ViewGalleryDetailPage_Owner"]</dt><dd>@L[IsOwner ? "Galleries_User" : "Galleries_ByOther"]</dd></div>
+                            <div><dt>@L["Common_Membership"]</dt><dd>@L[_gallery.Kind == ViewGalleryKind.Smart ? "Galleries_SmartMembers" : "Galleries_ManualMembers"]</dd></div>
+                            <div><dt>@L["Galleries_Created"]</dt><dd>@_gallery.CreatedAt.ToLocalTime().ToString("d")</dd></div>
+                            <div><dt>@L["Galleries_Updated"]</dt><dd>@_gallery.UpdatedAt.ToLocalTime().ToString("d")</dd></div>
+                        </dl>
+                        @if (_gallery.Kind == ViewGalleryKind.Smart)
                         {
-                            <AppButton Label="@L["ViewGalleryDetailPage_EditGallery"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="OpenEdit" />
+                            <h3>@L["ViewGalleryDetailPage_SmartRuleSummary"]</h3>
+                            <p>@ViewSmartRuleSummary.Describe(_gallery.SmartRuleJson)</p>
                         }
-                        @if (_shareTargets is not null)
+                        @if (IsOwner && DeviceContext.CanEditItems)
                         {
-                            <AppButton Label="@L["ViewGalleryDetailPage_Share"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="OpenShareAsync" />
+                            <AppButton Label="@L["ViewGalleryDetailPage_EditGallery"].Value" StartIcon="@AppMaterialIcons.Outlined.Edit" OnClick="OpenEdit" />
                         }
-                    </div>
+                    </section>
                 }
-            </header>
-            <ViewDetailsUndo @bind-Request="_detailsUndo" OnUndone="RefreshDetailsAsync" />
-
-            @if (_page?.Items.Count == 0)
-            {
-                <AppPageState Kind="AppPageStateKind.Empty"
-                              Title="@L["ViewGalleryDetailPage_ThisGalleryIsEmpty"].Value"
-                              Message="@(_gallery.Kind == ViewGalleryKind.Smart
-                                  ? "Items will appear when they match this Gallery's saved rules."
-                                  : "Select photos and use Add to Gallery, or drag photos onto this Gallery in the View sidebar.")" />
-            }
-            else if (_page is not null)
-            {
-                <ViewPhotoTimeline Items="@_page.Items"
-                                   Selected="@_selected"
-                                   ThumbnailUrl="Thumbnail"
-                                   OnOpen="Open"
-                                   OnToggleSelection="Toggle"
-                                   OnSelectDateGroup="SelectGroup" />
-                @if (_page.HasMore) { <div @ref="_sentinel" aria-hidden="true"></div><AppButton Label="@L["Common_LoadMore"].Value" Disabled="@_loadingMore" OnClick="LoadMoreAsync" /> }
-                @if (_selected.Count > 0)
+                else
                 {
-                    @* Smart Galleries fill from rules, so their selection only copies (Favorite); removing and editing belong to a manual Gallery you own. *@
-                    var canManage = IsOwner && _gallery.Kind == ViewGalleryKind.Manual;
-                    <ViewSelectionToolbar Count="@_selected.Count" Phone="@DeviceContext.IsPhone" OnClear="@(() => _selected.Clear())" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite"
-                                          OnRemoveFromGallery="@(canManage ? EventCallback.Factory.Create(this, RemoveAsync) : default)" OnEdit="@(canManage ? EditCallback(false) : default)"
-                                          OnEditTags="@(canManage ? EditCallback(true) : default)" />
+                    <ViewDetailsUndo @bind-Request="_detailsUndo" OnUndone="RefreshDetailsAsync" />
+                    @if (_selecting)
+                    {
+                        <AppButton Label="@L["Galleries_Cancel"].Value" OnClick="ClearSelection" />
+                    }
+                    @if (_page is null)
+                    {
+                        <AppButton Label="@L["Galleries_Retry"].Value" OnClick="OnParametersSetAsync" />
+                    }
+                    else if (_page.Items.Count == 0)
+                    {
+                        <AppPageState Kind="AppPageStateKind.Empty"
+                                      Title="@L["ViewGalleryDetailPage_ThisGalleryIsEmpty"].Value"
+                                      Message="@(_gallery.Kind == ViewGalleryKind.Smart
+                                          ? "Items will appear when they match this Gallery's saved rules."
+                                          : "Select photos and use Add to Gallery, or drag photos onto this Gallery in the View sidebar.")" />
+                    }
+                    else
+                    {
+                        <ViewPhotoTimeline Immersive="true" Density="@(_deviceSize ?? Workspace.Density)" SelectMode="@(_selecting || _selected.Count > 0)" Items="@_page.Items"
+                                           Selected="@_selected"
+                                           ThumbnailUrl="Thumbnail"
+                                           OnOpen="Open"
+                                           OnToggleSelection="Toggle"
+                                           OnSelectDateGroup="SelectGroup" />
+                        @if (_page.HasMore) { <div @ref="_sentinel" aria-hidden="true"></div><AppButton Label="@L["Common_LoadMore"].Value" Disabled="@_loadingMore" OnClick="LoadMoreAsync" /> }
+                        @if (_selected.Count > 0)
+                        {
+                            @* Smart Galleries fill from rules, so their selection only copies (Favorite); removing and editing belong to a manual Gallery you own. *@
+                            var canManage = IsOwner && _gallery.Kind == ViewGalleryKind.Manual;
+                            <ViewSelectionToolbar Count="@_selected.Count" Phone="@DeviceContext.IsPhone" OnClear="ClearSelection" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite"
+                                                  OnRemoveFromGallery="@(canManage ? EventCallback.Factory.Create(this, RemoveAsync) : default)" OnEdit="@(canManage ? EditCallback(false) : default)"
+                                                  OnEditTags="@(canManage ? EditCallback(true) : default)" />
+                        }
+                    }
                 }
             }
         }
@@ -103,7 +177,9 @@
 
 @if (_active is not null)
 {
-    <ViewImmersiveViewer Item="@_active"
+    <ViewImmersiveViewer StartSlideshow="@_playing" Neighbors="@_page?.Items" ActiveIndex="@ActiveIndex"
+                         ThumbnailFor="@(Thumbnail)" OnPick="@(item => _active = item)"
+                         Item="@_active"
                          HasPrevious="@(ActiveIndex > 0)"
                          HasNext="@(ActiveIndex >= 0 && (ActiveIndex < (_page?.Items.Count ?? 0) - 1 || _page?.HasMore == true))"
                          ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)"
@@ -112,7 +188,7 @@
                          PositionLabel="@($"{ActiveIndex + 1} of {_page?.Items.Count ?? 0}")"
                          ThumbnailUrl="@Thumbnail(_active)"
                          EditRail="@(_gallery is not null && _page is not null ? new ViewEditGalleryRail(_gallery.Id, _gallery.Name, _page.Items, _gallery.ItemCount, _page.HasMore) : null)"
-                         OnClose="@(() => _active = null)"
+                         OnClose="@(() => { _active = null; _playing = false; })"
                          OnPrevious="Previous"
                          OnNext="Next"
                          OnFavorite="FavoriteAsync"
@@ -186,6 +262,71 @@
     private readonly HashSet<Guid> _selected = [];
     private Guid? _profileId;
     private bool _loading = true;
+    private bool _details, _picking, _playing, _selecting, _savingSize;
+    private bool? _isShared;
+    private IJSObjectReference? _sizes;
+    private ViewTimelineDensity? _deviceSize;
+    private Guid? _sizeProfile;
+    private int TileSize => (int)(_deviceSize ?? Workspace.Density);
+    private bool CanAdd => IsOwner && _gallery?.Kind == ViewGalleryKind.Manual && DeviceContext.CanEditItems;
+    private string? RangeLabel
+    {
+        get
+        {
+            // Never present a partially loaded date range as the full span of the gallery.
+            if (_page is not { HasMore: false, Items.Count: > 0 } page || page.Items.Count != _gallery?.ItemCount) return null;
+            var dates = page.Items.Select(i => (i.CapturedAt ?? i.CreatedAt).ToLocalTime().Date).ToList();
+            var start = dates.Min();
+            var end = dates.Max();
+            return start == end ? start.ToString("MMM d, yyyy") : $"{start:MMM d, yyyy} – {end:MMM d, yyyy}";
+        }
+    }
+
+    private string SizeName(double size) => L[size switch
+    {
+        0 => "ViewPage_DensityCompact",
+        2 => "ViewPage_DensityRelaxed",
+        _ => "ViewPage_DensityComfortable"
+    }].Value;
+
+    private async Task SizeAsync(double size)
+    {
+        if (_savingSize || size is < 0 or > 2 || size == TileSize) return;
+        _savingSize = true;
+        try
+        {
+            var density = (ViewTimelineDensity)(int)size;
+            if (!await Workspace.SetDensityAsync(density))
+            {
+                Ribbon.Add(L["ViewPage_TimelineDensityCouldNotBe"].Value, AppSeverity.Warning);
+                return;
+            }
+            _deviceSize = density;
+            if (_sizes is not null && _profileId is { } profile) await _sizes.InvokeVoidAsync("saveTileSize", profile, (int)size);
+        }
+        catch (JSDisconnectedException) { }
+        finally { _savingSize = false; }
+    }
+
+    private void Play()
+    {
+        if (_page?.Items.FirstOrDefault() is not { } first) return;
+        _playing = true;
+        _active = first;
+    }
+
+    private void ClearSelection() { _selected.Clear(); _selecting = false; }
+    private void BeginSelection() { _details = false; _selecting = true; }
+
+    private async Task AddedAsync(int count)
+    {
+        _picking = false;
+        _details = false;
+        await Workspace.LoadGalleriesAsync(force: true);
+        await OnParametersSetAsync();
+        Ribbon.Add(L["Galleries_Added", count].Value, AppSeverity.Success);
+    }
+
     private bool _loadingMore;
     private ElementReference _sentinel;
     private IJSObjectReference? _observerModule;
@@ -195,7 +336,19 @@
     // The next page loads as the end of the list nears the screen; Load more stays under the list as the fallback.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var wantObserver = _page?.HasMore == true && !_loading;
+        if (_profileId is { } profile && _sizeProfile != profile)
+        {
+            _sizeProfile = profile;
+            try
+            {
+                _sizes ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-timeline.js");
+                var size = await _sizes.InvokeAsync<int?>("readTileSize", profile);
+                _deviceSize = size is >= 0 and <= 2 ? (ViewTimelineDensity)size.Value : null;
+                StateHasChanged();
+            }
+            catch (JSException) { }
+        }
+        var wantObserver = _page?.HasMore == true && !_loading && !_details && !_picking;
         if (!wantObserver && !_observing) return;
         try
         {
@@ -243,6 +396,10 @@
         }
 
         _self?.Dispose();
+        if (_sizes is not null)
+        {
+            try { await _sizes.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
     }
     private bool _dropping;
     // Photos and videos dropped anywhere on the page are added to the Library and to this Gallery.
@@ -309,8 +466,15 @@
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
-        if (_gallery?.Id != GalleryId) _detailsUndo = null;
-        _selected.Clear();
+        if (_gallery?.Id != GalleryId)
+        {
+            _detailsUndo = null;
+            _details = Nav.ToAbsoluteUri(Nav.Uri).Query == "?details=true";
+            _picking = _shareOpen = false;
+        }
+        _isShared = null;
+        _playing = false;
+        ClearSelection();
         _active = null;
         _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id;
         _gallery = await ApiClient.GetViewGalleryAsync(GalleryId);
@@ -323,7 +487,11 @@
                 Workspace.ScopeProfileId,
                 GalleryId: GalleryId));
             if (IsOwner)
+            {
                 _shareTargets = await ApiClient.GetViewGalleryShareTargetsAsync();
+                if (await ApiClient.GetViewGallerySharesAsync(GalleryId) is { } shares) _isShared = shares.Count > 0;
+            }
+            else _isShared = true;
         }
         _loading = false;
     }
@@ -352,7 +520,7 @@
         await OnParametersSetAsync();
     }
 
-    private void Open(LocalAssetDto item) => _active = item;
+    private void Open(LocalAssetDto item) { _playing = false; _active = item; }
     private int ActiveIndex => _active is null ? -1 : (_page?.Items.ToList().FindIndex(item => item.Id == _active.Id) ?? -1);
     private void Previous() { if (ActiveIndex > 0) _active = _page!.Items[ActiveIndex - 1]; }
     private async Task Next() { var index = ActiveIndex; if (index < 0) return; if (index == (_page?.Items.Count ?? 0) - 1 && _page?.HasMore == true) await LoadMoreAsync(); if (index + 1 < (_page?.Items.Count ?? 0)) _active = _page!.Items[index + 1]; }
@@ -511,6 +679,7 @@
                 return;
             }
 
+            _isShared = shares.Count > 0;
             _shareOpen = false;
             Ribbon.Add(shares.Count == 0 ? "Gallery sharing removed." : "Gallery sharing updated.", AppSeverity.Success);
         }

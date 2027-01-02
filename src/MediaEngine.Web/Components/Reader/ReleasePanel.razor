@@ -165,6 +165,7 @@
     private IReadOnlyList<AppSelectOption> Cadences => _cadences.Select(x => new AppSelectOption(x, L[ReleasePanel.LabelKey(x)])).ToArray();
     private RenderFragment More => @<AppButton Label="@L["Notebook_More"].Value" OnClick="@(() => _limit += 30)" />;
     private DashboardSessionAccessor? _session;
+    private DashboardIdentityClient? _releaseClient;
     private DashboardSessionSnapshot? _owner;
     private ReleaseFeed? _feed;
     private bool _busy, _open, _failed;
@@ -181,9 +182,18 @@
         _session = Services.GetService<DashboardSessionAccessor>();
         if (_session is null) return;
         _session.OnAuthorityChanged += Changed;
+        _releaseClient = Services.GetService<DashboardIdentityClient>();
+        if (_releaseClient != null) _releaseClient.ReleaseCountChanged += OnReleaseCount;
         _owner = _session.CurrentSnapshot();
         if (Current) await SendAsync(new("Summary"));
     }
+
+    private void OnReleaseCount(DashboardSessionSnapshot owner, int count) => _ = InvokeAsync(() =>
+    {
+        if (_busy || _open || !Current || owner != _session?.CurrentSnapshot() || _alerts == count) return;
+        _alerts = count;
+        StateHasChanged();
+    });
 
     private void Changed() => _ = InvokeAsync(() =>
     {
@@ -191,7 +201,7 @@
         {
             Close();
             _alerts = 0;
-            _owner = null;
+            _owner = _session?.CurrentSnapshot();
             StateHasChanged();
         }
     });
@@ -305,6 +315,7 @@
     public void Dispose()
     {
         if (_session != null) _session.OnAuthorityChanged -= Changed;
+        if (_releaseClient != null) _releaseClient.ReleaseCountChanged -= OnReleaseCount;
         Close();
     }
 }

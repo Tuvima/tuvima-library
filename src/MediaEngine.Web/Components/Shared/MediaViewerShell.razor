@@ -10,14 +10,28 @@
 
 <AppFocusTrap DefaultFocus="true">
 <AppViewer @ref="_viewer" Class="@($"media-viewer{(Item.Kind == MediaViewerKind.Video ? " media-viewer--video" : "")}")" Label="@L["MediaViewerShell_MediaViewer"].Value" tabindex="-1" OnKeyDown="HandleKeyAsync"
-     data-view-playback-asset="@ViewPlaybackAssetLabel" data-view-playback-surface="@ViewPlaybackSurfaceLabel" data-view-playback-playing="@ViewPlaybackPlayingLabel">
+     data-photo="@(IsPhoto ? "true" : null)" data-view-playback-asset="@ViewPlaybackAssetLabel" data-view-playback-surface="@ViewPlaybackSurfaceLabel" data-view-playback-playing="@ViewPlaybackPlayingLabel">
     <header class="media-viewer__bar" data-playback-chrome="@(Item.Kind == MediaViewerKind.Video ? "header" : null)" data-chrome-hold="@(Item.Kind == MediaViewerKind.Video ? "header" : null)">
-        <div class="media-viewer__identity">
+        @if (IsPhoto)
+        {
+            <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.ArrowBack" AriaLabel="@L["Common_Back"].Value" OnClick="CloseAsync" />
+            <div class="media-viewer__identity"><strong>@PhotoDate</strong><small>@PhotoPlace</small></div>
+            <div class="photo-actions">
+                @PrimaryActions
+                @if (!ShowInfo) { @PhotoEdit }
+                <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Info" Label="@L["MediaViewerShell_Info"].Value" AriaLabel="@L["MediaViewerShell_Info"].Value" aria-pressed="@(ShowInfo ? "true" : "false")" OnClick="ToggleInfo" />
+            </div>
+            @PhotoTools
+        }
+        else
+        {
+            <div class="media-viewer__identity">
             @if (!string.IsNullOrWhiteSpace(Item.PositionLabel)) { <span>@Item.PositionLabel</span> }
             <strong>@Item.Title</strong>
             @if (!string.IsNullOrWhiteSpace(Item.Subtitle)) { <small>@Item.Subtitle</small> }
-        </div>
+            </div>
             @ViewerActions
+        }
     </header>
     <div class="media-viewer__body@(ShowInfo ? " has-info" : string.Empty)">
         <main class="media-viewer__canvas" @onclick:stopPropagation="true">
@@ -101,6 +115,13 @@
             @if (HasNext) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Class="media-viewer__navigate media-viewer__navigate--next" Icon="@AppMaterialIcons.Outlined.ChevronRight" Tooltip="@L["Home_CarouselNext"].Value" AriaLabel="@L["MediaViewerShell_NextItem"].Value" OnClick="NextAsync" /> }
             @if (Item.Kind == MediaViewerKind.Image && Capabilities.CanZoom)
             {
+                @if (IsPhoto)
+                {
+                    <div class="photo-foot">
+                        <span>@Item.PositionLabel</span>
+                        <div class="photo-strip">@PhotoStrip</div>
+                    </div>
+                }
                 <div class="media-viewer__zoom" role="toolbar" aria-label="@L["MediaViewerShell_ImageZoomControls"].Value">
                     <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Remove" Tooltip="@L["Common_ZoomOut"].Value" AriaLabel="@L["Common_ZoomOut"].Value" OnClick="ZoomOutAsync" />
                     <span aria-live="polite">@ZoomLabel</span>
@@ -113,7 +134,14 @@
         @if (ShowInfo)
         {
             <aside class="media-viewer__info" aria-label="@L["MediaViewerShell_MediaInformation"].Value">
-                <header><h2>@L["MediaViewerShell_Info"]</h2></header>
+                <header>
+                    <h2>@L[IsPhoto ? "Photo_Info" : "MediaViewerShell_Info"]</h2>
+                    @if (IsPhoto)
+                    {
+                        @PhotoEdit
+                        <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Close" AriaLabel="@L["Common_Close"].Value" OnClick="ToggleInfo" />
+                    }
+                </header>
                 @InfoContent
             </aside>
         }
@@ -122,12 +150,19 @@
 </AppFocusTrap>
 
 @code {
-    private RenderFragment ViewerActions => @<div class="media-viewer__actions" role="toolbar" aria-label="Media actions">
-            @if (Capabilities.CanFavorite) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@(Capabilities.IsFavorite ? AppMaterialIcons.Filled.Favorite : AppMaterialIcons.Outlined.FavoriteBorder)" Tooltip="Favorite" AriaLabel="Toggle favorite" OnClick="OnFavorite" /> }
+    [Parameter] public bool StartSlideshow { get; set; }
+    [Parameter] public bool PhotoLayout { get; set; }
+    [Parameter] public string? PhotoDate { get; set; }
+    [Parameter] public string? PhotoPlace { get; set; }
+    [Parameter] public RenderFragment? PhotoEdit { get; set; }
+    [Parameter] public RenderFragment? PhotoStrip { get; set; }
+    private bool IsPhoto => PhotoLayout && Item.Kind == MediaViewerKind.Image;
+    private RenderFragment PrimaryActions => @<text>
+            @if (Capabilities.CanFavorite) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@(Capabilities.IsFavorite ? AppMaterialIcons.Filled.Favorite : AppMaterialIcons.Outlined.FavoriteBorder)" Label="@(IsPhoto ? L["Glossary_Favorite"].Value : null)" Tooltip="Favorite" AriaLabel="Toggle favorite" OnClick="OnFavorite" /> }
             @if (Capabilities.CanAddToGallery)
             {
                 @* The app's own menu (opens in the top layer, a bottom sheet on phones), the same one every other "Add to Gallery" uses; not a native select. *@
-                <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.PhotoLibrary" AriaLabel="Add item to Gallery" SheetTitle="Add to Gallery" AnchorOrigin="AppOrigin.BottomRight" TransformOrigin="AppOrigin.TopRight">
+                <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.PhotoLibrary" Label="@(IsPhoto ? L["Photo_Add"].Value : null)" AriaLabel="Add item to Gallery" SheetTitle="Add to Gallery" AnchorOrigin="AppOrigin.BottomRight" TransformOrigin="AppOrigin.TopRight">
                     @foreach (var gallery in Galleries)
                     {
                         <AppMenuItem Label="@gallery.Name" Icon="@AppMaterialIcons.Outlined.PhotoAlbum" OnClick="@(() => OnAddToGallery.InvokeAsync(gallery.Id))" />
@@ -138,6 +173,10 @@
                     }
                 </AppOverflowMenu>
             }
+        </text>;
+
+    private RenderFragment ViewerActions => @<div class="media-viewer__actions" role="toolbar" aria-label="Media actions">
+            @PrimaryActions
             @if (Capabilities.CanSlideshow) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@(_slideshow ? AppMaterialIcons.Filled.PauseCircle : AppMaterialIcons.Outlined.Slideshow)" Tooltip="@(_slideshow ? "Pause slideshow" : "Start slideshow")" AriaLabel="@(_slideshow ? "Pause slideshow" : "Start slideshow")" OnClick="ToggleSlideshow" /> }
             @if (Capabilities.CanDownload) { <AppTooltip Text="Download original"><a class="media-viewer__icon-action" href="@Item.OriginalUrl" download aria-label="Download original"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Download" /></a></AppTooltip> }
             @if (Capabilities.CanArchive) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Inventory2" Tooltip="Archive" AriaLabel="Archive item" OnClick="OnArchive" /> }
@@ -148,6 +187,19 @@
             @if (Capabilities.CanShowInfo) { <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Info" Tooltip="@(ShowInfo ? "Hide information" : "Show information")" AriaLabel="Toggle information panel" aria-pressed="@(ShowInfo ? "true" : "false")" OnClick="ToggleInfo" /> }
             <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Close" Tooltip="Close" AriaLabel="Close viewer" OnClick="CloseAsync" />
         </div>;
+
+    private RenderFragment PhotoTools => @<div class="photo-tools">
+                @ContextActions
+                <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@L["Common_MoreActions"].Value">
+                    @if (Capabilities.CanSlideshow) { <AppMenuItem Icon="@AppMaterialIcons.Outlined.Slideshow" Label="@(_slideshow ? L["Photo_Pause"].Value : L["Photo_Play"].Value)" OnClick="ToggleSlideshow" /> }
+                    @if (Capabilities.CanDownload) { <a class="app-menu-item" role="menuitem" href="@Item.OriginalUrl" download><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Download" />@L["ViewActions_Download"]</a> }
+                    @if (Capabilities.CanArchive) { <AppMenuItem Icon="@AppMaterialIcons.Outlined.Inventory2" Label="@L["ViewSelectionToolbar_Archive"].Value" OnClick="OnArchive" /> }
+                    @if (Capabilities.CanHide) { <AppMenuItem Icon="@AppMaterialIcons.Outlined.VisibilityOff" Label="@L["ViewActions_Hide"].Value" OnClick="OnHide" /> }
+                    @if (Capabilities.CanRestore) { <AppMenuItem Icon="@AppMaterialIcons.Outlined.Restore" Label="@L["Common_Restore"].Value" OnClick="OnRestore" /> }
+                    @if (Capabilities.CanTrash) { <AppMenuItem Icon="@AppMaterialIcons.Outlined.DeleteOutline" Label="@L["Common_Trash"].Value" OnClick="OnTrash" /> }
+                    <AppMenuItem Icon="@AppMaterialIcons.Outlined.Fullscreen" Label="@L["MediaViewerShell_Fullscreen"].Value" OnClick="FullscreenAsync" />
+                </AppOverflowMenu>
+            </div>;
 
     [Parameter, EditorRequired] public MediaViewerItem Item { get; set; } = default!;
     [Parameter] public MediaViewerCapabilities Capabilities { get; set; } = new();
@@ -204,7 +256,8 @@
     private string ZoomLabel => _zoom <= 1 ? "Fit" : $"{_zoom * 100:0}%";
     protected override async Task OnInitializedAsync()
     {
-        _showInfo = InfoInitiallyOpen;
+        _showInfo = InfoInitiallyOpen && !StartSlideshow;
+        if (StartSlideshow && HasNext) ToggleSlideshow();
         Playback.Changed += HandlePlaybackChanged;
         var preferences = await PlaybackPreferences.GetAsync();
         _videoSkipBackSeconds = preferences?.Watching.SkipBackSeconds ?? _videoSkipBackSeconds;
@@ -216,7 +269,8 @@
         {
             _initialized = true;
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/media-viewer.js");
-            await _module.InvokeVoidAsync("initialize", _root, _stage);
+            _videoPresentationReference ??= DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("initialize", _root, _stage, _videoPresentationReference);
         }
         if (Item.Kind == MediaViewerKind.Video && _observedVideoUrl != Item.PreviewUrl && _module is not null)
         {
@@ -231,8 +285,21 @@
             await UpdateVideoStateAsync();
         }
     }
+    [JSInvokable]
+    public Task PhotoGesture(string gesture, double scale) => InvokeAsync(async () =>
+    {
+        if (!IsPhoto) return;
+        if (gesture == "info" && !ShowInfo || gesture == "dismiss" && ShowInfo) await ToggleInfo();
+        else if (gesture == "dismiss") await CloseAsync();
+        else if (gesture == "zoom") _zoom = Math.Clamp(scale, 1, 4);
+        StateHasChanged();
+    });
+
+    private string? _photoKey;
     protected override async Task OnParametersSetAsync()
     {
+        if (IsPhoto && _photoKey == Item.Key) return;
+        _photoKey = IsPhoto ? Item.Key : null;
         _zoom = 1;
         var isViewerPlayback = Item.Kind is MediaViewerKind.Video or MediaViewerKind.Audio;
         var viewAssetId = ViewAssetId;
@@ -444,7 +511,8 @@
     private async Task HandleKeyAsync(KeyboardEventArgs args)
     {
         if (_module is not null && await _module.InvokeAsync<bool>("isEditableFocus")) return;
-        if (args.Key == "Escape") await CloseAsync();
+        if (args.Key == "Escape" && IsPhoto && ShowInfo) await ToggleInfo();
+        else if (args.Key == "Escape") await CloseAsync();
         else if (Item.Kind == MediaViewerKind.Video && args.Key == "ArrowLeft") await SkipVideoAsync(-_videoSkipBackSeconds);
         else if (Item.Kind == MediaViewerKind.Video && args.Key == "ArrowRight") await SkipVideoAsync(_videoSkipForwardSeconds);
         else if (args.Key == "ArrowLeft" && HasPrevious) await PreviousAsync();

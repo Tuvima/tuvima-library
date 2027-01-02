@@ -124,9 +124,9 @@ private struct DetailPageView: View {
         return DetailMenuLogic.items(
             canSave: savedKey != nil && store.titles != nil,
             isSaved: savedKey.map { store.titles?.contains($0) == true } ?? false,
-            canDownload: route.assetID != nil && kind != .excluded,
+            canDownload: route.assetID != nil && (kind != .excluded || ReadingManifest.supports(route.entityType)),
             downloadLabel: label,
-            downloadEnabled: held == nil || held?.state == .failed,
+            downloadEnabled: (held == nil || held?.state == .failed) && (!ReadingManifest.supports(route.entityType) || downloads.fetchingBook == nil),
             canDownloadNextEpisodes: OfflineLogic.isShowEntity(route.entityType),
             canDownloadAll: OfflineBatchLogic.offersBatch(answer.listing.groups),
             canEdit: editURL != nil
@@ -152,7 +152,9 @@ private struct DetailPageView: View {
             if let savedKey { store.toggle(savedKey) }
         case .download:
             guard let asset = route.assetID else { return }
-            if downloads.record(for: asset)?.state == .failed {
+            if ReadingManifest.supports(route.entityType) {
+                downloads.keepBook(asset, entity: route.entityType)
+            } else if downloads.record(for: asset)?.state == .failed {
                 downloads.resume(asset)
                 note = "Trying this download again. Track it under Downloads."
             } else if FilmVersionWords.isFilmEntity(route.entityType) {

@@ -48,8 +48,8 @@ public sealed partial class EngineApiClient
     public Task<bool> ConfirmViewFacesAsync(Guid personId, IReadOnlyList<Guid> accepted, IReadOnlyList<Guid> rejected, CancellationToken ct = default) =>
         PostAsync("POST /view/faces/groups/{id}/confirm", $"/view/faces/groups/{personId:D}/confirm", new ViewConfirmFacesRequest(accepted, rejected), ct: ct);
 
-    public Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, CancellationToken ct = default) =>
-        PostAsync("POST /view/faces/groups/{id}/reassign", $"/view/faces/groups/{personId:D}/reassign", request, ct: ct);
+    public Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, Guid changeId, bool undo = false, CancellationToken ct = default) =>
+        PostAsync("POST /view/faces/groups/{id}/reassign", $"/view/faces/groups/{personId:D}/reassign?changeId={changeId:D}&undo={undo}", request, ct: ct);
 
     public Task<bool> RejectViewFacesAsync(Guid personId, IReadOnlyList<Guid> faceIds, CancellationToken ct = default) =>
         PostAsync("POST /view/faces/groups/{id}/reject", $"/view/faces/groups/{personId:D}/reject", new ViewRejectFacesRequest(faceIds), ct: ct);
