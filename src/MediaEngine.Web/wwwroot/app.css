@@ -6289,7 +6289,6 @@ html[data-form-factor="phone"] .view-map .maplibregl-ctrl-bottom-right {
     .gallery-page .gallery-tabs { padding-inline:clamp(.45rem,4vw - .5rem,.75rem);gap:clamp(.35rem,7vw - 1.25rem,.7rem); }
     .gallery-tabs>.app-row-button { gap:.25rem; }
     .gallery-page .gallery-zoom .playback-range-slider { width:clamp(2.8rem,13vw,5rem); }
-    .gallery-zoom .app-icon-button { width:2.4rem;min-width:2.4rem; }
     .gallery-hero .gallery-buttons .app-button { padding-inline:clamp(.5rem,8vw - 1.25rem,1rem); }
     .gallery-buttons .app-button svg { display:none; }
     .gallery-picker-bar h2 { flex-basis:100%; }
