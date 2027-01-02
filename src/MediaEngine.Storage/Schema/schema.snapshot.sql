@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0150 readest_review).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0151 audiobook_headings).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -429,6 +429,16 @@ CREATE TABLE audiobook_chapter_title_overrides (
     title_source           TEXT NOT NULL,
     updated_at             TEXT NOT NULL,
     PRIMARY KEY (asset_id, chapter_index)
+);
+
+CREATE TABLE audiobook_headings (
+    audio_id BLOB PRIMARY KEY NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    content_hash TEXT NOT NULL,
+    book_id BLOB,
+    next_marker INTEGER NOT NULL DEFAULT 0,
+    titles_json TEXT NOT NULL DEFAULT '[]',
+    retry_after INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(book_id, audio_id) REFERENCES reading_sync_pairs(book_id, audio_id) ON DELETE CASCADE
 );
 
 CREATE TABLE audiobook_listen_active_segments (
@@ -4987,9 +4997,21 @@ WHEN OLD.entity_sub_type='Character' BEGIN
     DELETE FROM narration_evidence WHERE universe_qid = OLD.fictional_universe_qid;
 END;
 
+CREATE TRIGGER clear_replaced_headings AFTER UPDATE OF content_hash, edition_id, status, is_orphaned ON media_assets
+WHEN OLD.content_hash <> NEW.content_hash OR OLD.edition_id <> NEW.edition_id
+     OR NEW.status <> 'Normal' OR NEW.is_orphaned <> 0
+BEGIN
+    DELETE FROM audiobook_headings WHERE audio_id = OLD.id;
+END;
+
 CREATE TRIGGER clear_replaced_narration AFTER UPDATE OF content_hash ON media_assets
 WHEN OLD.content_hash <> NEW.content_hash BEGIN
     DELETE FROM narration_evidence WHERE asset_id = OLD.id;
+END;
+
+CREATE TRIGGER clear_unpaired_headings AFTER INSERT ON reading_sync_pairs
+BEGIN
+    DELETE FROM audiobook_headings WHERE audio_id = NEW.audio_id AND book_id IS NULL;
 END;
 
 CREATE TRIGGER lens_return AFTER UPDATE OF last_accessed,content_hash ON user_states

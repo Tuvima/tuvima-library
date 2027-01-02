@@ -59,7 +59,7 @@
                         {
                             <p class="np__line" data-now-playing-narrators>@Labeled(L["NowPlayingPage_NarratedBy"].Value, Contributors(snapshot, item.Narrators, item.NarratorName))</p>
                         }
-                        @if (ChapterLine is { } chapterLine)
+                        @if (ChapterLine(snapshot.ProfileId) is { } chapterLine)
                         {
                             <p class="np__sub" data-now-playing-chapter>@chapterLine</p>
                         }
@@ -105,14 +105,14 @@
                             <QueuePanel ShowModes="false" Snapshot="@snapshot" Commands="@Commands" ShowTabs="false" ActiveTab="history" />
                             break;
                         case ChaptersTab:
-                            <ChaptersPanel Snapshot="@snapshot" Commands="@Commands" ShowIdentity="false" />
+                            <ChaptersPanel Snapshot="@snapshot" Commands="@Commands" ShowIdentity="false" LabelsLoaded="@(labels => _labels = labels)" />
                             break;
                         default:
                             <div class="np__about" data-now-playing-about>
                                 @if (IsBook && !HasChapters && item.AssetId is Guid audio && snapshot.ProfileId is Guid profile &&
                                     Services.GetService(typeof(ReadingSyncTransfer)) is ReadingSyncTransfer transfer)
                                 {
-                                    <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="snapshot" Commands="Commands" Transfer="transfer" />
+                                    <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="snapshot" Commands="Commands" Transfer="transfer" LabelsLoaded="@(labels => _labels = labels)" />
                                 }
                                 @if (!string.IsNullOrWhiteSpace(item.Synopsis))
                                 {
@@ -186,11 +186,16 @@
         : null;
 
     /// <summary>"Chapter 8 of 24 · Beyond the ridge" (just "Chapter 8 of 24" when the chapter has no title).</summary>
-    private string? ChapterLine => ChapterNow is { } chapter
-        ? string.IsNullOrWhiteSpace(chapter.Title)
+    private ReadingChapterDisplay? _labels;
+    private string? ChapterLine(Guid? profileId)
+    {
+        var label = _labels?.At(profileId, Current, Playback.CurrentTimeSeconds);
+        if (ChapterNow is not { } chapter) return label;
+        var title = label ?? chapter.Title;
+        return string.IsNullOrWhiteSpace(title)
             ? L["NowPlayingPage_ChapterOf", chapter.Number, chapter.Count].Value
-            : L["NowPlayingPage_ChapterOfTitled", chapter.Number, chapter.Count, chapter.Title].Value
-        : null;
+            : L["NowPlayingPage_ChapterOfTitled", chapter.Number, chapter.Count, title].Value;
+    }
 
     protected override void OnInitialized()
     {

@@ -40,7 +40,7 @@
         }
         @if (Item?.AssetId is Guid audio && Snapshot.ProfileId is Guid profile && Services.GetService<ReadingSyncTransfer>() is { } transfer)
         {
-            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" />
+            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" LabelsLoaded="ShowLabelsAsync" />
         }
     </Identity>
     <ChildContent>
@@ -89,6 +89,14 @@
 
     /// <summary>False leaves the "Timeline shows" footer out.</summary>
     [Parameter] public bool ShowFooter { get; set; } = true;
+    [Parameter] public EventCallback<ReadingChapterDisplay> LabelsLoaded { get; set; }
+
+    private ReadingChapterDisplay? _labels;
+    private Task ShowLabelsAsync(ReadingChapterDisplay value)
+    {
+        _labels = value;
+        return LabelsLoaded.InvokeAsync(value);
+    }
 
     private IReadOnlyList<PlaybackChapterDto> _chapters = [];
     private string? _failure;
@@ -141,7 +149,9 @@
         }
     }
 
-    private string ChapterTitle(PlaybackChapterDto chapter, int number) => string.IsNullOrWhiteSpace(chapter.Title) ? L["PlaybackTimeline_Chapter", number].Value : chapter.Title;
+    private string ChapterTitle(PlaybackChapterDto chapter, int number) =>
+        _labels?.Label(Snapshot.ProfileId, Item?.AssetId, chapter)
+        ?? (string.IsNullOrWhiteSpace(chapter.Title) ? L["PlaybackTimeline_Chapter", number].Value : chapter.Title);
 
     private double? EndOf(PlaybackChapterDto chapter, int position)
     {

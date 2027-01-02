@@ -85,6 +85,7 @@
 .playback-full__transport { justify-content: space-between; gap: 0; }
 .playback-full__book-progress { display: flex; align-items: center; justify-content: space-between; margin-top: .6rem; --playback-glyph-size: 1rem; }
 .playback-full__book-progress small { margin-left: auto; }
+.playback-full__heading { max-width: 50vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .playback-full__art img { border-radius: var(--tl-radius-lg); }
 @media (min-height: 700px) {
     .playback-full-owner { --playback-full-pad-x: 20px; --playback-full-pad-y: 22px; --playback-full-art-gap: 26px; }
