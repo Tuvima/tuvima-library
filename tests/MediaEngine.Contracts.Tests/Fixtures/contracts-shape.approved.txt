@@ -1402,6 +1402,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
+  ReadestDeletions: System.Boolean | nullability=not-null | accessors=get,init
   ReadestNotes: System.Boolean | nullability=not-null | accessors=get,init
   KoboSync: System.Boolean | nullability=not-null | accessors=get,init
   KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
@@ -11621,7 +11622,12 @@ MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestBookResult
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestChanges
   Add: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | nullability=not-null | accessors=get,init
   Edit: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | nullability=not-null | accessors=get,init
-  Delete: MediaEngine.Contracts.Progress.ReadestAnnotation[] | nullability=not-null | accessors=get,init
+  Delete: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestDeletion> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestDeletion
+  ServerId: System.Int64 | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Datetime: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReadestExchangeResponse
   Results: MediaEngine.Contracts.Progress.ReadestBookResult[] | nullability=not-null | accessors=get,init
@@ -11710,6 +11716,12 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookChange
   Revision: System.String | nullability=not-null | accessors=get,init
   Details: MediaEngine.Contracts.Reading.NotebookDetails | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookDecision
+  Choice: System.String | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=nullable | accessors=get,init
+  Receipt: System.Int64 | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookDetails
   Note: System.String | nullability=nullable | accessors=get,init
   Color: System.String | nullability=nullable | accessors=get,init
@@ -11777,6 +11789,22 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookRegion
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookResult
   Saved: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookReview
+  Receipt: System.Int64 | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  ItemId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Device: System.String | nullability=not-null | accessors=get,init
+  Excerpt: System.String | nullability=nullable | accessors=get,init
+  LibraryDeleted: System.Boolean | nullability=not-null | accessors=get,init
+  LibraryNote: System.String | nullability=nullable | accessors=get,init
+  LibraryColor: System.String | nullability=nullable | accessors=get,init
+  ReaderDeleted: System.Boolean | nullability=not-null | accessors=get,init
+  ReaderNote: System.String | nullability=nullable | accessors=get,init
+  ReaderColor: System.String | nullability=nullable | accessors=get,init
+  Revision: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookSave
   Kind: System.String | nullability=not-null | accessors=get,init
   Position: MediaEngine.Contracts.Reading.NotebookPosition | nullability=nullable | accessors=get,init
@@ -11791,6 +11819,7 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookSave
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookView
   Items: MediaEngine.Contracts.Reading.NotebookItem[] | nullability=not-null | accessors=get,init
   Editions: MediaEngine.Contracts.Reading.NotebookEdition[] | nullability=not-null | accessors=get,init
+  Reviews: MediaEngine.Contracts.Reading.NotebookReview[] | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.OfflinePublication
   Hash: System.String | nullability=not-null | accessors=get,init

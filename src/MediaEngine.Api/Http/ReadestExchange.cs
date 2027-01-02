@@ -14,7 +14,7 @@ namespace MediaEngine.Api.Http;
 internal static partial class ReadestExchange
 {
     private sealed record Request(Book[] Books);
-    private sealed record Book(string Hash, Key[]? Keys, Mark[]? Changes, Ack[]? Applied);
+    private sealed record Book(string Hash, Key[]? Keys, Mark[]? Changes, Ack[]? Applied, Ack[]? Deleted, bool KeysComplete);
     private sealed record Key(string K);
     private sealed record Ack(long ServerId, long Version, string Status);
     private sealed record Mark(string Datetime, string PosFormat, string Pos0, string? Pos1,
@@ -24,8 +24,11 @@ internal static partial class ReadestExchange
     {
         context.Response.Headers.CacheControl = "private, no-store";
         return context.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "kosync") &&
-            context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-1");
+            (context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-1") || Deletions(context));
     }
+
+    private static bool Deletions(HttpContext context) =>
+        context.User.HasClaim(TuvimaClaimTypes.ClientVersion, "readest-2");
 
     internal static IResult Version(HttpContext context) => Granted(context)
         ? Results.Ok(new ReadestVersionResponse("1", "1", []))
@@ -86,7 +89,10 @@ internal static partial class ReadestExchange
             var receipts = new ReadestReceipts(services.GetRequiredService<IDatabaseConnection>(), delivery);
             if (action == "ack")
             {
-                if (book.Applied is not { Length: <= 500 } applied || applied.Any(a => a is null))
+                var applied = book.Applied ?? [];
+                var deleted = book.Deleted ?? [];
+                if (book.Applied == null && book.Deleted == null || applied.Length + deleted.Length > 500 ||
+                    applied.Concat(deleted).Any(a => a == null) || deleted.Length > 0 && !Deletions(context))
                 {
                     return ApiErrors.BadRequest("Invalid receipts.");
                 }
@@ -94,9 +100,13 @@ internal static partial class ReadestExchange
                 {
                     await receipts.AcknowledgeAsync(ack.ServerId, ack.Version, ct);
                 }
+                foreach (var ack in deleted.Where(a => a.Status == "applied"))
+                {
+                    await receipts.AcknowledgeRemovalAsync(ack.ServerId, ct);
+                }
                 return Results.Ok(new ReadestAcknowledgement(true));
             }
-            return await SyncAsync(services, delivery, receipts, book, file, ct);
+            return await SyncAsync(services, delivery, receipts, book, file, Deletions(context), ct);
         }
         catch (JsonException) { return ApiErrors.BadRequest("Invalid annotation exchange."); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException or ArgumentException

@@ -16,14 +16,14 @@ internal static partial class ReadestExchange
     private static readonly Dictionary<string, string> Colors = new()
     {
         ["yellow"] = HighlightColor.Yellow,
-        ["red"] = "#ff0000",
+        ["red"] = HighlightColor.Red,
         ["green"] = HighlightColor.Green,
         ["blue"] = HighlightColor.Blue,
         ["purple"] = HighlightColor.Purple,
-        ["orange"] = "#ff8800",
-        ["cyan"] = "#00bcd4",
-        ["olive"] = "#808000",
-        ["gray"] = "#9e9e9e",
+        ["orange"] = HighlightColor.Orange,
+        ["cyan"] = HighlightColor.Cyan,
+        ["olive"] = HighlightColor.Olive,
+        ["gray"] = HighlightColor.Gray,
     };
 
     // Required wire identifier, never an authorization or integrity check.
@@ -63,18 +63,39 @@ internal static partial class ReadestExchange
     }
 
     private static async Task<IResult> SyncAsync(IServiceProvider services, ReaderDelivery delivery,
-        ReadestReceipts receipts, Book book, Stream file, CancellationToken ct)
+        ReadestReceipts receipts, Book book, Stream file, bool deletions, CancellationToken ct)
     {
         if (book.Changes is not { Length: <= 50 } changes || book.Keys is not { Length: <= 10000 } keys ||
-            keys.Any(k => k?.K is not { Length: 32 }) || changes.Any(m => !Valid(m)) ||
+            keys.Any(k => k?.K is not { Length: 32 } || !k.K.All(Uri.IsHexDigit)) || changes.Any(m => !Valid(m)) ||
             changes.Select(Identity).Distinct().Count() != changes.Length)
         {
             return ApiErrors.BadRequest("Check the annotation changes.");
         }
-        var known = keys.Select(k => k.K).ToHashSet();
+        var known = keys.Select(k => k.K.ToLowerInvariant()).ToHashSet();
+        if (book.KeysComplete && (known.Count != keys.Length || changes.Any(m => !known.Contains(Identity(m)))))
+        {
+            return ApiErrors.BadRequest("Incomplete annotation inventory.");
+        }
         var profile = delivery.ProfileId;
         var asset = delivery.AssetId;
         var prefix = $"readest:{delivery.DeviceId:N}:{delivery.FullHash}:";
+        NotebookSave Imported(Mark change, string key)
+        {
+            var range = KoReaderEpubPoint.ReadestRange(file, change.Pos0, change.Pos1, change.Text, ct);
+            var reference = JsonSerializer.Serialize(change with { Note = null, Text = null });
+            return new NotebookSave("text", range == null ? null : new(Cfi: range), Excerpt: change.Text,
+                Source: "Readest", ExternalId: prefix + key, Reference: reference, ContentHash: delivery.ContentHash,
+                Details: new(change.Note, Colors.GetValueOrDefault(change.Color ?? "yellow")));
+        }
+        async Task ReviewAsync(ReadestReceipts.Receipt receipt, Mark change)
+        {
+            var candidate = Imported(change, receipt.Key);
+            if (!NotebookService.ValidSave(candidate))
+            {
+                throw new InvalidDataException();
+            }
+            await receipts.ReviewAsync(receipt, new(delivery.ContentHash, candidate, Digest(change.Note, change.Color)), ct);
+        }
         var notebook = services.GetRequiredService<NotebookService>();
         var repository = services.GetRequiredService<NotebookRepository>();
         var ledger = receipts.List();
@@ -95,12 +116,29 @@ internal static partial class ReadestExchange
             if (byKey.TryGetValue(key, out var receipt))
             {
                 var current = itemIndex.GetValueOrDefault(receipt.Item);
+                if (deletions && receipt.Disposition is "remove" or "removed")
+                {
+                    if (receipt.Review != null || digest != receipt.Baseline)
+                    {
+                        await ReviewAsync(receipt, change);
+                    }
+                    else
+                    {
+                        touched.Remove(key);
+                    }
+                    continue;
+                }
                 if (current == null || Local(current, file, prefix) is not { } local ||
                     local.Pos0 != change.Pos0 || local.Pos1 != change.Pos1 || local.Text != change.Text)
                 {
                     return ApiErrors.Conflict("Review the changed passage in Notebook.");
                 }
                 var localDigest = Digest(local.Note, local.Color);
+                if (receipt.Review != null)
+                {
+                    await ReviewAsync(receipt, change);
+                    continue;
+                }
                 if (digest == receipt.Baseline && localDigest != digest)
                 {
                     touched.Remove(key);
@@ -110,7 +148,8 @@ internal static partial class ReadestExchange
                 {
                     if (localDigest != receipt.Baseline)
                     {
-                        return ApiErrors.Conflict("Both notes changed. Review them before syncing.");
+                        await ReviewAsync(receipt, change);
+                        continue;
                     }
                     var details = current.Details with
                     {
@@ -126,11 +165,7 @@ internal static partial class ReadestExchange
                 await receipts.RecordAsync(current.Id, key, digest, false, receipt.Version, ct);
                 continue;
             }
-            var range = KoReaderEpubPoint.ReadestRange(file, change.Pos0, change.Pos1, change.Text, ct);
-            var reference = JsonSerializer.Serialize(change with { Note = null, Text = null });
-            var save = new NotebookSave("text", range == null ? null : new(Cfi: range), Excerpt: change.Text,
-                Source: "Readest", ExternalId: prefix + key, Reference: reference, ContentHash: delivery.ContentHash,
-                Details: new(change.Note, Colors.GetValueOrDefault(change.Color ?? "yellow")));
+            var save = Imported(change, key);
             if ((await notebook.AddAsync(profile, asset, new(delivery.ContentHash, [save]), ct)).Status != NotebookWriteStatus.Saved)
             {
                 return ApiErrors.Conflict("Review the imported note in Notebook.");
@@ -149,6 +184,46 @@ internal static partial class ReadestExchange
             }
         }
 
+        var delete = new List<ReadestDeletion>();
+        if (deletions && book.KeysComplete)
+        {
+            foreach (var receipt in ledger)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (touched.Contains(receipt.Key) || receipt.Disposition is "restore" or "removed")
+                {
+                    continue;
+                }
+                if (receipt.Disposition == "remove")
+                {
+                    if (!known.Contains(receipt.Key))
+                    {
+                        await receipts.AcknowledgeRemovalAsync(receipt.Id, ct);
+                    }
+                    else if (receipt.Review == null && delete.Count < 50)
+                    {
+                        delete.Add(new(receipt.Id, receipt.Key, null));
+                    }
+                    continue;
+                }
+                // Only a complete inventory can omit a previously confirmed mark.
+                // Never interpret a filtered local view or an unacknowledged add as a delete.
+                if (known.Contains(receipt.Key) || receipt.Baseline == null ||
+                    !itemIndex.TryGetValue(receipt.Item, out var current))
+                {
+                    continue;
+                }
+                touched.Add(receipt.Key);
+                var queued = await receipts.ReviewAsync(receipt, new(delivery.ContentHash, null, null), ct);
+                if (queued && receipt.Review == null && receipt.Offered == null &&
+                    current.Details.Tags is not { Length: > 0 } && current.Details.Collections is not { Length: > 0 } &&
+                    Digest(current.Details.Note, WireColor(current)) == receipt.Baseline)
+                {
+                    await notebook.DecideAsync(profile, asset, current.Id,
+                        new("readest", current.Revision, receipt.Id, receipt.Version + 1), ct);
+                }
+            }
+        }
         var add = new List<ReadestAnnotation>();
         var edit = new List<ReadestAnnotation>();
         var more = false;
@@ -156,7 +231,8 @@ internal static partial class ReadestExchange
         {
             ct.ThrowIfCancellationRequested();
             byItem.TryGetValue(item.Id, out var receipt);
-            if (receipt == null && item.Origin != "highlight" || receipt != null && touched.Contains(receipt.Key) ||
+            if (receipt?.Review != null || receipt?.Disposition is "remove" or "removed" ||
+                receipt == null && item.Origin != "highlight" || receipt != null && touched.Contains(receipt.Key) ||
                 receipt != null && !known.Contains(receipt.Key) && receipt.Baseline != null)
             {
                 continue;
@@ -192,7 +268,7 @@ internal static partial class ReadestExchange
                 DateTime.UtcNow.ToString(Stamp, CultureInfo.InvariantCulture), mark.Drawer ?? "lighten",
                 mark.Color ?? "yellow", mark.Text ?? "", mark.Note, mark.PosFormat, mark.Pos0, mark.Pos1));
         }
-        var result = new ReadestBookResult(book.Hash, 1, new ReadestChanges(add, edit, []), more, 0);
+        var result = new ReadestBookResult(book.Hash, 1, new ReadestChanges(add, edit, delete), more, 0);
         return Results.Ok(new ReadestExchangeResponse([result], []));
     }
 }

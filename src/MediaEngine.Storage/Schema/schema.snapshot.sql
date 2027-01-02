@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0149 readest_receipts).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0150 readest_review).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -3050,7 +3050,8 @@ CREATE TABLE readest_receipts (
     identity_key TEXT NOT NULL,
     baseline TEXT,
     offered TEXT,
-    version INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 0, disposition TEXT NOT NULL DEFAULT 'active'
+    CHECK(disposition IN ('active','remove','removed','restore')), review_json TEXT,
     UNIQUE(device_id, profile_id, asset_id, full_hash, identity_key),
     UNIQUE(device_id, profile_id, asset_id, full_hash, item_id)
 );
@@ -4807,6 +4808,8 @@ CREATE INDEX ix_profile_admin_unlocks_profile ON profile_admin_unlocks(profile_i
 
 CREATE INDEX ix_profiles_household ON profiles(household_id);
 
+CREATE INDEX ix_readest_item ON readest_receipts(profile_id,asset_id,item_id);
+
 CREATE INDEX ix_reading_sync_audio ON reading_sync_pairs(audio_id);
 
 CREATE INDEX ix_reading_sync_pending ON reading_sync_windows(priority, retry_at)
@@ -5039,6 +5042,20 @@ CREATE TRIGGER offline_asset_replaced AFTER UPDATE OF content_hash ON media_asse
 WHEN OLD.content_hash IS NOT NEW.content_hash
 BEGIN
     INSERT INTO offline_replaced_assets(asset_id) VALUES (NEW.id) ON CONFLICT DO NOTHING;
+END;
+
+CREATE TRIGGER readest_removed_annotation AFTER DELETE ON notebook_annotations
+BEGIN
+    UPDATE readest_receipts SET disposition='remove', version=version+1
+    WHERE item_id=OLD.id AND asset_id=OLD.asset_id AND profile_id=OLD.profile_id AND disposition!='removed'
+        AND device_id IN (SELECT id FROM client_devices WHERE client_version='readest-2');
+END;
+
+CREATE TRIGGER readest_removed_highlight AFTER DELETE ON reader_highlights
+BEGIN
+    UPDATE readest_receipts SET disposition='remove', version=version+1
+    WHERE item_id=OLD.id AND asset_id=OLD.asset_id AND disposition!='removed'
+        AND device_id IN (SELECT id FROM client_devices WHERE client_version='readest-2');
 END;
 
 CREATE TRIGGER reading_sync_invalidate AFTER UPDATE OF content_hash, edition_id, status, is_orphaned ON media_assets

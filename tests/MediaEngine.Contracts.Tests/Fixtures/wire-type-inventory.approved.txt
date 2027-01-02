@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1894; api=0; web-client=56
+# scopes: contracts=1897; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -1624,12 +1624,13 @@
 
 [contracts] MediaEngine.Contracts.Authentication.ReaderPairingRequest
   kind=class | converter=default | number-handling=default | unmapped=default
+  ReadestDeletions: System.Boolean | json=readest_deletions | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ReadestNotes: System.Boolean | json=readest_notes | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KoboSync: System.Boolean | json=kobo_sync | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   KoReaderProgress: System.Boolean | json=koreader_progress | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EnrichedEpub: System.Boolean | json=enriched_epub | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   DeviceName: System.String | json=device_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"readest_notes":true,"kobo_sync":true,"koreader_progress":true,"enriched_epub":true,"device_name":"sample"}
+  sample={"readest_deletions":true,"readest_notes":true,"kobo_sync":true,"koreader_progress":true,"enriched_epub":true,"device_name":"sample"}
 
 [contracts] MediaEngine.Contracts.Authentication.ReaderPairingResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -13619,7 +13620,13 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   Add: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | json=add | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Edit: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestAnnotation> | json=edit | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  Delete: MediaEngine.Contracts.Progress.ReadestAnnotation[] | json=delete | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Delete: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Progress.ReadestDeletion> | json=delete | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Progress.ReadestDeletion
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ServerId: System.Int64 | json=serverId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Key: System.String | json=key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Datetime: System.String | json=datetime | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Progress.ReadestExchangeResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -13727,6 +13734,13 @@
   Revision: System.String | json=revision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Details: MediaEngine.Contracts.Reading.NotebookDetails | json=details | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
+[contracts] MediaEngine.Contracts.Reading.NotebookDecision
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Choice: System.String | json=choice | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Revision: System.String | json=revision | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Receipt: System.Int64 | json=receipt | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Version: System.Int64 | json=version | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Reading.NotebookDetails
   kind=class | converter=default | number-handling=default | unmapped=default
   Note: System.String | json=note | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -13804,6 +13818,23 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   Saved: System.Int32 | json=saved | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
+[contracts] MediaEngine.Contracts.Reading.NotebookReview
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Receipt: System.Int64 | json=receipt | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Version: System.Int64 | json=version | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  AssetId: System.Guid | json=assetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ItemId: System.Guid | json=itemId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Device: System.String | json=device | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Excerpt: System.String | json=excerpt | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LibraryDeleted: System.Boolean | json=libraryDeleted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LibraryNote: System.String | json=libraryNote | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LibraryColor: System.String | json=libraryColor | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReaderDeleted: System.Boolean | json=readerDeleted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReaderNote: System.String | json=readerNote | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ReaderColor: System.String | json=readerColor | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Revision: System.String | json=revision | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Reading.NotebookSave
   kind=class | converter=default | number-handling=default | unmapped=default
   Kind: System.String | json=kind | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -13820,6 +13851,7 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   Items: MediaEngine.Contracts.Reading.NotebookItem[] | json=items | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Editions: MediaEngine.Contracts.Reading.NotebookEdition[] | json=editions | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Reviews: MediaEngine.Contracts.Reading.NotebookReview[] | json=reviews | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Reading.OfflinePublication
   kind=class | converter=default | number-handling=default | unmapped=default

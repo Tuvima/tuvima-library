@@ -119,10 +119,42 @@ public sealed class NotebookDialogTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("Private text", cut.Markup));
     }
 
+    [Fact]
+    public async Task ReviewShowsBothVersionsAndPostsOnlyTheDisplayedRevision()
+    {
+        var client = new NotebookClient { Conflict = true };
+        var session = new DashboardSessionAccessor();
+        var profile = Guid.NewGuid();
+        var account = Guid.NewGuid();
+        session.Set("first", account, profile, Guid.NewGuid(), null);
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization();
+        Services.AddLogging();
+        Services.AddNativeUiServices();
+        Services.AddSingleton<IHttpClientFactory>(client);
+        Services.AddScoped<DashboardIdentityClient>();
+        Services.AddSingleton(session);
+
+        var cut = Render<NotebookDialog>(p => p.Add(x => x.Asset, client.Asset));
+        cut.WaitForElement("[data-notebook-review]");
+        Assert.Contains("Readest offline", cut.Markup);
+        Assert.Contains("Private text", cut.Markup);
+        Assert.Contains("Yellow", cut.Markup);
+        Assert.Contains("Green", cut.Markup);
+        await cut.Find("[data-use-readest]").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-notebook-review]")));
+        Assert.Equal(new NotebookDecision("readest", "revision", 12, 3), client.Decision);
+        await cut.FindAll("[data-delete-mark]").First().ClickAsync(new());
+        Assert.Equal(new NotebookDecision("delete", "revision"), client.Decision);
+    }
+
     private sealed class NotebookClient : HttpMessageHandler, IHttpClientFactory
     {
         public Guid Id { get; } = Guid.NewGuid();
         public Guid Asset { get; } = Guid.NewGuid();
+        public bool Conflict { get; init; }
+        public NotebookDecision? Decision { get; private set; }
         public NotebookExport? Export { get; private set; }
         public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("https://engine.test/") };
 
@@ -136,8 +168,15 @@ public sealed class NotebookDialogTests : AsyncBunitContext
                     new("text"), new("Private text"),
                     new(Asset, "v1", new(Cfi: "epubcfi(/6,/2!/4/2/1:4,/4!/4/2/1:9)")), "revision", ["Author surname"]);
                 var other = item with { Id = Guid.NewGuid(), Placement = null, Details = new("Other save"), PeopleAndTopics = [] };
-                var view = new NotebookView([item, other], [new(Asset, work, "Example", "v1", "Book")]);
+                var view = new NotebookView([item, other], [new(Asset, work, "Example", "v1", "Book")],
+                    Conflict && Decision == null ? [new(12, 3, Asset, Id, "Example", "My tablet", "Morning sun.",
+                        false, "Private text", "#EAB308", false, "Readest offline", "#34D399", "revision")] : []);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(view) };
+            }
+            if (request.RequestUri!.AbsolutePath == $"/api/v1/notebook/{Asset:D}/{Id:D}/decision")
+            {
+                Decision = await request.Content!.ReadFromJsonAsync<NotebookDecision>(cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new NotebookResult(1)) };
             }
             Assert.Equal("/api/v1/notebook/export", request.RequestUri!.AbsolutePath);
             Export = await request.Content!.ReadFromJsonAsync<NotebookExport>(cancellationToken);

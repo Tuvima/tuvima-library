@@ -35,6 +35,9 @@ public sealed class NotebookService(NotebookRepository repository)
             ? NotebookWriteStatus.Saved : NotebookWriteStatus.Conflict;
     }
 
+    public Task<bool> DecideAsync(Guid profile, Guid assetId, Guid item, NotebookDecision decision, CancellationToken ct) =>
+        repository.DecideAsync(profile, assetId, item, decision, ct);
+
     public async Task<NotebookView> ReadAsync(Guid profile, NotebookSource[] files, CancellationToken ct)
     {
         var byAsset = files.ToDictionary(row => row.AssetId);
@@ -79,7 +82,8 @@ public sealed class NotebookService(NotebookRepository repository)
         }
 
         return new(items.OrderByDescending(item => item.SavedAt, StringComparer.Ordinal).ToArray(),
-            editions.Values.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray());
+            editions.Values.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray(),
+            repository.ReviewsFor(profile, editions, items));
     }
 
     public static bool ValidSave(NotebookSave? item)

@@ -59,6 +59,21 @@ internal static class NotebookEndpoints
             };
         }).Produces<NotebookResult>().RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressWrite);
 
+        group.MapPost("/{assetId:guid}/{id:guid}/decision", async (Guid assetId, Guid id, NotebookDecision body,
+            PlayerCatalogueScope scope, IViewerAccessService viewer, NotebookService notebook, CancellationToken ct) =>
+        {
+            var profile = await scope.RequireProfileAsync(null, ct);
+            if (!(await viewer.GetCatalogueAsync(ct)).CanSeeAsset(assetId))
+            {
+                return ApiErrors.NotFound("Title unavailable.");
+            }
+            if (!await notebook.DecideAsync(profile, assetId, id, body, ct))
+            {
+                return ApiErrors.Conflict("The entry or review changed. Reopen Notebook.");
+            }
+            return Results.Ok(new NotebookResult(1));
+        }).Produces<NotebookResult>().RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressWrite);
+
         group.MapPost("/export", async (HttpContext http, NotebookExport body, PlayerCatalogueScope scope,
             IViewerAccessService viewer, NotebookService notebook, CancellationToken ct) =>
         {

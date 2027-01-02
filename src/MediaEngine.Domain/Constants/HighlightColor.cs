@@ -12,6 +12,13 @@ public static class HighlightColor
     public const string Pink = "#F472B6";
     public const string Purple = "#A78BFA";
 
-    /// <summary>All valid highlight colours.</summary>
+    // Additional Readest colors are valid in Notebook, outside the native reader picker.
+    public const string Red = "#ff0000";
+    public const string Orange = "#ff8800";
+    public const string Cyan = "#00bcd4";
+    public const string Olive = "#808000";
+    public const string Gray = "#9e9e9e";
+
+    /// <summary>Native reader highlight colours.</summary>
     public static readonly string[] All = [Yellow, Blue, Green, Pink, Purple];
 }

@@ -290,6 +290,7 @@ PUT	/api/v1/profiles/{profileId:guid}/vault-sections	dashboard
 GET	/api/v1/notebook/	dashboard
 GET	/api/v1/notebook/{assetId:guid}/{id:guid}/equivalent/{target:guid}	dashboard
 POST	/api/v1/notebook/{assetId:guid}	dashboard
+POST	/api/v1/notebook/{assetId:guid}/{id:guid}/decision	dashboard
 PUT	/api/v1/notebook/{assetId:guid}/{id:guid}	dashboard
 POST	/api/v1/notebook/export	dashboard
 GET	/api/v1/offline-reading/{assetId:guid}/	apps

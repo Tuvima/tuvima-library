@@ -32,18 +32,26 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
         _session.Set("first", _account, _profile, _sessionId, null);
     }
 
-    [Fact]
-    public async Task ReadestNotesRequiresExplicitConsent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadestNotesRequiresExplicitConsent(bool deletions)
     {
         var cut = Render<ReaderPairingSection>();
         cut.Find("input[data-reader-name]").Input("Readest");
+        Assert.Empty(cut.FindAll("input[data-reader-delete]"));
         cut.Find("input[data-reader-notes]").Change(true);
+        if (deletions)
+        {
+            cut.Find("input[data-reader-delete]").Change(true);
+        }
         Assert.True(cut.Find("input[data-reader-sync]").HasAttribute("disabled"));
         Assert.True(cut.Find("input[data-reader-kobo]").HasAttribute("disabled"));
         Assert.True(cut.Find("input[data-reader-enrich]").HasAttribute("disabled"));
         _reader.Complete();
         await cut.Find("button[data-reader-pair]").ClickAsync(new());
         Assert.True(_reader.Request!.ReadestNotes);
+        Assert.Equal(deletions, _reader.Request.ReadestDeletions);
         Assert.Contains("https://library.test/reader-catalog/readest", cut.Markup);
         Assert.Contains("https://library.test/reader-catalog/kosync", cut.Markup);
     }

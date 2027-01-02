@@ -16,15 +16,17 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
-    [Fact]
-    public async Task ReadestNotes_RequiresGrantAndSelectedDeliveryAndKeepsEditsPrivate()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadestNotes_RequiresGrantAndSelectedDeliveryAndKeepsEditsPrivate(bool deletions)
     {
         var devices = new ClientAuthorizationService(
             new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
         var account = Guid.NewGuid();
         await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
         var profile = ProfileOf(account);
-        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Notes", account, profile, default, readestNotes: true));
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Notes", account, profile, default, readestNotes: true, readestDeletions: deletions));
         var other = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
         await using var host = await StartOpdsAsync(null, devices);
         using var client = host.Client;
@@ -131,11 +133,87 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var notebook = new NotebookService(repo);
         Assert.Equal(NotebookWriteStatus.Saved, await notebook.EditAsync(profile, asset, entry.Id,
             new(entry.Origin, entry.Revision, entry.Details with { Note = "Library edit" }), default));
-        Assert.Equal(HttpStatusCode.Conflict, (await Sync("Offline edit")).StatusCode);
+        async Task<MediaEngine.Contracts.Reading.NotebookReview[]> ReviewsAsync() =>
+            (await notebook.ReadAsync(profile, [new(asset, Guid.NewGuid(), "Test", "Book", [])], default)).Reviews!;
+        Assert.Empty((await Apply("Offline edit")).GetProperty("edit").EnumerateArray());
+        var conflict = Assert.Single(await ReviewsAsync());
+        Assert.Equal("Library edit", conflict.LibraryNote);
+        Assert.Equal("Offline edit", conflict.ReaderNote);
+        Assert.False(await notebook.DecideAsync(Guid.NewGuid(), asset, entry.Id,
+            new("library", conflict.Revision, conflict.Receipt, conflict.Version), default));
+        Assert.False(await notebook.DecideAsync(profile, asset, entry.Id,
+            new("library", entry.Revision, conflict.Receipt, conflict.Version), default));
+        Assert.True(await notebook.DecideAsync(profile, asset, entry.Id,
+            new("library", conflict.Revision, conflict.Receipt, conflict.Version), default));
+        Assert.False(await notebook.DecideAsync(profile, asset, entry.Id,
+            new("readest", conflict.Revision, conflict.Receipt, conflict.Version), default));
         var edit = Assert.Single((await Apply(null)).GetProperty("edit").EnumerateArray());
         Assert.Equal("Library edit", edit.GetProperty("note").GetString());
         await Ack(edit);
         Assert.Empty((await Apply(null)).GetProperty("edit").EnumerateArray());
+        async Task<JsonElement> Inventory(bool keysComplete, params string?[] live)
+        {
+            using var response = await Post("annotations/exchange", new
+            {
+                hash = document,
+                keysComplete,
+                keys = live.Select(k => new { k }),
+                changes = Array.Empty<object>(),
+            });
+            response.EnsureSuccessStatusCode();
+            using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return payload.RootElement.GetProperty("results")[0].GetProperty("toApply").Clone();
+        }
+        await Inventory(false);
+        Assert.Empty(await ReviewsAsync());
+        Assert.Equal(2, repo.List(profile, default).Count);
+        await Inventory(true, key);
+        if (deletions)
+        {
+            var missing = Assert.Single(await ReviewsAsync());
+            Assert.True(missing.ReaderDeleted);
+            Assert.Equal("Reader updated", missing.LibraryNote);
+            Assert.True(await notebook.DecideAsync(profile, asset, sent.Id,
+                new("library", missing.Revision, missing.Receipt, missing.Version), default));
+            var restored = Assert.Single((await Inventory(true, key)).GetProperty("add").EnumerateArray());
+            await Ack(restored);
+            await Inventory(true, key);
+            Assert.Null(await native.FindByIdAsync(sent.Id));
+        }
+        else
+        {
+            Assert.Empty(await ReviewsAsync());
+            Assert.NotNull(await native.FindByIdAsync(sent.Id));
+        }
+
+        var latest = Assert.Single(repo.List(profile, default), i => i.Id == entry.Id);
+        Assert.True(await notebook.DecideAsync(profile, asset, entry.Id, new("delete", latest.Revision), default));
+        if (deletions)
+        {
+            await Apply("Last offline edit");
+            var deleted = Assert.Single(await ReviewsAsync());
+            Assert.True(deleted.LibraryDeleted);
+            Assert.Equal("Last offline edit", deleted.ReaderNote);
+            Assert.True(await notebook.DecideAsync(profile, asset, entry.Id,
+                new("readest", deleted.Revision, deleted.Receipt, deleted.Version), default));
+            var recovered = Assert.Single(repo.List(profile, default));
+            Assert.Equal("Last offline edit", recovered.Details.Note);
+            Assert.True(await notebook.DecideAsync(profile, asset, entry.Id, new("delete", recovered.Revision), default));
+            var removal = Assert.Single((await Inventory(true, key)).GetProperty("delete").EnumerateArray());
+            Assert.Equal(key, removal.GetProperty("key").GetString());
+            var serverId = removal.GetProperty("serverId").GetInt64();
+            foreach (var status in new[] { "failed", "applied" })
+            {
+                var receipt = new { hash = document, deleted = new[] { new { serverId, status } } };
+                Assert.Equal(HttpStatusCode.OK, (await Post("annotations/exchange-ack", receipt)).StatusCode);
+                var removals = (await Inventory(true, key)).GetProperty("delete");
+                Assert.Equal(status == "failed" ? 1 : 0, removals.GetArrayLength());
+            }
+        }
+        else
+        {
+            Assert.Empty((await Inventory(true, key)).GetProperty("delete").EnumerateArray());
+        }
         Assert.True(await shelves.SetAsync(owner, new(asset, null, false), hash, DateTimeOffset.UtcNow, default));
         Assert.Equal(HttpStatusCode.NotFound, (await Sync(null)).StatusCode);
     }
