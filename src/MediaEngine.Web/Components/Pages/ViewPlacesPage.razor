@@ -62,6 +62,7 @@ else
                         {
                             <AppRowButton OnClick="ClearAreaAsync">@L["ViewDiscovery_ClearArea"] ×</AppRowButton>
                         }
+                        <span class="atlas-journey"><AppRowButton Class="@(_journey ? "is-active" : null)" OnClick="ToggleJourney">@L["ViewPlacesPage_JourneyLayer"]</AppRowButton></span>
                         @if (Filtered)
                         {
                             <AppRowButton OnClick="ClearAdvancedFiltersAsync">@L["Common_ClearFilters"] ×</AppRowButton>
@@ -191,7 +192,7 @@ else
                 </header>
                 <div class="atlas-row">
                     @MediaTabs
-                    <div class="people-zoom">
+                    <div class="atlas-zoom">
                             <AppIconButton Icon="@AppMaterialIcons.Outlined.Remove" AriaLabel="@L["Common_ZoomOut"].Value" Disabled="@(_savingSize || TileSize == 0)" OnClick="@(() => SizeAsync(TileSize - 1))" />
                             <AppRangeSlider Surface="panel" Min="0" Max="2" Step="1" Value="@TileSize" ShowTicks="false" CommitOnChange="true"
                                             ValueFormatter="SizeName" AriaLabel="@L["ViewPage_TimelineDensity"].Value" ValueChanged="SizeAsync" />
@@ -403,7 +404,10 @@ else
     private string StoryTitle => _showArea ? AreaTitle : _showUnmapped ? L["ViewPlacesPage_WithoutLocation"].Value : _selectedHotspot?.Name ?? L["ViewPlacesPage_PlaceStory"].Value;
     private string StorySummary => _showArea ? L["ViewDiscovery_AreaSummary", StoryTotal].Value
         : _showUnmapped ? $"{StoryItems.Count:N0} · {L["Places_AddLocation"]}"
-        : _selectedHotspot is { } place ? $"{L[StoryTotal == 1 ? "Places_Item" : "Places_Items", StoryTotal]} · {place.EarliestAt:d} – {place.LatestAt:d}" : string.Empty;
+        : _selectedHotspot is { } place ? $"{L[StoryTotal == 1 ? "Places_Item" : "Places_Items", StoryTotal]} · {DateSpan(place)}" : string.Empty;
+    private static string DateSpan(ViewAtlasHotspotDto place) => place.EarliestAt.Date == place.LatestAt.Date
+        ? place.EarliestAt.ToString("d")
+        : $"{place.EarliestAt:d} – {place.LatestAt:d}";
     private string UnmappedTooltip => $"{(_atlas?.UnmappedAssetCount ?? 0):N0} media items have no usable GPS coordinates. Open them to add a location.";
     private Task ResetWorldAsync() => _map?.ResetWorldAsync() ?? Task.CompletedTask;
     private Task FitMemoriesAsync() => _map?.FitHotspotsAsync() ?? Task.CompletedTask;
@@ -465,10 +469,12 @@ else
             </AppRowButton>
         }
     </div>;
-    private RenderFragment Unplaced => @<div title="@UnmappedTooltip">
+    private RenderFragment Unplaced => @<div>
         @if (_atlas is not null && _atlas.UnmappedAssetCount > 0)
         {
-            <AppButton Label="@($"{L["ViewPlacesPage_WithoutLocation"]} ({_atlas.UnmappedAssetCount:N0})")" OnClick="ShowUnmappedAsync" />
+            <AppTooltip Text="@UnmappedTooltip">
+                <AppButton Label="@($"{L["ViewPlacesPage_WithoutLocation"]} ({_atlas.UnmappedAssetCount:N0})")" OnClick="ShowUnmappedAsync" />
+            </AppTooltip>
         }
     </div>;
     private RenderFragment MediaTabs => @<div class="view-atlas__types" role="group" aria-label="@L["Common_MediaType"].Value"><AppRowButton Type="button" Class="@TypeClass(null)" OnClick="@(_ => SetMediaKindAsync(null))">@L["ApiKeys_AllKeysRevoked"]</AppRowButton><AppRowButton Type="button" Class="@TypeClass("image")" OnClick="@(_ => SetMediaKindAsync("image"))">@L["Common_Photos"]</AppRowButton><AppRowButton Type="button" Class="@TypeClass("video")" OnClick="@(_ => SetMediaKindAsync("video"))">@L["ViewPlacesPage_Videos"]</AppRowButton></div>;

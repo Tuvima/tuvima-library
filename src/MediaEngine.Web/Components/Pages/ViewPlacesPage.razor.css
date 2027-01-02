@@ -1,6 +1,6 @@
 .view-atlas { position:relative; height:100%; min-height:0; overflow:hidden; background:var(--tl-bg-root); color:var(--tl-text-primary); container-type:inline-size }
 .atlas-browser:not([hidden]) { display:grid; grid-template-rows:auto minmax(0,1fr); height:100% }
-.atlas-head,.atlas-actions,.atlas-row,.atlas-tabs,.view-atlas__types,.people-zoom,.atlas-chips,.view-atlas__search { display:flex; align-items:center; gap:.5rem }
+.atlas-head,.atlas-actions,.atlas-row,.atlas-tabs,.view-atlas__types,.atlas-zoom,.atlas-chips,.view-atlas__search { display:flex; align-items:center; gap:.5rem }
 .atlas-head,.atlas-row { justify-content:space-between; flex-wrap:wrap }
 .atlas-head { padding:.6rem 1rem; border-bottom:1px solid var(--tl-border-default) }
 .atlas-head h2,.atlas-row h3,.atlas-hero h2 { margin:0 }
@@ -42,10 +42,11 @@
 .atlas-results ::deep button { display:flex; align-items:center; gap:.75rem; text-align:left; padding:.5rem; width:100% }
 .atlas-results img { width:4rem; height:3rem; object-fit:cover; border-radius:.5rem }
 .atlas-hero { position:relative; min-height:14rem; overflow:hidden; margin:.5rem 0; border-radius:1rem }
-.atlas-hero>div { padding:1.2rem }
+.atlas-hero>div { padding:1.1rem; gap:.45rem }
+.atlas-hero p { margin:0 }
 .atlas-hero h2 { font-size:var(--tl-font-size-hero); overflow-wrap:anywhere }
 .atlas-actions { flex-wrap:wrap }
-.people-zoom { max-width:13rem }
+.atlas-zoom { width:14rem; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.2rem }
 .atlas-detail .atlas-row { margin:.8rem 0 }
 @container (max-width:900px) {
     .atlas-stage:has(.place-story) { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,42%) minmax(0,58%) }
@@ -59,8 +60,9 @@
     .atlas-tray { left:0; right:0; bottom:0; border-radius:1rem 1rem 0 0 }
     .atlas-tray .atlas-row { font-size:var(--tl-type-control-size) }
     .atlas-detail,.atlas-grid { padding:.55rem }
-    .atlas-actions { gap:.15rem }
-    .people-zoom { max-width:10rem }
+    .atlas-actions { gap:.4rem }
+    .atlas-zoom { width:10.5rem }
+    .atlas-journey { display:none }
 }
 
 .view-atlas ::deep button:hover { filter:brightness(1.15) }
