@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+body {
+  color-scheme: dark;
+  background: var(--tl-bg-root);
+  color: var(--tl-text-primary);
+  margin: 0;
+  font: 1rem/1.5 var(--font-ui);
+}
+header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+header { justify-content: space-between; background: var(--tl-bg-shell); padding: 16px 5%; }
+strong { letter-spacing: .08em; }
+span, p { color: var(--tl-text-secondary); letter-spacing: normal; }
+main { max-width: 960px; margin: clamp(32px, 8vh, 96px) auto; padding: 0 20px; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 20px; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+h2 { font-size: clamp(1.375rem, 4vw, 2rem); }
+section { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+button, select, input {
+  background: var(--tl-bg-surface-raised);
+  border: 1px solid var(--tl-border-default);
+  border-radius: var(--tl-control-radius);
+  color: inherit;
+  min-height: 44px;
+  padding: 10px 16px;
+  font: 600 .9375rem/1.4 var(--font-ui);
+  cursor: pointer;
+}
+button:hover { background: var(--tl-bg-surface-hover); }
+.primary { background: var(--tl-accent-primary-active); color: var(--tl-text-on-accent); }
+.primary:hover { background: var(--tl-accent-primary); }
+:focus-visible { outline: 3px solid var(--tl-accent-primary-hover); outline-offset: 4px; }
+h1:focus { outline: none; }
+section button, article, dialog {
+  text-align: left;
+  padding: clamp(20px, 3vw, 32px);
+  background: var(--tl-bg-surface);
+  border-radius: var(--tl-radius-xl);
+}
+section button { font-size: 1.125rem; }
+section span { display: block; font-size: .875rem; font-weight: 500; }
+section span:first-child { margin-bottom: 24px; color: var(--tl-area-watch); }
+section .book span:first-child { color: var(--tl-area-read); }
+section span:last-child { margin-top: 8px; }
+article p:first-child { margin-top: 0; }
+#progress { border-top: 1px solid var(--tl-border-default); padding-top: 24px; }
+#privacy { margin-bottom: 0; font-size: .875rem; }
+.actions { margin-top: 24px; }
+dialog { max-width: min(480px, 93vw); border: 1px solid var(--tl-border-default); }
+dialog::backdrop { background: var(--tl-bg-overlay); }
+dialog .actions { justify-content: end; }
+input { display: block; margin-top: 6px; }
+[role=alert] { color: var(--tl-text-danger); }
+[hidden] { display: none; }

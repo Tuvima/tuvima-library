@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Library · Worlds preview</title>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/fixture.css">
+<script type="module" src="/fixture.js"></script>
+</head>
+<body>
+<header>
+<strong>TUVIMA <span>Library</span></strong>
+<label>Test viewer <select id="profile" disabled>
+<option>Adult</option><option>Child</option><option>Shared</option><option>Guest</option><option>Signed out</option>
+</select></label>
+</header>
+<main>
+<p>Local preview · Fictional titles and sessions</p>
+<h1 tabindex="-1">Your Library</h1>
+<section id="collection" aria-label="Local copies"></section>
+<article hidden>
+<p id="byline"></p>
+<h2>The Quiet Compass of Vey</h2>
+<p id="format"></p>
+<div id="progress" hidden>
+<h3 id="location"></h3>
+<p id="content"></p>
+</div>
+<div class="actions">
+<button id="play" class="primary">Read</button>
+<button id="add" hidden>Add to Worlds</button>
+<button id="back">All Titles</button>
+</div>
+<p id="privacy"></p>
+</article>
+<p role="status"></p>
+<p role="alert"></p>
+</main>
+<dialog aria-labelledby="prompt">
+<form>
+<h2 id="prompt">Add to Worlds</h2>
+<p>The Quiet Compass of Vey</p>
+<p id="choice"></p>
+<label>Date finished <input type="date" required></label>
+<p>Send this edition or cut’s public reference, media type and date to your global test persona in Tuvima Social. Review the match there before you save a private entry.</p>
+<p>One entry only. Your files and progress stay here. You can disconnect before saving.</p>
+<div class="actions">
+<button type="button" id="cancel" autofocus>Cancel</button>
+<button class="primary">Continue to Worlds</button>
+</div>
+</form>
+</dialog>
+</body>
+</html>

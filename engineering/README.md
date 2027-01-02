@@ -30,6 +30,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
+| [Try one private Worlds entry from Library](specs/archive/worlds-library-fixture.md) | Built · Fictional review host only, 2027-01-01 |
 | [Reading across devices and exploring across media](specs/reading-across-devices.md) | In progress · Locked 2026-12-30 · WP1 device access and WP4 ingestion baseline |
 | [Local guides and the phone companion](specs/universe-detail-and-phone-companion.md) | [Editor preview](design/mockups/world-builder/README.md) · [Reading and listening alignment](specs/reading-listening-alignment.md) |
 | [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |

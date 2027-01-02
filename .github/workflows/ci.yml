@@ -89,6 +89,7 @@ jobs:
         run: |
           dotnet build benchmarks/MediaEngine.Storage.Benchmarks/MediaEngine.Storage.Benchmarks.csproj --warnaserror
           dotnet build tools/MediaEngine.PerformanceProbe/MediaEngine.PerformanceProbe.csproj --warnaserror
+          dotnet build tools/WorldsFixture/WorldsFixture.csproj --warnaserror
 
       - name: Setup Node for release asset verification
         if: steps.scope.outputs.code == 'true'
